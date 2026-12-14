@@ -18,7 +18,7 @@ function fenster(lager) {
     setTimeout, clearTimeout, document: { addEventListener(){} }
   };
   ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt',
-   'speicher','sync','drive','drive-web','belege','app'].forEach(m => {
+   'speicher','sync','drive','drive-web','belege','app','i18n','menue'].forEach(m => {
     new Function('window','module','document',
       fs.readFileSync(P+'js/'+m+'.js','utf8'))(win, {exports:{}}, win.document);
   });
@@ -76,6 +76,89 @@ function fenster(lager) {
   const z4 = await w4.App.starten();
   p('nach dem Leeren ohne Geraete', z4.objekt.geraete.length, 0);
   p('frischer Vorgabename', z4.objekt.name, 'Mein Zuhause');
+
+  /* ---------- Haushalte ---------- */
+  {
+    const lagerH = {};
+    const wh = fenster(lagerH);
+    const zh = await wh.App.starten();
+    p('ein Haushalt am Anfang', wh.App.haushalte().length, 1);
+    p('der erste ist aktiv', wh.App.haushalte()[0].aktiv, true);
+    p('Bestand haelt die Liste', zh.bestand.objekte.length, 1);
+    p('objekt zeigt in die Liste', zh.objekt === zh.bestand.objekte[0], true);
+
+    const zweiter = await wh.App.haushaltAnlegen('Ferienhaus');
+    p('zwei Haushalte', wh.App.haushalte().length, 2);
+    p('der neue ist aktiv', zweiter.id, zh.objekt.id);
+    p('neuer Haushalt leer', zweiter.geraete.length, 0);
+    p('gemerkt fuer den naechsten Start',
+      JSON.parse(lagerH['homeiq:einstellungen']).haushalt, zweiter.id);
+
+    /* Ein Gerät gehört in genau einen Haushalt. */
+    zweiter.geraete.push({ id:'g_fh', name:'Rasenmäher', geaendert:'2027-01-01T00:00:00Z' });
+    await wh.App.speichern();
+    const erster = wh.App.haushalte().filter(h => !h.aktiv)[0];
+    p('nur der neue hat das Geraet', wh.App.haushalte().map(h=>h.geraete).sort(), [0,1]);
+
+    /* Wechseln, umbenennen, wiederfinden */
+    await wh.App.haushaltWechseln(erster.id);
+    p('gewechselt', wh.App.zustand.objekt.id, erster.id);
+    p('anderer Haushalt ohne das Geraet', wh.App.zustand.objekt.geraete.length, 0);
+    await wh.App.haushaltUmbenennen(erster.id, '  Stadtwohnung  ');
+    p('umbenannt und beschnitten', wh.App.zustand.objekt.name, 'Stadtwohnung');
+    p('leerer Name faellt auf die Vorgabe',
+      (await wh.App.haushaltUmbenennen(erster.id, '   ')).name, 'Mein Zuhause');
+
+    p('Geraet im anderen Haushalt gefunden',
+      wh.App.haushaltFuerGeraet('g_fh').id, zweiter.id);
+    p('unbekanntes Geraet nirgends', wh.App.haushaltFuerGeraet('gibtsnicht'), null);
+
+    /* Neustart: beides ist da, der zuletzt gewaehlte ist offen */
+    const wh2 = fenster(lagerH);
+    const zh2 = await wh2.App.starten();
+    p('beide Haushalte ueberleben', zh2.bestand.objekte.length, 2);
+    p('zuletzt gewaehlter ist offen', zh2.objekt.id, erster.id);
+    p('das Geraet ist noch im anderen',
+      wh2.App.haushaltFuerGeraet('g_fh').geraete.length, 1);
+
+    /* Loeschen */
+    await wh2.App.haushaltWechseln(zweiter.id);
+    p('zu loeschenden gewaehlt', wh2.App.zustand.objekt.id, zweiter.id);
+    p('geloescht', await wh2.App.haushaltLoeschen(zweiter.id), true);
+    p('einer bleibt', wh2.App.haushalte().length, 1);
+    p('der verbliebene ist offen', wh2.App.zustand.objekt.id, erster.id);
+    p('Geraet ist mit weg', wh2.App.haushaltFuerGeraet('g_fh'), null);
+    p('unbekannte id loescht nichts', await wh2.App.haushaltLoeschen('gibtsnicht'), false);
+
+    /* Der letzte Haushalt laesst sich loeschen, aber es bleibt einer:
+       eine App ohne Haushalt haette keinen Ort fuers erste Geraet. */
+    await wh2.App.haushaltLoeschen(erster.id);
+    p('nie ganz ohne Haushalt', wh2.App.haushalte().length, 1);
+    p('der neue ist leer', wh2.App.zustand.objekt.geraete.length, 0);
+
+    /* Eine veraltete Kennung in den Einstellungen darf nicht leer starten */
+    lagerH['homeiq:einstellungen'] = JSON.stringify({ haushalt: 'weg_damit' });
+    const wh3 = fenster(lagerH);
+    const zh3 = await wh3.App.starten();
+    p('unbekannte Kennung faellt auf den ersten', zh3.objekt, zh3.bestand.objekte[0]);
+  }
+
+  /* Ein alter Stand aus Version 1 wird beim Start migriert. */
+  {
+    const altLager = { 'homeiq:objekt': JSON.stringify({
+      schemaVersion: 1, id: 'obj_alt', name: 'Altes Haus',
+      geaendert: '2026-05-01T10:00:00Z',
+      geraete: [{ id: 'g1', name: 'Waschmaschine', geaendert: '2026-05-01T10:00:00Z' }]
+    }) };
+    const wa = fenster(altLager);
+    const za = await wa.App.starten();
+    p('alter Stand wird ein Haushalt', za.bestand.objekte.length, 1);
+    p('Name uebernommen', za.objekt.name, 'Altes Haus');
+    p('Geraet uebernommen', za.objekt.geraete.length, 1);
+    p('weiterer Haushalt laesst sich anlegen',
+      (await wa.App.haushaltAnlegen('Zweitwohnung')) !== null, true);
+    p('danach zwei', wa.App.haushalte().length, 2);
+  }
 
   // Lagetext
   p('Lagetext nennt Speicher', w4.App.lageText().indexOf('lokal gespeichert')!==-1, true);

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entwurf B – Ruhig</title>
+<style>
+  /* ------------------------------------------------------------------
+     ENTWURF B – „Ruhig"
+     Haltung: Das ist kein Werkzeug für Techniker, sondern für den
+     Haushalt. Warme Neutraltöne, viel Luft, große weiche Flächen,
+     ein einziger gedeckter Akzent. Nichts blinkt, nichts drängt.
+     Vorbild: Shopify Polaris und Apple – Zurückhaltung als Qualität.
+     ------------------------------------------------------------------ */
+
+  :root {
+    --grund:   #F6F5F3;
+    --karte:   #FFFFFF;
+    --tinte:   #1C1917;
+    --leise:   #78716C;
+    --stumm:   #A8A29E;
+    --linie:   #E7E5E4;
+
+    --akzent:  #15605A;
+    --akzent-d:#0E4541;
+    --akzent-h:#E6F0EF;
+
+    --rot:     #9F2C24;
+    --rot-h:   #FBEFEE;
+    --gelb:    #8A5A12;
+    --gelb-h:  #FAF2E6;
+    --gruen:   #2F6B4F;
+    --gruen-h: #EDF4F0;
+
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
+    --sans: Inter, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--grund); }
+  body {
+    color: var(--tinte); font-family: var(--sans);
+    font-size: 16px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .huelle { max-width: 620px; margin: 0 auto; padding: 0 22px 80px; }
+
+  .kopfzeile {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 32px 0 28px;
+  }
+  .kopfzeile .ort {
+    font-size: 14px; color: var(--leise); letter-spacing: 0.01em;
+  }
+  .kopfzeile button {
+    font: inherit; font-size: 14px; color: var(--akzent);
+    background: none; border: 0; cursor: pointer; padding: 0;
+  }
+
+  /* Held: ein Satz, serifenbetont, mit viel Luft */
+  .held {
+    background: var(--karte); border: 1px solid var(--linie);
+    border-radius: 16px; padding: 36px 32px; margin-bottom: 14px;
+  }
+  .held .lage {
+    display: inline-block; font-size: 12px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--rot); margin-bottom: 14px;
+  }
+  .held h1 {
+    margin: 0 0 10px; font-family: var(--serif);
+    font-size: 34px; line-height: 1.15; font-weight: 400;
+    letter-spacing: -0.015em;
+  }
+  .held p { margin: 0; color: var(--leise); font-size: 15px; }
+  .held .tun {
+    display: inline-block; margin-top: 24px;
+    font-size: 15px; font-weight: 500;
+    background: var(--akzent); color: #fff;
+    border: 0; border-radius: 10px; padding: 11px 20px; cursor: pointer;
+  }
+  .held .tun:hover { background: var(--akzent-d); }
+
+  .bilanz {
+    display: flex; gap: 24px; padding: 0 4px 34px;
+    font-size: 14px; color: var(--leise);
+  }
+  .bilanz b { font-variant-numeric: tabular-nums; color: var(--tinte); font-weight: 600; }
+  .bilanz .warn b { color: var(--rot); }
+
+  /* Abschnitte */
+  .abschnitt {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .abschnitt h2 {
+    margin: 0; font-size: 13px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--stumm);
+  }
+  .neu {
+    font: inherit; font-size: 14px; font-weight: 500;
+    color: var(--akzent); background: none;
+    border: 1px solid var(--linie); border-radius: 999px;
+    padding: 7px 16px; cursor: pointer; background: var(--karte);
+  }
+  .neu:hover { border-color: var(--akzent); }
+
+  /* Geräte: große ruhige Karten, Status als Linie, nicht als Etikett */
+  .geraete { list-style: none; margin: 0 0 40px; padding: 0; }
+  .geraete li { margin-bottom: 12px; }
+  .geraete a {
+    display: block; background: var(--karte);
+    border: 1px solid var(--linie); border-radius: 14px;
+    padding: 22px 24px; color: inherit; text-decoration: none;
+    transition: border-color 150ms ease;
+  }
+  .geraete a:hover { border-color: var(--stumm); }
+  .geraete .name {
+    font-size: 19px; font-weight: 600; letter-spacing: -0.012em;
+  }
+  .geraete .raum { font-size: 14px; color: var(--leise); margin-top: 2px; }
+  .geraete .stand {
+    display: flex; align-items: center; gap: 9px;
+    margin-top: 16px; padding-top: 14px;
+    border-top: 1px solid var(--linie);
+    font-size: 14px; color: var(--leise);
+  }
+  .geraete .ring {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--gruen); flex: 0 0 auto;
+  }
+  .geraete .ring.warn { background: var(--rot); }
+  .geraete .ring.bald { background: var(--gelb); }
+  .geraete .stand b { color: var(--tinte); font-weight: 600; }
+  .geraete .nebensache { margin-left: auto; color: var(--stumm); font-size: 13.5px; }
+
+  /* Anstehend: Liste ohne Rahmen, Datum rechts */
+  .anstehend { list-style: none; margin: 0; padding: 0; }
+  .anstehend li {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 18px; padding: 15px 4px; border-bottom: 1px solid var(--linie);
+  }
+  .anstehend li:last-child { border-bottom: 0; }
+  .anstehend .sache { font-size: 15.5px; font-weight: 500; }
+  .anstehend .quelle { font-size: 13.5px; color: var(--leise); margin-top: 1px; }
+  .anstehend .frist {
+    text-align: right; white-space: nowrap;
+    font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 500;
+  }
+  .anstehend .frist small {
+    display: block; font-size: 12.5px; font-weight: 400; color: var(--stumm);
+  }
+  .anstehend li.warn .frist { color: var(--rot); }
+
+  .fuss {
+    margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--linie);
+    font-size: 13px; color: var(--stumm);
+  }
+</style>
+</head>
+<body>
+<div class="huelle">
+
+  <div class="kopfzeile">
+    <span class="ort">Brückenstr. 3 · 3 Geräte</span>
+    <button type="button">Einstellungen</button>
+  </div>
+
+  <div class="held">
+    <span class="lage">Seit 2226 Tagen überfällig</span>
+    <h1>Die Heizung wartet auf ihre Wartung.</h1>
+    <p>Ölheizung Viessmann Vitoladens, Heizungskeller. Letzte Wartung im Oktober 2019.</p>
+    <button type="button" class="tun">Als erledigt eintragen</button>
+  </div>
+
+  <div class="bilanz">
+    <span class="warn"><b>2</b> überfällig</span>
+    <span><b>6</b> im Rahmen</span>
+  </div>
+
+  <div class="abschnitt">
+    <h2>Geräte</h2>
+    <button type="button" class="neu">Gerät anlegen</button>
+  </div>
+  <ul class="geraete">
+    <li><a href="#">
+      <div class="name">Ölheizung Viessmann Vitoladens</div>
+      <div class="raum">Heizungskeller</div>
+      <div class="stand"><span class="ring warn"></span>
+        <span><b>2 Punkte</b> überfällig</span>
+        <span class="nebensache">2381 l im Jahr</span></div>
+    </a></li>
+    <li><a href="#">
+      <div class="name">Laptop Dell XPS 15</div>
+      <div class="raum">Arbeitszimmer</div>
+      <div class="stand"><span class="ring"></span>
+        <span>Gewährleistung bis <b>15.08.2029</b></span></div>
+    </a></li>
+    <li><a href="#">
+      <div class="name">Waschmaschine Bosch</div>
+      <div class="raum">Badezimmer</div>
+      <div class="stand"><span class="ring bald"></span>
+        <span>Flusensieb reinigen <b>in 12 Tagen</b></span></div>
+    </a></li>
+  </ul>
+
+  <div class="abschnitt"><h2>Was ansteht</h2></div>
+  <ul class="anstehend">
+    <li class="warn">
+      <span><div class="sache">Rauchmelder prüfen</div>
+            <div class="quelle">Laptop Dell XPS 15</div></span>
+      <span class="frist">01.03.2028<small>seit 122 Tagen</small></span>
+    </li>
+    <li>
+      <span><div class="sache">Gewährleistung auf die Reparatur</div>
+            <div class="quelle">Dell Service · nur Lüftereinheit</div></span>
+      <span class="frist">20.03.2029<small>in 8 Monaten</small></span>
+    </li>
+    <li>
+      <span><div class="sache">Gewährleistung aus dem Kauf</div>
+            <div class="quelle">Media Markt Filiale Nord</div></span>
+      <span class="frist">15.08.2029<small>in 13 Monaten</small></span>
+    </li>
+  </ul>
+
+  <p class="fuss">Alle Fristen sind Orientierungswerte und ersetzen keine Rechtsberatung.</p>
+</div>
+</body>
+</html>

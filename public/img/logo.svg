@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="HomeIQ">
+  <!-- Haus: Umriss. Balken: was das Haus über sich weiß. -->
+  <g fill="none" stroke="#E9EEF3" stroke-width="1.7"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2.6 10.6 L12 3.2 L21.4 10.6"/>
+    <path d="M5 8.9 V19.4 A1.6 1.6 0 0 0 6.6 21 H17.4 A1.6 1.6 0 0 0 19 19.4 V8.9"/>
+  </g>
+  <g stroke="#E8A33D" stroke-width="1.9" stroke-linecap="round">
+    <path d="M8.6 18.4 V16.8"/>
+    <path d="M12 18.4 V14.6"/>
+    <path d="M15.4 18.4 V12.2"/>
+  </g>
+</svg>

@@ -1,0 +1,308 @@
+'use strict';
+
+/**
+ * Prüft die Gestaltung selbst, nicht nur das Verhalten.
+ *
+ * Anlass waren zwei Fehler, die kein Verhaltenstest finden konnte:
+ *
+ *   1. Eine Variable wurde beim Wechsel auf die dunkle Fassung auf
+ *      einen dunklen Wert umgebogen, obwohl sie als Schriftfarbe auf
+ *      dunklem Grund diente. Ergebnis: unlesbar.
+ *   2. Eine Klasse hieß in der gemeinsamen Datei genauso wie in einer
+ *      Seite. Beide Regeln trafen denselben Knopf, das Zeichen saß
+ *      schief.
+ *
+ * Beides ist mechanisch nachweisbar.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const P = path.join(__dirname, '..', 'public');
+
+let ok = 0, fehler = 0;
+const p = (n, i, s) => { if (JSON.stringify(i) === JSON.stringify(s)) ok++;
+  else { fehler++; console.log('FEHLER: ' + n + '\n  ist:  ' + JSON.stringify(i) + '\n  soll: ' + JSON.stringify(s)); } };
+
+const css = fs.readFileSync(path.join(P, 'css', 'homeiq.css'), 'utf8');
+/* Alle Seiten, nicht eine Liste: eine neu hinzugefügte Seite soll
+   nicht unbemerkt an diesen Prüfungen vorbeikommen. */
+const seiten = fs.readdirSync(P).filter(n => n.endsWith('.html')).sort().map(n => ({
+  name: n, inhalt: fs.readFileSync(path.join(P, n), 'utf8')
+}));
+p('mindestens drei Seiten geprüft', seiten.length >= 3, true);
+
+function stil(html) {
+  const t = html.match(/<style>([\s\S]*?)<\/style>/);
+  return t ? t[1] : '';
+}
+
+/* ---------- Farbwerte ---------- */
+
+const marken = {};
+css.replace(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6});/g, (m, n, v) => { marken[n] = v; });
+
+function leuchtkraft(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function kontrast(a, b) {
+  const l1 = leuchtkraft(a), l2 = leuchtkraft(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+/* ---------- 1. Jede Schriftfarbe auf jeder Fläche ---------- */
+
+const flaechen = ['grund', 'karte', 'erhoben'];
+const schriften = ['text', 'leise', 'stumm', 'akzent', 'rot', 'gelb', 'gruen'];
+
+schriften.forEach(s => {
+  flaechen.forEach(f => {
+    const wert = kontrast(marken[s], marken[f]);
+    p('Kontrast ' + s + ' auf ' + f + ' (' + wert.toFixed(2) + ':1)', wert >= 4.5, true);
+  });
+});
+
+/* Zustandsfarben auf ihrer eigenen getönten Fläche */
+[['rot', 'rot-t'], ['gelb', 'gelb-t'], ['gruen', 'gruen-t'], ['auf-akzent', 'akzent'],
+  /* Die getönte Akzentfläche trägt im Menü den gewählten Eintrag:
+     Überschrift in akzent-s, Nebenzeile in leise. */
+  ['akzent-s', 'akzent-t'], ['leise', 'akzent-t']]
+  .forEach(([s, f]) => {
+    const wert = kontrast(marken[s], marken[f]);
+    p('Kontrast ' + s + ' auf ' + f + ' (' + wert.toFixed(2) + ':1)', wert >= 4.5, true);
+  });
+
+/* ---------- 2. Keine Transparenz auf Text ---------- */
+
+/* opacity senkt den Kontrast unsichtbar – wer eine blassere Schrift
+   will, nimmt eine blassere Farbe, die sich messen lässt. */
+function opacityAufText(quelle) {
+  const treffer = [];
+  quelle.replace(/\{([^}]*)\}/g, (m, block) => {
+    if (/(^|[;\s])color\s*:/.test(block) && /opacity\s*:\s*0?\.\d/.test(block)) {
+      treffer.push(block.replace(/\s+/g, ' ').trim().slice(0, 70));
+    }
+    return m;
+  });
+  return treffer;
+}
+p('homeiq.css: keine Transparenz auf Text', opacityAufText(css), []);
+seiten.forEach(s => p(s.name + ': keine Transparenz auf Text', opacityAufText(stil(s.inhalt)), []));
+
+/* ---------- 3. Keine doppelt vergebenen Klassennamen ---------- */
+
+/**
+ * Klassenkombinationen, die als eigenständige Regel definiert werden –
+ * also ".knopf" oder ".knopf.zart", nicht ".schild .ort". Nur solche
+ * können sich zwischen zwei Dateien ins Gehege kommen; eingegrenzte
+ * Regeln treffen nur innerhalb ihres Bereichs.
+ */
+function klassen(quelle) {
+  const menge = new Set();
+  const ohneKommentare = quelle.replace(/\/\*[\s\S]*?\*\//g, '');
+  ohneKommentare.replace(/([^{}]+)\{/g, (m, kopf) => {
+    kopf.split(',').forEach(sel => {
+      const t = sel.trim();
+      /* Die ganze Klassenkombination zählt, nicht nur die erste.
+         ".knopf.rund" erweitert ".knopf", es überschreibt es nicht –
+         erst ein zweites ".knopf" wäre ein Konflikt. */
+      const treffer = /^((?:\.[a-zA-Z][\w-]*)+)(?::[a-z-]+(?:\([^)]*\))?)?$/.exec(t);
+      if (treffer) menge.add(treffer[1].slice(1));
+    });
+    return m;
+  });
+  return menge;
+}
+const gemeinsam = klassen(css);
+seiten.forEach(s => {
+  const eigen = klassen(stil(s.inhalt));
+  const doppelt = [...eigen].filter(k => gemeinsam.has(k));
+  p(s.name + ': keine Klasse doppelt definiert', doppelt, []);
+});
+
+/* ---------- 4. Jede benutzte Variable ist auch definiert ---------- */
+
+const definiert = new Set();
+css.replace(/--([a-z-]+)\s*:/g, (m, n) => { definiert.add(n); return m; });
+
+function unbekannteMarken(quelle) {
+  const fehlend = new Set();
+  quelle.replace(/var\(--([a-z-]+)\)/g, (m, n) => {
+    if (!definiert.has(n)) fehlend.add(n);
+    return m;
+  });
+  return [...fehlend];
+}
+p('homeiq.css: alle Variablen definiert', unbekannteMarken(css), []);
+seiten.forEach(s => p(s.name + ': alle Variablen definiert', unbekannteMarken(stil(s.inhalt)), []));
+
+/* ---------- 5. Farben kommen aus Variablen, nicht aus dem Code ---------- */
+
+/* Einzelne Ausnahmen sind in Ordnung, aber nicht dutzendweise –
+   sonst zieht der nächste Farbwechsel wieder einen Rattenschwanz
+   vergessener Stellen nach sich. */
+function festeFarben(quelle) {
+  return (quelle.match(/#[0-9A-Fa-f]{3,6}\b/g) || []).length;
+}
+seiten.forEach(s => {
+  const n = festeFarben(stil(s.inhalt));
+  p(s.name + ': höchstens 6 feste Farbwerte (' + n + ')', n <= 6, true);
+});
+
+/* ---------- 6. Die gemeinsame Datei ist eingebunden ---------- */
+
+seiten.forEach(s => {
+  p(s.name + ': homeiq.css eingebunden',
+    /<link rel="stylesheet" href="css\/homeiq\.css">/.test(s.inhalt), true);
+});
+
+/* ---------- 7. Schriftgrößen bleiben lesbar ---------- */
+
+function zuKlein(quelle) {
+  const klein = [];
+  quelle.replace(/font-size:\s*([\d.]+)px/g, (m, v) => {
+    if (parseFloat(v) < 11) klein.push(v + 'px');
+    return m;
+  });
+  return klein;
+}
+p('homeiq.css: nichts unter 11px', zuKlein(css), []);
+seiten.forEach(s => p(s.name + ': nichts unter 11px', zuKlein(stil(s.inhalt)), []));
+
+/* ---------- 8. Mobile Ränder ---------- */
+
+/* Ohne viewport-fit=cover liefert env(safe-area-inset-*) überall 0,
+   und die Polsterung, die die Kerbe freihalten soll, ist wirkungslos. */
+seiten.forEach(s => {
+  p(s.name + ': viewport-fit=cover gesetzt',
+    /<meta name="viewport"[^>]*viewport-fit=cover/.test(s.inhalt), true);
+});
+['safe-area-inset-top', 'safe-area-inset-bottom', 'safe-area-inset-left', 'safe-area-inset-right']
+  .forEach(k => p('homeiq.css nutzt ' + k, css.indexOf(k) !== -1, true));
+
+/* Der untere Abstand gehört an den Inhalt. Am Body erzeugt er einen
+   Streifen unter der Seite statt Luft über dem Wischbalken. */
+p('kein unterer Rand am Body',
+  /body\s*\{[^}]*padding-bottom/.test(css), false);
+
+/* ---------- 9. Marke ---------- */
+
+seiten.forEach(s => {
+  p(s.name + ': Marke im Kopf',
+    /Menue\.kopfHtml|schalenkopf/.test(s.inhalt), true);
+  p(s.name + ': Symbol eingebunden',
+    /<link rel="icon" href="img\/logo\.svg"/.test(s.inhalt), true);
+});
+p('Logo-Datei vorhanden', fs.existsSync(path.join(P, 'img', 'logo.svg')), true);
+p('Kachel fürs Startbild vorhanden', fs.existsSync(path.join(P, 'img', 'app-icon.svg')), true);
+
+/* Tippziele: alles, was im Menü angefasst wird, muss groß genug sein.
+   36px ist die untere Grenze, die sich mit dem Daumen noch trifft. */
+const kleineZiele = [];
+css.replace(/\.(kopf-knopf|menue-zu|mp-wahl)\s*\{([^}]*)\}/g, (m, name, block) => {
+  const h = /(?:^|[;\s])(?:min-)?height:\s*([\d.]+)px/.exec(block);
+  if (!h || parseFloat(h[1]) < 36) kleineZiele.push(name);
+  return m;
+});
+p('Tippziele mindestens 36px', kleineZiele, []);
+
+/* Das Plus im Kopf ist bewusst klein. Seine Fläche wird über ein
+   unsichtbares ::after vergrößert – ohne das wäre es ein 26px-Ziel. */
+/* Der gewählte Eintrag steht auf getöntem Grund. Die Nebenzeile darf
+   dort nicht bei --stumm bleiben: das sind nur 4,18:1. */
+p('gewählter Eintrag hellt die Nebenzeile auf',
+  /\.mp > button\.an small\s*\{\s*color:\s*var\(--leise\)/.test(css), true);
+
+p('Plus im Kopf hat eine vergrößerte Fläche',
+  /\.kopf \.ortplus::after\s*\{[^}]*inset:\s*-\d/.test(css), true);
+
+/* ---------- 10. Symbole ---------- */
+
+const IMG = path.join(P, 'img');
+const pngs = ['favicon-16', 'favicon-32', 'icon-48', 'icon-72', 'icon-96',
+              'icon-144', 'icon-192', 'icon-512', 'icon-maskable-512',
+              'apple-touch-180', 'wortmarke'];
+pngs.forEach(n => p('PNG vorhanden: ' + n, fs.existsSync(path.join(IMG, n + '.png')), true));
+
+/* Ein PNG mit 0 Bytes ist schlimmer als keines: der Reiter bleibt
+   leer und niemand merkt warum. */
+const leerePngs = pngs.filter(n => {
+  const d = path.join(IMG, n + '.png');
+  return fs.existsSync(d) && fs.statSync(d).size < 200;
+});
+p('kein leeres PNG', leerePngs, []);
+
+/* Die ersten acht Bytes jeder PNG-Datei sind festgelegt. */
+const keinePngs = pngs.filter(n => {
+  const d = path.join(IMG, n + '.png');
+  if (!fs.existsSync(d)) return false;
+  const kopf = fs.readFileSync(d).subarray(0, 8);
+  return kopf.toString('hex') !== '89504e470d0a1a0a';
+});
+p('alle PNG-Dateien sind wirklich PNG', keinePngs, []);
+
+/* ---------- 11. Manifest ---------- */
+
+const manifestPfad = path.join(P, 'manifest.webmanifest');
+p('Manifest vorhanden', fs.existsSync(manifestPfad), true);
+let manifest = null;
+try { manifest = JSON.parse(fs.readFileSync(manifestPfad, 'utf8')); } catch (e) { manifest = null; }
+p('Manifest ist gültiges JSON', manifest !== null, true);
+
+if (manifest) {
+  ['name', 'short_name', 'start_url', 'display', 'theme_color', 'background_color', 'icons']
+    .forEach(f => p('Manifest hat ' + f, Object.prototype.hasOwnProperty.call(manifest, f), true));
+
+  /* Ein Eintrag, der ins Leere zeigt, fällt erst beim Installieren auf. */
+  const fehlendeSymbole = manifest.icons
+    .map(i => i.src).filter(src => !fs.existsSync(path.join(P, src)));
+  p('alle Manifest-Symbole existieren', fehlendeSymbole, []);
+
+  /* Android braucht ein maskierbares Symbol, sonst klebt das Zeichen
+     in einem weißen Kasten auf dem Startbildschirm. */
+  p('maskierbares Symbol dabei',
+    manifest.icons.some(i => (i.purpose || '').indexOf('maskable') !== -1), true);
+  p('192 und 512 dabei',
+    ['192x192', '512x512'].every(g => manifest.icons.some(i => i.sizes === g)), true);
+  p('Manifest-Farbe ist die Grundfläche', manifest.theme_color, marken['grund']);
+}
+
+seiten.forEach(s => {
+  p(s.name + ': Manifest verlinkt',
+    /<link rel="manifest" href="manifest\.webmanifest">/.test(s.inhalt), true);
+  p(s.name + ': theme-color gesetzt',
+    /<meta name="theme-color" content="#0F1419">/.test(s.inhalt), true);
+  p(s.name + ': Apple-Symbol verlinkt',
+    /<link rel="apple-touch-icon"/.test(s.inhalt), true);
+});
+
+/* ---------- 12. Das Zeichen steht an vier Stellen gleich ---------- */
+
+/* logo.svg, app-icon.svg, der Inline-Aufbau im Menü und das Werkzeug,
+   das die PNGs erzeugt. Läuft eines davon weg, zeigt die App ein
+   anderes Zeichen als der Startbildschirm. */
+function pfade(quelle) {
+  /* Das Leerzeichen vor dem d ist wichtig: ohne es trifft die Suche
+     auch das d in id=". */
+  return (quelle.match(/\sd="(M[^"]+)"/g) || [])
+    .map(t => t.replace(/^\sd="|"$/g, '').replace(/\s+/g, ' ').trim());
+}
+const ausLogo = pfade(fs.readFileSync(path.join(IMG, 'logo.svg'), 'utf8'));
+const ausKachel = pfade(fs.readFileSync(path.join(IMG, 'app-icon.svg'), 'utf8'));
+/* Nur aus zeichenSvg(): weiter unten steht noch das Zeichen für den
+   Menüknopf, das mit der Marke nichts zu tun hat. */
+const menueQuelle = fs.readFileSync(path.join(P, 'js', 'menue.js'), 'utf8');
+const nurZeichen = /function zeichenSvg\(\)[\s\S]*?\n}/.exec(menueQuelle);
+p('zeichenSvg gefunden', !!nurZeichen, true);
+const ausMenue = pfade(nurZeichen ? nurZeichen[0] : '');
+const werkzeug = fs.readFileSync(path.join(__dirname, '..', 'tools', 'symbole-bauen.js'), 'utf8');
+const ausWerkzeug = (werkzeug.match(/'(M[^']+)'/g) || []).map(t => t.slice(1, -1).replace(/\s+/g, ' ').trim());
+
+p('logo.svg hat fünf Pfade', ausLogo.length, 5);
+p('app-icon.svg gleich wie logo.svg', ausKachel, ausLogo);
+p('Menü zeichnet dasselbe', ausMenue, ausLogo);
+p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
+
+console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
+process.exit(fehler ? 1 : 0);

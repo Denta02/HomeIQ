@@ -73,5 +73,29 @@ p('Rauchmelder Planmodus', rauch.zusatz, 'fester Plan');
 const kaufA = liste.find(e=>e.art==='anspruch' && e.geraetId==='ger_1' && e.zusatz==='gesamtes Gerät');
 p('Kaufanspruch Laptop endet 2029-08-15', kaufA.datum, '2029-08-15');
 
+
+/* --- Anteil der verbrauchten Laufzeit --- */
+{
+  const e = (von, bis) => ({ von, datum: bis });
+  p('halb verbraucht',
+    Math.round(O.anteilVerbraucht(e('2026-01-01','2028-01-01'),'2027-01-01',F)*100), 50);
+  p('am Anfang', O.anteilVerbraucht(e('2026-01-01','2028-01-01'),'2026-01-01',F), 0);
+  p('vor dem Beginn', O.anteilVerbraucht(e('2026-01-01','2028-01-01'),'2025-06-01',F), 0);
+  p('am Ende', O.anteilVerbraucht(e('2026-01-01','2028-01-01'),'2028-01-01',F), 1);
+  p('abgelaufen bleibt bei 1',
+    O.anteilVerbraucht(e('2026-01-01','2028-01-01'),'2030-01-01',F), 1);
+  p('ohne Beginn null', O.anteilVerbraucht(e(null,'2028-01-01'),'2027-01-01',F), null);
+  p('ohne Ende null', O.anteilVerbraucht(e('2026-01-01',null),'2027-01-01',F), null);
+  p('kaputtes Datum null', O.anteilVerbraucht(e('quatsch','2028-01-01'),'2027-01-01',F), null);
+  p('gleiche Daten ergeben 1',
+    O.anteilVerbraucht(e('2027-01-01','2027-01-01'),'2027-01-01',F), 1);
+  p('nichts uebergeben', O.anteilVerbraucht(null,'2027-01-01',F), null);
+
+  /* Die aggregierte Liste liefert das Startdatum mit */
+  const liste = O.alleFristen(D.OBJEKT, ST, F);
+  p('Ansprueche tragen von', liste.filter(x=>x.art==='anspruch').every(x=>x.von), true);
+  p('Aufgaben tragen von', liste.filter(x=>x.art==='aufgabe').every(x=>x.von), true);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);

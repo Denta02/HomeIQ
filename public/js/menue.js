@@ -1,0 +1,580 @@
+/**
+ * HomeIQ – Schale: Marke, Kopfleiste, Menü
+ * ------------------------------------------------------------------
+ * Der Rahmen, den jede Seite gleich hat: links die Marke, rechts der
+ * Menüknopf, dahinter das Menü. Beide Seiten holen ihn hier, damit
+ * er nicht an zwei Stellen auseinanderläuft.
+ *
+ * Ein Menü für alle Seiten. Was hier nicht hineingehört, steht auf
+ * der Seite selbst: das Menü enthält, was überall gleich ist –
+ * Speichern, Laden, Konto, Sprache, Rechtliches, Löschen.
+ *
+ * Der Aufbau ist zweigeteilt:
+ *
+ *   gruppen(lage, t)   reine Funktion, liefert die Einträge als Daten
+ *   erzeuge(...)       hängt daraus ein Fenster ins Dokument
+ *
+ * Nur der zweite Teil braucht ein Dokument. Der erste lässt sich
+ * prüfen, ohne eine Seite zu bauen – und genau dort entscheidet
+ * sich, ob "Abmelden" erscheint, wenn niemand angemeldet ist.
+ *
+ * Einträge, deren Funktion noch nicht da ist, werden als `folgt`
+ * geführt und sind nicht anklickbar. Ein Menüpunkt, der nichts tut,
+ * ist schlimmer als keiner.
+ */
+
+'use strict';
+
+/* ================================================================
+ * 1. Lage ermitteln
+ * ================================================================ */
+
+/**
+ * Fasst zusammen, was das Menü über den Zustand wissen muss.
+ * `app` ist window.App; fehlt es, bleibt alles auf der sicheren Seite.
+ */
+function lageAus(app, sprache) {
+  var z = (app && app.zustand) || {};
+  var drive = z.drive || null;
+  var st = null;
+  if (drive && typeof drive.status === 'function') {
+    try { st = drive.status(); } catch (e) { st = null; }
+  }
+  return {
+    driveArt: z.driveArt || null,
+    driveDa: !!drive,
+    angemeldet: !!(st && st.angemeldet),
+    konto: (st && st.konto) || null,
+    /* Die Android-Brücke meldet kein Konto: dort hängt der Zugriff am
+       angemeldeten Systemkonto, An- und Abmelden gehört ins System. */
+    kontoSteuerbar: z.driveArt === 'web',
+    sprache: sprache || 'de'
+  };
+}
+
+/* ================================================================
+ * 2. Einträge
+ * ================================================================ */
+
+/**
+ * Baut die Gruppen. `t` ist der Übersetzer (I18N.t).
+ *
+ * Jeder Eintrag:
+ *   key     eindeutig, wird beim Klick zurückgegeben
+ *   titel   sichtbarer Text
+ *   hilfe   eine Zeile darunter, darf fehlen
+ *   art     'aktion' | 'link' | 'wahl' | 'gefahr' | 'folgt'
+ *   ziel    nur bei 'link'
+ *   werte   nur bei 'wahl'
+ */
+function gruppen(lage, t) {
+  var L = lage || {};
+  var g = [];
+
+  /* ---- Daten ---- */
+  var daten = [
+    { key: 'speichern', titel: t('menue.speichern'), hilfe: t('menue.speichern.hilfe'), art: 'aktion' }
+  ];
+  /* Laden holt den Stand von Drive. Ohne Drive gibt es nichts zu holen. */
+  if (L.driveDa) {
+    daten.push({ key: 'laden', titel: t('menue.laden'), hilfe: t('menue.laden.hilfe'), art: 'aktion' });
+  }
+  g.push({ key: 'daten', titel: t('menue.gruppe.daten'), eintraege: daten });
+
+  /* ---- Google Drive ---- */
+  var konto = [];
+  if (!L.driveDa) {
+    konto.push({ key: 'driveFehlt', titel: t('menue.nichtVerbunden'), art: 'hinweis' });
+  } else if (!L.kontoSteuerbar) {
+    konto.push({ key: 'driveSystem', titel: t('menue.nichtAngemeldet'), art: 'hinweis' });
+  } else if (L.angemeldet) {
+    konto.push({
+      key: 'kontoWechseln', titel: t('menue.kontoWechseln'),
+      hilfe: t('menue.angemeldetAls', { konto: L.konto || '–' }), art: 'aktion'
+    });
+    konto.push({ key: 'abmelden', titel: t('menue.abmelden'), hilfe: t('menue.abmelden.hilfe'), art: 'aktion' });
+  } else {
+    konto.push({ key: 'anmelden', titel: t('menue.anmelden'), hilfe: t('menue.anmelden.hilfe'), art: 'aktion' });
+  }
+  g.push({ key: 'konto', titel: t('menue.gruppe.konto'), eintraege: konto });
+
+  /* ---- App ---- */
+  g.push({
+    key: 'app', titel: t('menue.gruppe.app'), eintraege: [
+      {
+        key: 'sprache', titel: t('menue.sprache'), art: 'wahl', wert: L.sprache,
+        werte: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }]
+      },
+      { key: 'design', titel: t('menue.design'), hilfe: t('menue.design.hilfe'), art: 'folgt' },
+      { key: 'werbung', titel: t('menue.werbung'), hilfe: t('menue.werbung.hilfe'), art: 'folgt' }
+    ]
+  });
+
+  /* ---- Rechtliches ---- */
+  g.push({
+    key: 'recht', titel: t('menue.gruppe.recht'), eintraege: [
+      { key: 'datenschutz', titel: t('menue.datenschutz'), art: 'link', ziel: 'recht.html#datenschutz' },
+      { key: 'nutzung', titel: t('menue.nutzung'), art: 'link', ziel: 'recht.html#nutzung' },
+      { key: 'impressum', titel: t('menue.impressum'), art: 'link', ziel: 'recht.html#impressum' }
+    ]
+  });
+
+  /* ---- Endgültig ---- */
+  g.push({
+    key: 'endgueltig', titel: t('menue.gruppe.endgueltig'), eintraege: [
+      {
+        key: 'kontoLoeschen', titel: t('menue.kontoLoeschen'),
+        hilfe: t('menue.kontoLoeschen.hilfe'), art: 'gefahr'
+      }
+    ]
+  });
+
+  return g;
+}
+
+/** Alle anklickbaren Schlüssel – praktisch für Tests und Tastatur. */
+function schluessel(lage, t) {
+  var raus = [];
+  gruppen(lage, t).forEach(function (gr) {
+    gr.eintraege.forEach(function (e) {
+      if (e.art !== 'hinweis' && e.art !== 'folgt') raus.push(e.key);
+    });
+  });
+  return raus;
+}
+
+/* ================================================================
+ * 3. Markup
+ * ================================================================ */
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/**
+ * Das Zeichen der Marke. Inline statt als Bild, damit es die
+ * Schriftfarbe erbt und auf jedem Untergrund sitzt – und damit es
+ * da ist, bevor irgendetwas nachgeladen wird.
+ */
+function zeichenSvg() {
+  return '<svg class="logo-zeichen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<g fill="none" stroke="currentColor" stroke-width="1.7" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M2.6 10.6 L12 3.2 L21.4 10.6"/>' +
+      '<path d="M5 8.9 V19.4 A1.6 1.6 0 0 0 6.6 21 H17.4 A1.6 1.6 0 0 0 19 19.4 V8.9"/>' +
+    '</g>' +
+    '<g fill="none" stroke="var(--akzent)" stroke-width="1.9" stroke-linecap="round">' +
+      '<path d="M8.6 18.4 V16.8"/><path d="M12 18.4 V14.6"/><path d="M15.4 18.4 V12.2"/>' +
+    '</g></svg>';
+}
+
+/**
+ * Die Kopfleiste: Marke links, Menüknopf rechts.
+ * `heim` false lässt die Marke nicht verlinken – auf der Übersicht
+ * führt ein Link auf die eigene Seite nur in die Irre.
+ */
+function kopfHtml(t, heim) {
+  var marke = zeichenSvg() +
+    '<span class="logo-wort">Home<i>IQ</i></span>';
+
+  return '<div class="schalenkopf">' +
+    (heim === false
+      ? '<span class="logo">' + marke + '</span>'
+      : '<a class="logo" href="index.html">' + marke + '</a>') +
+    '<button type="button" class="kopf-knopf" id="menueAuf" aria-haspopup="dialog" aria-label="' +
+      esc(t('menue.oeffnen')) + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+        '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></g></svg>' +
+    '</button></div>';
+}
+
+function eintragHtml(e, t) {
+  var hilfe = e.hilfe ? '<small>' + esc(e.hilfe) + '</small>' : '';
+
+  if (e.art === 'hinweis') {
+    return '<li class="mp hinweis"><span>' + esc(e.titel) + '</span></li>';
+  }
+  if (e.art === 'folgt') {
+    return '<li class="mp"><span class="mp-tot"><b>' + esc(e.titel) + '</b>' + hilfe +
+      '</span><span class="mp-folgt">' + esc(t('menue.folgt')) + '</span></li>';
+  }
+  if (e.art === 'link') {
+    return '<li class="mp"><a href="' + esc(e.ziel) + '"><b>' + esc(e.titel) + '</b>' + hilfe + '</a></li>';
+  }
+  if (e.art === 'wahl') {
+    var knoepfe = (e.werte || []).map(function (w) {
+      var an = w.code === e.wert;
+      return '<button type="button" class="mp-wahl' + (an ? ' an' : '') +
+        '" data-menue="' + esc(e.key) + '" data-wert="' + esc(w.code) + '"' +
+        (an ? ' aria-current="true"' : '') + '>' + esc(w.name) + '</button>';
+    }).join('');
+    return '<li class="mp mp-zeile"><span><b>' + esc(e.titel) + '</b>' + hilfe +
+      '</span><span class="mp-wahlen">' + knoepfe + '</span></li>';
+  }
+
+  var klasse = e.art === 'gefahr' ? ' class="gefahr"' : '';
+  return '<li class="mp"><button type="button"' + klasse + ' data-menue="' + esc(e.key) + '">' +
+    '<b>' + esc(e.titel) + '</b>' + hilfe + '</button></li>';
+}
+
+/**
+ * Der Rahmen für jedes Blatt: abdunkelnder Grund, Kopf mit Titel und
+ * Schließknopf, darunter der Inhalt. Menü und Haushaltswahl teilen
+ * ihn sich, damit sie nicht auseinanderlaufen.
+ */
+function blattHtml(titel, inhalt, t) {
+  return '<div class="menue-grund" data-menue-zu="1"></div>' +
+    '<div class="menue-blatt" role="dialog" aria-modal="true" aria-label="' + esc(titel) + '">' +
+      '<div class="menue-kopf"><h2>' + esc(titel) + '</h2>' +
+        '<button type="button" class="menue-zu" data-menue-zu="1" aria-label="' +
+        esc(t('menue.schliessen')) + '">×</button></div>' +
+      '<div class="menue-rumpf">' + inhalt + '</div>' +
+    '</div>';
+}
+
+function gruppenHtml(gr, t) {
+  if (!gr.eintraege.length) return '';
+  return '<div class="mgruppe"><h3>' + esc(gr.titel) + '</h3>' +
+    '<ul>' + gr.eintraege.map(function (e) { return eintragHtml(e, t); }).join('') + '</ul></div>';
+}
+
+function markup(lage, t) {
+  var inhalt = gruppen(lage, t).map(function (gr) { return gruppenHtml(gr, t); }).join('');
+  return blattHtml(t('menue.titel'), inhalt, t);
+}
+
+/* ================================================================
+ * 3b. Haushalte
+ * ================================================================ */
+
+/**
+ * Die Haushaltswahl. `haushalte` ist, was App.haushalte() liefert:
+ * [{ id, name, geraete, aktiv }].
+ *
+ * Umbenennen und Löschen beziehen sich immer auf den gewählten
+ * Haushalt – deshalb stehen sie unter der Liste und nicht als
+ * Knopfreihe neben jedem Eintrag. Drei kleine Knöpfe je Zeile wären
+ * auf dem Telefon nicht zu treffen.
+ */
+function haushalteHtml(haushalte, t) {
+  var liste = (haushalte || []).map(function (h) {
+    return '<li class="mp"><button type="button" data-menue="haushaltWaehlen" data-wert="' +
+      esc(h.id) + '"' + (h.aktiv ? ' aria-current="true" class="an"' : '') + '>' +
+      '<b>' + esc(h.name) + '</b><small>' +
+      esc(h.geraete === 0 ? t('haushalt.keineGeraete')
+        : t(h.geraete === 1 ? 'haushalt.einGeraet' : 'haushalt.geraete', { n: h.geraete })) +
+      '</small></button></li>';
+  }).join('');
+
+  var mehrAlsEiner = (haushalte || []).length > 1;
+  var aktionen =
+    '<li class="mp"><button type="button" data-menue="haushaltAnlegen">' +
+      '<b>' + esc(t('haushalt.anlegen')) + '</b>' +
+      '<small>' + esc(t('haushalt.anlegen.hilfe')) + '</small></button></li>' +
+    '<li class="mp"><button type="button" data-menue="haushaltUmbenennen">' +
+      '<b>' + esc(t('haushalt.umbenennen')) + '</b></button></li>' +
+    (mehrAlsEiner
+      ? '<li class="mp"><button type="button" class="gefahr" data-menue="haushaltLoeschen">' +
+        '<b>' + esc(t('haushalt.loeschen')) + '</b>' +
+        '<small>' + esc(t('haushalt.loeschen.hilfe')) + '</small></button></li>'
+      : '');
+
+  return '<div class="mgruppe"><h3>' + esc(t('haushalt.wechseln')) + '</h3>' +
+      '<ul>' + liste + '</ul></div>' +
+    '<div class="mgruppe"><h3>' + esc(t('haushalt.verwalten')) + '</h3>' +
+      '<ul>' + aktionen + '</ul></div>';
+}
+
+function haushaltMarkup(haushalte, t) {
+  return blattHtml(t('haushalt.titel'), haushalteHtml(haushalte, t), t);
+}
+
+/* ================================================================
+ * 4. Das Fenster
+ * ================================================================ */
+
+/**
+ * Hängt das Menü ins Dokument und verdrahtet es.
+ *
+ * Erwartet:
+ *   app          window.App
+ *   i18n         window.I18N
+ *   aufNeuLaden  wird gerufen, wenn sich die Daten geändert haben
+ *   aufMeldung   bekommt (text, art) für die Rückmeldung auf der Seite
+ *   aufSprache   bekommt den neuen Sprachcode
+ */
+/**
+ * Ein Blatt im Dokument: öffnen, schließen, Fokus festhalten.
+ *
+ * Menü und Haushaltswahl benutzen dieselbe Maschine. Sie weiß nichts
+ * vom Inhalt – sie bekommt fertiges HTML und meldet Klicks auf
+ * `data-menue` zurück.
+ */
+function fenster(dok) {
+  var knoten = null;
+  var vorherFokus = null;
+  var ruf = null;
+
+  function istOffen() { return !!knoten; }
+
+  function schliessen() {
+    if (!knoten) return;
+    knoten.parentNode.removeChild(knoten);
+    knoten = null;
+    ruf = null;
+    if (dok) dok.removeEventListener('keydown', beiTaste, true);
+    if (vorherFokus && vorherFokus.focus) vorherFokus.focus();
+    vorherFokus = null;
+  }
+
+  function beiTaste(e) {
+    if (e.key === 'Escape') { e.preventDefault(); schliessen(); return; }
+    if (e.key !== 'Tab' || !knoten) return;
+
+    /* Der Fokus bleibt im Blatt. Ohne das springt er dahinter in die
+       Seite, die niemand sieht. */
+    var ziele = knoten.querySelectorAll('button, a[href], input, select');
+    if (!ziele.length) return;
+    var erster = ziele[0], letzter = ziele[ziele.length - 1];
+    if (e.shiftKey && dok.activeElement === erster) { e.preventDefault(); letzter.focus(); }
+    else if (!e.shiftKey && dok.activeElement === letzter) { e.preventDefault(); erster.focus(); }
+  }
+
+  function beiKlick(e) {
+    var zu = e.target.closest ? e.target.closest('[data-menue-zu]') : null;
+    if (zu) { schliessen(); return; }
+
+    var k = e.target.closest ? e.target.closest('[data-menue]') : null;
+    if (!k) return;
+    e.preventDefault();
+
+    /* Erst zu, dann handeln. Die Rückmeldung gehört auf die Seite,
+       nicht hinter ein Blatt, das darüber liegen bleibt – und bei der
+       Anmeldung schiebt sich sonst Googles Dialog dahinter. */
+    var was = k.getAttribute('data-menue');
+    var wert = k.getAttribute('data-wert');
+    var fn = ruf;
+    schliessen();
+    if (fn) fn(was, wert);
+  }
+
+  function zeige(html, beiAktion) {
+    if (!dok || knoten) return;
+    vorherFokus = dok.activeElement;
+    ruf = beiAktion || null;
+
+    knoten = dok.createElement('div');
+    knoten.className = 'menue';
+    knoten.innerHTML = html;
+    dok.body.appendChild(knoten);
+
+    knoten.addEventListener('click', beiKlick);
+    dok.addEventListener('keydown', beiTaste, true);
+
+    var erste = knoten.querySelector('.menue-zu');
+    if (erste && erste.focus) erste.focus();
+  }
+
+  return { zeige: zeige, schliessen: schliessen, istOffen: istOffen };
+}
+
+function erzeuge(einst) {
+  var o = einst || {};
+  var dok = o.dokument || (typeof document !== 'undefined' ? document : null);
+  var app = o.app;
+  var i18n = o.i18n;
+  var t = function (k, w) { return i18n ? i18n.t(k, w) : k; };
+
+  var blatt = fenster(dok);
+
+  function istOffen() { return blatt.istOffen(); }
+  function schliessen() { blatt.schliessen(); }
+
+  function melden(text, art) {
+    if (typeof o.aufMeldung === 'function') o.aufMeldung(text, art || 'hinweis');
+  }
+
+  function oeffnen() {
+    var lage = lageAus(app, i18n ? i18n.aktuell() : 'de');
+    blatt.zeige(markup(lage, t), fuehreAus);
+  }
+
+  /** Die Haushaltswahl – dasselbe Blatt, anderer Inhalt. */
+  function haushalteOeffnen() {
+    var h = app && app.haushalte ? app.haushalte() : [];
+    blatt.zeige(haushaltMarkup(h, t), fuehreAus);
+  }
+
+  /* ---------- Aktionen ---------- */
+
+  function fehlerText(e) {
+    return t('ruecklauf.fehler', { grund: (e && e.message) || String(e) });
+  }
+
+  function sync() { return app && app.zustand ? app.zustand.sync : null; }
+  function drive() { return app && app.zustand ? app.zustand.drive : null; }
+
+  function speichern() {
+    if (!app) return Promise.resolve();
+    return app.speichern()
+      .then(function () {
+        var s = sync();
+        return s && s.sofortSchreiben ? s.sofortSchreiben() : null;
+      })
+      .then(function () { melden(t('ruecklauf.gespeichert'), 'erfolg'); },
+            function (e) { melden(fehlerText(e), 'fehler'); });
+  }
+
+  /**
+   * Holt den Stand von Drive. Der bisherige lokale Stand wird dabei
+   * von sync.js gesichert und ist über die Sicherung wiederholbar –
+   * sonst wäre ein Fehlgriff hier unwiderruflich.
+   */
+  function laden() {
+    var s = sync();
+    if (!s) return Promise.resolve();
+    return s.einschalten()
+      .then(function (r) {
+        if (r && r.fehler) throw new Error(r.fehler);
+        if (r && r.entscheidungNoetig) return s.entscheidung('fern');
+        return r;
+      })
+      .then(function () {
+        melden(t('ruecklauf.geladen'), 'erfolg');
+        if (typeof o.aufNeuLaden === 'function') o.aufNeuLaden();
+      }, function (e) { melden(fehlerText(e), 'fehler'); });
+  }
+
+  function anmelden(erzwingeAuswahl) {
+    var d = drive();
+    if (!d || !d.anmelden) return Promise.resolve();
+    return Promise.resolve(d.anmelden(erzwingeAuswahl))
+      .then(function () { melden(t('ruecklauf.angemeldet'), 'erfolg'); },
+            function (e) { melden(fehlerText(e), 'fehler'); });
+  }
+
+  function abmelden() {
+    var d = drive();
+    if (!d || !d.abmelden) return Promise.resolve();
+    return Promise.resolve(d.abmelden())
+      .then(function () { melden(t('ruecklauf.abgemeldet'), 'hinweis'); },
+            function (e) { melden(fehlerText(e), 'fehler'); });
+  }
+
+  function spracheSetzen(code) {
+    if (!i18n) return Promise.resolve();
+    var gesetzt = i18n.setze(code);
+    var p = app && app.einstellungSetzen
+      ? app.einstellungSetzen('sprache', gesetzt) : Promise.resolve();
+    return p.then(function () {
+      if (typeof o.aufSprache === 'function') o.aufSprache(gesetzt);
+      melden(t('ruecklauf.spracheGesetzt', { sprache: i18n.sprachInfo(gesetzt).eigen }), 'hinweis');
+    });
+  }
+
+  function kontoLoeschen() {
+    if (typeof o.aufKontoLoeschen === 'function') o.aufKontoLoeschen();
+    return Promise.resolve();
+  }
+
+  /* ---------- Haushalte ---------- */
+
+  function frage(schluessel, vorgabe) {
+    if (typeof o.frage === 'function') return o.frage(t(schluessel), vorgabe);
+    if (typeof window === 'undefined' || !window.prompt) return null;
+    return window.prompt(t(schluessel), vorgabe || '');
+  }
+
+  function bestaetige(text) {
+    if (typeof o.bestaetige === 'function') return o.bestaetige(text);
+    if (typeof window === 'undefined' || !window.confirm) return false;
+    return window.confirm(text);
+  }
+
+  function fertig(schluessel, werte) {
+    melden(t(schluessel, werte), 'erfolg');
+    if (typeof o.aufHaushalt === 'function') o.aufHaushalt();
+  }
+
+  function haushaltWaehlen(id) {
+    if (!app || !app.haushaltWechseln) return Promise.resolve();
+    return app.haushaltWechseln(id).then(function (h) {
+      fertig('ruecklauf.haushaltGewechselt', { name: (h && h.name) || '' });
+    });
+  }
+
+  function haushaltAnlegen() {
+    if (!app || !app.haushaltAnlegen) return Promise.resolve();
+    var name = frage('haushalt.anlegen.frage', '');
+    if (name === null) return Promise.resolve();
+    return app.haushaltAnlegen(name).then(function (h) {
+      fertig('ruecklauf.haushaltAngelegt', { name: (h && h.name) || '' });
+    });
+  }
+
+  function haushaltUmbenennen() {
+    if (!app || !app.haushaltUmbenennen || !app.zustand || !app.zustand.objekt) return Promise.resolve();
+    var jetzt = app.zustand.objekt;
+    var name = frage('kopf.umbenennen.frage', jetzt.name || '');
+    if (name === null) return Promise.resolve();
+    return app.haushaltUmbenennen(jetzt.id, name).then(function () {
+      if (typeof o.aufHaushalt === 'function') o.aufHaushalt();
+    });
+  }
+
+  function haushaltLoeschen() {
+    if (!app || !app.haushaltLoeschen || !app.zustand || !app.zustand.objekt) return Promise.resolve();
+    var jetzt = app.zustand.objekt;
+    var anzahl = (jetzt.geraete || []).length;
+    if (!bestaetige(t('haushalt.loeschen.frage', { name: jetzt.name || '', n: anzahl }))) {
+      return Promise.resolve();
+    }
+    return app.haushaltLoeschen(jetzt.id).then(function () {
+      fertig('ruecklauf.haushaltGeloescht', { name: jetzt.name || '' });
+    });
+  }
+
+  function fuehreAus(key, wert) {
+    switch (key) {
+      case 'haushaltWaehlen':     return haushaltWaehlen(wert);
+      case 'haushaltAnlegen':     return haushaltAnlegen();
+      case 'haushaltUmbenennen':  return haushaltUmbenennen();
+      case 'haushaltLoeschen':    return haushaltLoeschen();
+      case 'speichern':     return speichern();
+      case 'laden':         return laden();
+      case 'anmelden':      return anmelden(false);
+      case 'kontoWechseln': return anmelden(true);
+      case 'abmelden':      return abmelden();
+      case 'sprache':       return spracheSetzen(wert);
+      case 'kontoLoeschen': return kontoLoeschen();
+      default:              return Promise.resolve();
+    }
+  }
+
+  return {
+    oeffnen: oeffnen,
+    haushalteOeffnen: haushalteOeffnen,
+    schliessen: schliessen,
+    istOffen: istOffen,
+    fuehreAus: fuehreAus
+  };
+}
+
+var Menue = {
+  lageAus: lageAus,
+  zeichenSvg: zeichenSvg,
+  kopfHtml: kopfHtml,
+  gruppen: gruppen,
+  schluessel: schluessel,
+  markup: markup,
+  blattHtml: blattHtml,
+  haushalteHtml: haushalteHtml,
+  haushaltMarkup: haushaltMarkup,
+  erzeuge: erzeuge
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Menue;
+if (typeof window !== 'undefined') window.Menue = Menue;

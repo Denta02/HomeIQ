@@ -46,6 +46,10 @@ function fristenDesGeraets(geraet, stichtag, F) {
           ? 'nur ' + (a.bauteil || 'Bauteil')
           : 'gesamtes Gerät',
         gegenueber: (a.gegenueber && a.gegenueber.name) || '',
+        /* Beginn der Laufzeit – damit die Oberfläche zeigen kann,
+           wie viel davon schon verbraucht ist. Eine Restzeit allein
+           sagt nicht, ob sie viel oder wenig ist. */
+        von: a.beginn || null,
         datum: auskunft.ende,
         status: auskunft.status,
         restTage: auskunft.restTage,
@@ -55,7 +59,7 @@ function fristenDesGeraets(geraet, stichtag, F) {
       raus.push({
         art: 'anspruch', geraetId: geraet.id, geraetName: geraet.name, id: a.id,
         titel: ARTTEXT[a.art] || a.art, zusatz: '', gegenueber: '',
-        datum: null, status: 'unbekannt', restTage: null, fehler: e.message
+        von: null, datum: null, status: 'unbekannt', restTage: null, fehler: e.message
       });
     }
   });
@@ -67,7 +71,7 @@ function fristenDesGeraets(geraet, stichtag, F) {
       raus.push({
         art: 'aufgabe', geraetId: geraet.id, geraetName: geraet.name, id: auf.id,
         titel: f.titel || auf.titel, zusatz: '', gegenueber: '',
-        datum: null, status: 'unbekannt', restTage: null, fehler: f.fehler
+        von: null, datum: null, status: 'unbekannt', restTage: null, fehler: f.fehler
       });
       return;
     }
@@ -79,6 +83,7 @@ function fristenDesGeraets(geraet, stichtag, F) {
       titel: f.titel,
       zusatz: f.intervallBasis === 'plan' ? 'fester Plan' : 'ab Erledigung',
       gegenueber: '',
+      von: f.basis || null,
       datum: f.faellig,
       status: f.status,
       restTage: f.restTage,
@@ -111,6 +116,23 @@ function alleFristen(objekt, stichtag, F) {
   return liste;
 }
 
+/**
+ * Wie viel der Laufzeit ist verbraucht? 0 bis 1, null wenn unbekannt.
+ * Abgelaufenes ergibt 1, damit der Balken voll ist statt zu überlaufen.
+ */
+function anteilVerbraucht(eintrag, stichtag, F) {
+  if (!eintrag || !eintrag.von || !eintrag.datum) return null;
+  if (!F.istGueltigesDatum(eintrag.von) || !F.istGueltigesDatum(eintrag.datum)) return null;
+
+  var gesamt = F.tageZwischen(eintrag.von, eintrag.datum);
+  if (gesamt <= 0) return 1;
+
+  var her = F.tageZwischen(eintrag.von, stichtag);
+  if (her <= 0) return 0;
+  if (her >= gesamt) return 1;
+  return her / gesamt;
+}
+
 /** Zählt nach Status. */
 function zusammenfassung(liste) {
   var z = { gesamt: 0, abgelaufen: 0, bald: 0, ok: 0, unbekannt: 0 };
@@ -140,6 +162,7 @@ var Objekt = {
   fristenDesGeraets: fristenDesGeraets,
   alleFristen: alleFristen,
   zusammenfassung: zusammenfassung,
+  anteilVerbraucht: anteilVerbraucht,
   naechste: naechste,
   fuerGeraet: fuerGeraet
 };

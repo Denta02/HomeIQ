@@ -1,0 +1,159 @@
+const M = require('../public/js/menue.js');
+const I = require('../public/js/i18n.js');
+const T = I.t;
+let ok = 0, fehler = 0;
+function p(n, ist, soll) {
+  const g = JSON.stringify(ist) === JSON.stringify(soll);
+  if (g) ok++; else { fehler++; console.log('FEHLER: ' + n + '\n  ist:  ' + JSON.stringify(ist) + '\n  soll: ' + JSON.stringify(soll)); }
+}
+
+function keys(lage) { return M.schluessel(lage, T); }
+function alleEintraege(lage) {
+  return M.gruppen(lage, T).reduce((a, g) => a.concat(g.eintraege), []);
+}
+
+/* ---------- Lage aus dem App-Zustand ---------- */
+
+p('ohne App ist alles aus', M.lageAus(null, 'de'),
+  { driveArt: null, driveDa: false, angemeldet: false, konto: null, kontoSteuerbar: false, sprache: 'de' });
+
+const webApp = { zustand: { driveArt: 'web', drive: {
+  status: () => ({ angemeldet: true, konto: 'a@b.de' }) } } };
+p('Web-Drive angemeldet', M.lageAus(webApp, 'en').angemeldet, true);
+p('Konto uebernommen', M.lageAus(webApp, 'en').konto, 'a@b.de');
+p('Konto steuerbar im Browser', M.lageAus(webApp, 'en').kontoSteuerbar, true);
+p('Sprache durchgereicht', M.lageAus(webApp, 'en').sprache, 'en');
+
+const androidApp = { zustand: { driveArt: 'android', drive: {} } };
+p('Android: Drive da', M.lageAus(androidApp, 'de').driveDa, true);
+p('Android: Konto nicht steuerbar', M.lageAus(androidApp, 'de').kontoSteuerbar, false);
+
+/* Ein Adapter, dessen status() wirft, darf das Menü nicht mitreißen. */
+const kaputt = { zustand: { driveArt: 'web', drive: { status: () => { throw new Error('weg'); } } } };
+p('kaputter Adapter: nicht angemeldet', M.lageAus(kaputt, 'de').angemeldet, false);
+p('kaputter Adapter: Drive trotzdem da', M.lageAus(kaputt, 'de').driveDa, true);
+
+/* ---------- Welche Einträge wann ---------- */
+
+const ohneDrive = { driveDa: false, kontoSteuerbar: false, angemeldet: false, sprache: 'de' };
+const abgemeldet = { driveDa: true, kontoSteuerbar: true, angemeldet: false, sprache: 'de' };
+const angemeldet = { driveDa: true, kontoSteuerbar: true, angemeldet: true, konto: 'a@b.de', sprache: 'de' };
+
+p('ohne Drive kein Laden', keys(ohneDrive).indexOf('laden'), -1);
+p('ohne Drive trotzdem Speichern', keys(ohneDrive).indexOf('speichern') !== -1, true);
+p('mit Drive auch Laden', keys(abgemeldet).indexOf('laden') !== -1, true);
+
+p('abgemeldet: Anmelden da', keys(abgemeldet).indexOf('anmelden') !== -1, true);
+p('abgemeldet: kein Abmelden', keys(abgemeldet).indexOf('abmelden'), -1);
+p('abgemeldet: kein Kontowechsel', keys(abgemeldet).indexOf('kontoWechseln'), -1);
+p('angemeldet: Abmelden da', keys(angemeldet).indexOf('abmelden') !== -1, true);
+p('angemeldet: Kontowechsel da', keys(angemeldet).indexOf('kontoWechseln') !== -1, true);
+p('angemeldet: kein zweites Anmelden', keys(angemeldet).indexOf('anmelden'), -1);
+
+p('Konto steht in der Hilfszeile',
+  alleEintraege(angemeldet).some(e => (e.hilfe || '').indexOf('a@b.de') !== -1), true);
+
+/* Rechtliches und Löschen gibt es immer. */
+['datenschutz', 'nutzung', 'impressum', 'kontoLoeschen', 'sprache'].forEach(k => {
+  p(k + ' immer da', keys(ohneDrive).indexOf(k) !== -1, true);
+});
+
+/* Was noch nicht funktioniert, ist nicht anklickbar. */
+p('Design ist nicht anklickbar', keys(angemeldet).indexOf('design'), -1);
+p('Werbung ist nicht anklickbar', keys(angemeldet).indexOf('werbung'), -1);
+p('Design trotzdem sichtbar',
+  alleEintraege(angemeldet).some(e => e.key === 'design' && e.art === 'folgt'), true);
+
+/* Keine Gruppe ohne Einträge – ein leerer Kasten mit Überschrift
+   sieht nach einem Fehler aus. */
+p('keine leere Gruppe',
+  M.gruppen(ohneDrive, T).filter(g => !g.eintraege.length).map(g => g.key), []);
+p('Schluessel eindeutig',
+  new Set(keys(angemeldet)).size, keys(angemeldet).length);
+
+/* ---------- Markup ---------- */
+
+const html = M.markup(angemeldet, T);
+p('Markup nennt Abmelden', html.indexOf('data-menue="abmelden"') !== -1, true);
+p('Markup hat Schliessknopf', html.indexOf('data-menue-zu="1"') !== -1, true);
+p('Markup ist ein Dialog', html.indexOf('role="dialog"') !== -1, true);
+p('Sprachknoepfe mit Wert', html.indexOf('data-wert="en"') !== -1, true);
+p('aktuelle Sprache markiert', /data-wert="de"[^>]*aria-current/.test(html), true);
+p('folgt-Eintrag ohne data-menue',
+  /mp-tot[\s\S]*?Designauswahl/.test(html) && html.indexOf('data-menue="design"') === -1, true);
+
+/* Alles, was aus den Daten kommt, muss maskiert sein. */
+const boese = { driveDa: true, kontoSteuerbar: true, angemeldet: true,
+                konto: '<img src=x onerror=alert(1)>', sprache: 'de' };
+const hBoese = M.markup(boese, T);
+p('Konto wird maskiert', hBoese.indexOf('<img src=x') === -1, true);
+p('maskiert sichtbar vorhanden', hBoese.indexOf('&lt;img src=x') !== -1, true);
+
+/* ---------- Kopfleiste ---------- */
+
+const kopf = M.kopfHtml(T, true);
+p('Kopf verlinkt nach Hause', kopf.indexOf('href="index.html"') !== -1, true);
+p('Kopf traegt das Wort', kopf.indexOf('Home<i>IQ</i>') !== -1, true);
+p('Kopf hat den Menueknopf', kopf.indexOf('id="menueAuf"') !== -1, true);
+p('Zeichen erbt die Schriftfarbe', M.zeichenSvg().indexOf('currentColor') !== -1, true);
+p('Zeichen nutzt die Akzentvariable', M.zeichenSvg().indexOf('var(--akzent)') !== -1, true);
+p('auf der Uebersicht kein Link auf sich selbst',
+  M.kopfHtml(T, false).indexOf('href="index.html"'), -1);
+
+/* ---------- Übersetzt ---------- */
+
+I.setze('en');
+const en = M.markup(angemeldet, I.t);
+p('englisches Menue', en.indexOf('Sign out') !== -1, true);
+p('kein deutscher Rest', en.indexOf('Abmelden'), -1);
+I.setze('de');
+
+/* ---------- Haushaltsblatt ---------- */
+
+const einer = [{ id: 'h1', name: 'Haus Musterstraße 5', geraete: 3, aktiv: true }];
+const zwei = [
+  { id: 'h1', name: 'Haus Musterstraße 5', geraete: 3, aktiv: true },
+  { id: 'h2', name: 'Ferienhaus', geraete: 0, aktiv: false }
+];
+
+const hEiner = M.haushaltMarkup(einer, T);
+const hZwei = M.haushaltMarkup(zwei, T);
+
+p('Blatt nennt beide Haushalte',
+  hZwei.indexOf('Ferienhaus') !== -1 && hZwei.indexOf('Musterstraße') !== -1, true);
+p('jeder Haushalt ist waehlbar',
+  (hZwei.match(/data-menue="haushaltWaehlen"/g) || []).length, 2);
+p('der aktive ist markiert', /data-wert="h1"[^>]*aria-current/.test(hZwei), true);
+p('der andere nicht', /data-wert="h2"[^>]*aria-current/.test(hZwei), false);
+p('Anlegen immer da', hEiner.indexOf('data-menue="haushaltAnlegen"') !== -1, true);
+p('Umbenennen immer da', hEiner.indexOf('data-menue="haushaltUmbenennen"') !== -1, true);
+
+/* Den letzten Haushalt zu löschen hieße, die App leer zu räumen –
+   darum erscheint der Punkt erst ab zwei. */
+p('Loeschen erst ab zwei', hEiner.indexOf('data-menue="haushaltLoeschen"'), -1);
+p('Loeschen bei zweien da', hZwei.indexOf('data-menue="haushaltLoeschen"') !== -1, true);
+p('Loeschen ist als Gefahr gezeichnet',
+  /class="gefahr" data-menue="haushaltLoeschen"/.test(hZwei), true);
+
+p('Zahl der Geraete steht dabei', hZwei.indexOf('3 Geräte') !== -1, true);
+p('keine Geraete wird ausgeschrieben', hZwei.indexOf('noch kein Gerät') !== -1, true);
+p('ein Geraet im Singular',
+  M.haushaltMarkup([{ id: 'x', name: 'X', geraete: 1, aktiv: true }], T)
+    .indexOf('ein Gerät') !== -1, true);
+
+p('Haushaltsname wird maskiert',
+  M.haushaltMarkup([{ id: 'x', name: '<script>a()</script>', geraete: 0, aktiv: true }], T)
+    .indexOf('<script>a()'), -1);
+
+p('Blatt ist ein Dialog', hZwei.indexOf('role="dialog"') !== -1, true);
+p('Blatt hat einen Schliessknopf', hZwei.indexOf('data-menue-zu="1"') !== -1, true);
+p('leere Liste stuerzt nicht', typeof M.haushaltMarkup([], T), 'string');
+p('ohne Liste stuerzt nicht', typeof M.haushaltMarkup(null, T), 'string');
+
+I.setze('en');
+p('Blatt auf Englisch',
+  M.haushaltMarkup(zwei, I.t).indexOf('Delete this household') !== -1, true);
+I.setze('de');
+
+console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
+process.exit(fehler ? 1 : 0);

@@ -62,14 +62,14 @@ p('ohne Version wird migriert', S.migriere({}).daten.schemaVersion, S.SCHEMA_VER
 p('aktuelle Version unveraendert', S.migriere({schemaVersion:S.SCHEMA_VERSION}).schritte.length, 0);
 p('Schritte protokolliert', S.migriere({}).schritte.length, S.SCHEMA_VERSION);
 
-/* Zusammenfuehrung */
+/* Zusammenfuehrung eines einzelnen Haushalts */
 const G=(id,zeit,name)=>({id, name, geaendert:zeit});
 const lokal = { name:'Haus', geaendert:'2026-09-01T10:00:00Z',
   geraete:[G('a','2026-09-01T10:00:00Z','A lokal'), G('b','2026-09-05T10:00:00Z','B lokal')] };
 const fern = { name:'Haus fern', geaendert:'2026-09-03T10:00:00Z',
   geraete:[G('a','2026-09-02T10:00:00Z','A fern'), G('c','2026-09-02T10:00:00Z','C fern')] };
 
-const z = S.zusammenfuehren(lokal, fern);
+const z = S.haushaltZusammenfuehren(lokal, fern);
 p('drei Geraete', z.objekt.geraete.length, 3);
 p('neueres A gewinnt', z.objekt.geraete.find(g=>g.id==='a').name, 'A fern');
 p('neueres B bleibt lokal', z.objekt.geraete.find(g=>g.id==='b').name, 'B lokal');
@@ -77,28 +77,84 @@ p('nur fernes C uebernommen', z.objekt.geraete.find(g=>g.id==='c').name, 'C fern
 p('fern fuehrt bei Kopfdaten', z.objekt.name, 'Haus fern');
 p('Konflikt gemeldet', z.konflikte.some(k=>k.geraetId==='a' && k.art==='ersetzt'), true);
 
-p('nur lokal', S.zusammenfuehren(lokal,null).quelle, 'nur lokal');
-p('nur fern', S.zusammenfuehren(null,fern).quelle, 'nur fern');
-p('beide null', S.zusammenfuehren(null,null).objekt, null);
+p('nur lokal', S.haushaltZusammenfuehren(lokal,null).quelle, 'nur lokal');
+p('nur fern', S.haushaltZusammenfuehren(null,fern).quelle, 'nur fern');
+p('beide null', S.haushaltZusammenfuehren(null,null).objekt, null);
 
-const gleich = S.zusammenfuehren(
+const gleich = S.haushaltZusammenfuehren(
   {geaendert:'2026-09-01T10:00:00Z', geraete:[G('a','2026-09-01T10:00:00Z','lokal')]},
   {geaendert:'2026-09-01T10:00:00Z', geraete:[G('a','2026-09-01T10:00:00Z','fern')]});
 p('Gleichstand behaelt lokal', gleich.objekt.geraete[0].name, 'lokal');
 p('Gleichstand gemeldet', gleich.konflikte[0].art, 'gleichstand');
 
-const ohneZeit = S.zusammenfuehren(
+const ohneZeit = S.haushaltZusammenfuehren(
   {geraete:[{id:'a',name:'lokal'}]}, {geraete:[{id:'a',name:'fern'}]});
 p('ohne Zeitstempel lokal', ohneZeit.objekt.geraete[0].name, 'lokal');
 p('ohne Zeitstempel gemeldet', ohneZeit.konflikte[0].art, 'ohne_zeitstempel');
 
 p('kaputte Zeit wie keine',
-  S.zusammenfuehren({geraete:[{id:'a',name:'lokal',geaendert:'quatsch'}]},
+  S.haushaltZusammenfuehren({geraete:[{id:'a',name:'lokal',geaendert:'quatsch'}]},
                     {geraete:[{id:'a',name:'fern',geaendert:'quatsch'}]}).objekt.geraete[0].name, 'lokal');
 p('Geraet ohne id ignoriert',
-  S.zusammenfuehren({geraete:[{name:'ohne'}]},{geraete:[]}).objekt.geraete.length, 0);
+  S.haushaltZusammenfuehren({geraete:[{name:'ohne'}]},{geraete:[]}).objekt.geraete.length, 0);
 p('Reihenfolge stabil',
-  S.zusammenfuehren(lokal,fern).objekt.geraete.map(g=>g.id), ['a','b','c']);
+  S.haushaltZusammenfuehren(lokal,fern).objekt.geraete.map(g=>g.id), ['a','b','c']);
+
+/* Zusammenfuehrung ganzer Bestaende */
+const H = (id, zeit, name, geraete) => ({ id, name, geaendert: zeit, geraete });
+const bLokal = { geaendert: '2026-09-05T10:00:00Z', objekte: [
+  H('h1', '2026-09-05T10:00:00Z', 'Haus', [G('a', '2026-09-05T10:00:00Z', 'A lokal')]),
+  H('h2', '2026-09-01T10:00:00Z', 'Hütte', [])
+] };
+const bFern = { geaendert: '2026-09-03T10:00:00Z', objekte: [
+  H('h1', '2026-09-03T10:00:00Z', 'Haus', [G('b', '2026-09-03T10:00:00Z', 'B fern')]),
+  H('h3', '2026-09-03T10:00:00Z', 'Büro', [G('c', '2026-09-03T10:00:00Z', 'C fern')])
+] };
+const bz = S.zusammenfuehren(bLokal, bFern);
+p('drei Haushalte', bz.objekt.objekte.map(h => h.id), ['h1', 'h2', 'h3']);
+p('Geraete beider Seiten in h1',
+  bz.objekt.objekte[0].geraete.map(g => g.id), ['a', 'b']);
+p('nur lokaler Haushalt bleibt', bz.objekt.objekte[1].name, 'Hütte');
+p('nur ferner Haushalt kommt dazu', bz.objekt.objekte[2].geraete.length, 1);
+p('lokal fuehrt bei neuerem Stand', bz.quelle, 'lokal führend');
+
+/* Ein Haushalt, der auf beiden Seiten dasselbe Geraet anders hat */
+const streit = S.zusammenfuehren(
+  { geaendert: '2026-09-01T10:00:00Z', objekte: [
+    H('h1', '2026-09-01T10:00:00Z', 'Haus', [G('a', '2026-09-01T10:00:00Z', 'alt')])] },
+  { geaendert: '2026-09-02T10:00:00Z', objekte: [
+    H('h1', '2026-09-02T10:00:00Z', 'Haus', [G('a', '2026-09-02T10:00:00Z', 'neu')])] });
+p('neuerer Geraetestand gewinnt', streit.objekt.objekte[0].geraete[0].name, 'neu');
+p('Konflikt nennt den Haushalt', streit.konflikte[0].haushaltId, 'h1');
+p('Konflikt nennt den Namen', streit.konflikte[0].haushaltName, 'Haus');
+
+p('Bestand nur lokal', S.zusammenfuehren(bLokal, null).quelle, 'nur lokal');
+p('Bestand nur fern', S.zusammenfuehren(null, bFern).quelle, 'nur fern');
+p('Haushalt ohne id ignoriert',
+  S.zusammenfuehren({ objekte: [{ name: 'ohne' }] }, { objekte: [] }).objekt.objekte.length, 0);
+p('Bestand ohne Liste stuerzt nicht',
+  S.zusammenfuehren({ geaendert: 'x' }, { geaendert: 'y' }).objekt.objekte, []);
+
+/* Migration 1 -> 2: aus einem Haushalt wird eine Liste */
+const alt1 = { schemaVersion: 1, name: 'Haus', geaendert: '2026-09-01T10:00:00Z',
+  geraete: [{ id: 'a' }] };
+const mig = S.migriere(JSON.parse(JSON.stringify(alt1)));
+p('migriert auf Version 2', mig.daten.schemaVersion, 2);
+p('ein Haushalt entstanden', mig.daten.objekte.length, 1);
+p('Name bleibt', mig.daten.objekte[0].name, 'Haus');
+p('Geraete bleiben', mig.daten.objekte[0].geraete.length, 1);
+p('Migration ausgefuehrt', mig.schritte[mig.schritte.length - 1].art, 'ausgefuehrt');
+
+/* Die Migration laeuft ueber jeden Schluessel – Einstellungen sind
+   kein Haushalt und muessen unberuehrt bleiben. */
+const eins = S.migriere({ schemaVersion: 1, ansicht: 'einfach', sprache: 'en' });
+p('Einstellungen behalten ihre Felder', eins.daten.ansicht, 'einfach');
+p('Einstellungen bekommen keine Haushalte', eins.daten.objekte, undefined);
+
+/* Ein schon migrierter Bestand darf nicht ein zweites Mal gewickelt werden. */
+const zweimal = S.MIGRATIONEN[1]({ objekte: [{ id: 'h1', geraete: [] }] });
+p('zweite Migration aendert nichts', zweimal.objekte.length, 1);
+p('kein Bestand im Bestand', zweimal.objekte[0].objekte, undefined);
 
 /* --- Reihenfolge bei schnellen Schreibvorgaengen --- */
 {

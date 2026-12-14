@@ -1,0 +1,375 @@
+/**
+ * HomeIQ – Sprachen
+ * ------------------------------------------------------------------
+ * Ein Wörterbuch je Sprache, ein Schlüssel je Text. Deutsch ist die
+ * Ausgangssprache und zugleich der Rückfall: fehlt ein englischer
+ * Text, erscheint der deutsche und nicht ein leeres Feld.
+ *
+ * Grundsätze:
+ *
+ * 1. Schlüssel sind Pfade, keine Sätze. `knopf.abbrechen` überlebt
+ *    eine Umformulierung, "Abbrechen" als Schlüssel nicht.
+ * 2. Platzhalter in geschweiften Klammern: t('loeschen.frage', {n: 8}).
+ *    Keine Satzbausteine zusammenkleben – die Wortstellung ist in
+ *    jeder Sprache anders.
+ * 3. Zahlen und Daten bleiben außen vor. Die formatiert die Seite,
+ *    weil sie weiß, ob eine Zahl eine Menge oder ein Betrag ist.
+ * 4. Fehlt ein Schlüssel ganz, kommt der Schlüssel selbst zurück.
+ *    Sichtbar falsch ist besser als unsichtbar leer.
+ *
+ * Stand: Übersicht und Menü sind übersetzt. Die Geräteakte folgt;
+ * `fehlende()` und der Test halten beide Wörterbücher deckungsgleich.
+ */
+
+'use strict';
+
+var SPRACHEN = [
+  { code: 'de', name: 'Deutsch', eigen: 'Deutsch' },
+  { code: 'en', name: 'Englisch', eigen: 'English' }
+];
+
+var TEXTE = {
+  de: {
+    /* ---------- Marke und Kopf ---------- */
+    'marke.name': 'HomeIQ',
+    'marke.anspruch': 'Haushalt im Blick',
+    'kopf.zuhause': 'Mein Zuhause',
+    'kopf.umbenennen.frage': 'Wie heißt dieses Zuhause?',
+    'kopf.abgleichAn': 'Abgleich an',
+    'kopf.abgleichAus': 'Abgleich aus',
+    'kopf.haushaltWechseln': 'Haushalt wechseln',
+    'kopf.haushaltNeu': 'Haushalt hinzufügen',
+
+    /* ---------- Haushalte ---------- */
+    'haushalt.titel': 'Haushalt',
+    'haushalt.wechseln': 'Wechseln',
+    'haushalt.verwalten': 'Verwalten',
+    'haushalt.geraete': '{n} Geräte',
+    'haushalt.einGeraet': 'ein Gerät',
+    'haushalt.keineGeraete': 'noch kein Gerät',
+    'haushalt.anlegen': 'Haushalt anlegen',
+    'haushalt.anlegen.hilfe': 'Zweitwohnung, Elternhaus, Ferienhaus',
+    'haushalt.anlegen.frage': 'Wie soll der neue Haushalt heißen?',
+    'haushalt.umbenennen': 'Umbenennen',
+    'haushalt.loeschen': 'Diesen Haushalt löschen',
+    'haushalt.loeschen.hilfe': 'Mit allen Geräten, Fristen und Belegen darin',
+    'haushalt.loeschen.frage': '„{name}“ mit {n} Geräten löschen? Damit verschwinden auch alle Fristen, Wartungen und Belege dazu. Das lässt sich nicht rückgängig machen.',
+
+    /* ---------- Menü ---------- */
+    'menue.oeffnen': 'Menü öffnen',
+    'menue.titel': 'Menü',
+    'menue.schliessen': 'Schließen',
+    'menue.folgt': 'folgt',
+    'menue.gruppe.daten': 'Daten',
+    'menue.gruppe.konto': 'Google Drive',
+    'menue.gruppe.app': 'App',
+    'menue.gruppe.recht': 'Rechtliches',
+    'menue.gruppe.endgueltig': 'Endgültig',
+
+    'menue.speichern': 'Speichern',
+    'menue.speichern.hilfe': 'Jetzt sichern und zu Drive übertragen',
+    'menue.laden': 'Laden',
+    'menue.laden.hilfe': 'Stand von Drive holen',
+    'menue.anmelden': 'Anmelden',
+    'menue.anmelden.hilfe': 'Google-Konto für den Abgleich verbinden',
+    'menue.kontoWechseln': 'Konto wechseln',
+    'menue.abmelden': 'Abmelden',
+    'menue.abmelden.hilfe': 'Zugriff auf Drive beenden',
+    'menue.sprache': 'Sprache',
+    'menue.design': 'Designauswahl',
+    'menue.design.hilfe': 'Zurzeit gibt es ein Design: Kontrollraum',
+    'menue.werbung': 'Werbeeinstellungen',
+    'menue.werbung.hilfe': 'HomeIQ zeigt noch keine Werbung',
+    'menue.datenschutz': 'Datenschutz',
+    'menue.nutzung': 'Nutzungsbedingungen',
+    'menue.impressum': 'Impressum',
+    'menue.kontoLoeschen': 'Konto löschen',
+    'menue.kontoLoeschen.hilfe': 'Alle Daten auf diesem Gerät entfernen',
+
+    'menue.nichtVerbunden': 'Drive ist in dieser Fassung nicht eingerichtet.',
+    'menue.angemeldetAls': 'Angemeldet als {konto}',
+    'menue.nichtAngemeldet': 'Nicht angemeldet',
+
+    /* ---------- Rückmeldungen ---------- */
+    'ruecklauf.gespeichert': 'Gespeichert.',
+    'ruecklauf.geladen': 'Stand von Drive übernommen.',
+    'ruecklauf.abgemeldet': 'Abgemeldet.',
+    'ruecklauf.angemeldet': 'Angemeldet.',
+    'ruecklauf.spracheGesetzt': 'Sprache auf {sprache} gestellt.',
+    'ruecklauf.haushaltGewechselt': '{name} ist jetzt offen.',
+    'ruecklauf.haushaltAngelegt': '{name} angelegt.',
+    'ruecklauf.haushaltGeloescht': '{name} gelöscht.',
+    'ruecklauf.fehler': 'Hat nicht geklappt: {grund}',
+
+    /* ---------- Knöpfe ---------- */
+    'knopf.abbrechen': 'Abbrechen',
+    'knopf.weiter': 'Weiter',
+    'knopf.zumGeraet': 'Zum Gerät',
+    'knopf.geraet': 'Gerät',
+    'knopf.geraetAnlegen': 'Gerät anlegen',
+
+    /* ---------- Übersicht ---------- */
+    'uebersicht.ruhe.lage': 'Alles im Rahmen',
+    'uebersicht.ruhe.titel': 'Nichts offen.',
+    'uebersicht.ruhe.text': 'Keine Frist überschritten, nichts in den nächsten 30 Tagen fällig.',
+    'uebersicht.lage.ueberfaellig': 'Überfällig {rest}',
+    'uebersicht.lage.faellig': 'Fällig {rest}',
+    'uebersicht.bilanz.zuErledigen': 'zu erledigen',
+    'uebersicht.bilanz.demnaechst': 'demnächst',
+    'uebersicht.bilanz.abgelaufen': 'abgelaufen',
+    'uebersicht.geraete': 'Geräte · {n}',
+    'uebersicht.nochNichts': 'Noch nichts erfasst',
+    'uebersicht.proJahr': '{menge} / Jahr',
+    'uebersicht.alleLoeschen': 'Alle Geräte löschen',
+    'uebersicht.alleLoeschen.frage': 'Wirklich alle {n} Geräte löschen? Damit verschwinden auch alle Fristen, Wartungen und Belege dazu. Das lässt sich nicht rückgängig machen.',
+    'uebersicht.alleLoeschen.ja': 'Ja, alle {n} löschen',
+    'uebersicht.alleLoeschen.fertig': '{n} Geräte gelöscht.',
+    'uebersicht.leer.titel': 'Noch kein Gerät erfasst',
+    'uebersicht.leer.text': 'Leg das erste an: Waschmaschine, Heizung, Laptop. HomeIQ merkt sich, bis wann die Gewährleistung läuft und wann die nächste Wartung fällig ist.',
+    'uebersicht.agenda.offen': 'Zu erledigen',
+    'uebersicht.agenda.anstehend': 'Anstehend',
+    'uebersicht.mehr.auf': 'Alles anzeigen',
+    'uebersicht.mehr.zu': 'Weniger anzeigen',
+    'uebersicht.stichtag': 'Stichtag',
+    'uebersicht.zurueck': 'Zur Übersicht {name}',
+
+    /* ---------- Zeitangaben ---------- */
+    'zeit.heute': 'heute',
+    'zeit.seitTagen': 'seit {n} Tagen',
+    'zeit.inTagen': 'in {n} Tagen',
+    'zeit.inMonaten': 'in {n} Monaten',
+    'zeit.inJahren': 'in {n} Jahren',
+    'zeit.unklar': 'unklar',
+    'zeit.abgelaufen': 'abgelaufen',
+
+    /* ---------- Fuß ---------- */
+    'fuss.haftung': 'Alle Fristen sind Orientierungswerte und ersetzen keine Rechtsberatung. Maßgeblich sind die Belege und die vertraglichen Vereinbarungen.',
+    'fehler.module': 'Module fehlen'
+  },
+
+  en: {
+    'marke.name': 'HomeIQ',
+    'marke.anspruch': 'Your household at a glance',
+    'kopf.zuhause': 'My home',
+    'kopf.umbenennen.frage': 'What is this home called?',
+    'kopf.abgleichAn': 'Sync on',
+    'kopf.abgleichAus': 'Sync off',
+    'kopf.haushaltWechseln': 'Switch household',
+    'kopf.haushaltNeu': 'Add a household',
+
+    'haushalt.titel': 'Household',
+    'haushalt.wechseln': 'Switch',
+    'haushalt.verwalten': 'Manage',
+    'haushalt.geraete': '{n} devices',
+    'haushalt.einGeraet': 'one device',
+    'haushalt.keineGeraete': 'no device yet',
+    'haushalt.anlegen': 'Add a household',
+    'haushalt.anlegen.hilfe': 'Second home, parents\' house, holiday let',
+    'haushalt.anlegen.frage': 'What should the new household be called?',
+    'haushalt.umbenennen': 'Rename',
+    'haushalt.loeschen': 'Delete this household',
+    'haushalt.loeschen.hilfe': 'With every device, deadline and document in it',
+    'haushalt.loeschen.frage': 'Delete “{name}” with its {n} devices? That also removes every deadline, service and document attached to them. This cannot be undone.',
+
+    'menue.oeffnen': 'Open menu',
+    'menue.titel': 'Menu',
+    'menue.schliessen': 'Close',
+    'menue.folgt': 'soon',
+    'menue.gruppe.daten': 'Data',
+    'menue.gruppe.konto': 'Google Drive',
+    'menue.gruppe.app': 'App',
+    'menue.gruppe.recht': 'Legal',
+    'menue.gruppe.endgueltig': 'Irreversible',
+
+    'menue.speichern': 'Save',
+    'menue.speichern.hilfe': 'Save now and push to Drive',
+    'menue.laden': 'Load',
+    'menue.laden.hilfe': 'Fetch the state from Drive',
+    'menue.anmelden': 'Sign in',
+    'menue.anmelden.hilfe': 'Connect a Google account for syncing',
+    'menue.kontoWechseln': 'Switch account',
+    'menue.abmelden': 'Sign out',
+    'menue.abmelden.hilfe': 'End access to Drive',
+    'menue.sprache': 'Language',
+    'menue.design': 'Appearance',
+    'menue.design.hilfe': 'One design so far: Control room',
+    'menue.werbung': 'Ad settings',
+    'menue.werbung.hilfe': 'HomeIQ shows no ads yet',
+    'menue.datenschutz': 'Privacy',
+    'menue.nutzung': 'Terms of use',
+    'menue.impressum': 'Legal notice',
+    'menue.kontoLoeschen': 'Delete account',
+    'menue.kontoLoeschen.hilfe': 'Remove all data on this device',
+
+    'menue.nichtVerbunden': 'Drive is not set up in this build.',
+    'menue.angemeldetAls': 'Signed in as {konto}',
+    'menue.nichtAngemeldet': 'Not signed in',
+
+    'ruecklauf.gespeichert': 'Saved.',
+    'ruecklauf.geladen': 'Took the state from Drive.',
+    'ruecklauf.abgemeldet': 'Signed out.',
+    'ruecklauf.angemeldet': 'Signed in.',
+    'ruecklauf.spracheGesetzt': 'Language set to {sprache}.',
+    'ruecklauf.haushaltGewechselt': '{name} is now open.',
+    'ruecklauf.haushaltAngelegt': '{name} added.',
+    'ruecklauf.haushaltGeloescht': '{name} deleted.',
+    'ruecklauf.fehler': 'That did not work: {grund}',
+
+    'knopf.abbrechen': 'Cancel',
+    'knopf.weiter': 'Continue',
+    'knopf.zumGeraet': 'Open device',
+    'knopf.geraet': 'Device',
+    'knopf.geraetAnlegen': 'Add a device',
+
+    'uebersicht.ruhe.lage': 'All clear',
+    'uebersicht.ruhe.titel': 'Nothing pending.',
+    'uebersicht.ruhe.text': 'No deadline missed, nothing due in the next 30 days.',
+    'uebersicht.lage.ueberfaellig': 'Overdue · {rest}',
+    'uebersicht.lage.faellig': 'Due {rest}',
+    'uebersicht.bilanz.zuErledigen': 'to do',
+    'uebersicht.bilanz.demnaechst': 'coming up',
+    'uebersicht.bilanz.abgelaufen': 'expired',
+    'uebersicht.geraete': 'Devices · {n}',
+    'uebersicht.nochNichts': 'Nothing recorded yet',
+    'uebersicht.proJahr': '{menge} / year',
+    'uebersicht.alleLoeschen': 'Delete all devices',
+    'uebersicht.alleLoeschen.frage': 'Really delete all {n} devices? That also removes every deadline, service and document attached to them. This cannot be undone.',
+    'uebersicht.alleLoeschen.ja': 'Yes, delete all {n}',
+    'uebersicht.alleLoeschen.fertig': '{n} devices deleted.',
+    'uebersicht.leer.titel': 'No device recorded yet',
+    'uebersicht.leer.text': 'Add the first one: washing machine, boiler, laptop. HomeIQ keeps track of how long the warranty runs and when the next service is due.',
+    'uebersicht.agenda.offen': 'To do',
+    'uebersicht.agenda.anstehend': 'Coming up',
+    'uebersicht.mehr.auf': 'Show everything',
+    'uebersicht.mehr.zu': 'Show less',
+    'uebersicht.stichtag': 'Reference date',
+    'uebersicht.zurueck': 'Back to {name}',
+
+    'zeit.heute': 'today',
+    'zeit.seitTagen': '{n} days ago',
+    'zeit.inTagen': 'in {n} days',
+    'zeit.inMonaten': 'in {n} months',
+    'zeit.inJahren': 'in {n} years',
+    'zeit.unklar': 'unclear',
+    'zeit.abgelaufen': 'expired',
+
+    'fuss.haftung': 'All deadlines are guidance, not legal advice. What counts are your documents and the agreements you made.',
+    'fehler.module': 'Modules missing'
+  }
+};
+
+var AUSGANG = 'de';
+var aktuelleSprache = AUSGANG;
+
+/** Alle bekannten Sprachcodes. */
+function codes() {
+  return SPRACHEN.map(function (s) { return s.code; });
+}
+
+function kennt(code) {
+  return codes().indexOf(String(code || '').toLowerCase()) !== -1;
+}
+
+/**
+ * Macht aus dem, was ein Browser liefert, einen bekannten Code.
+ * 'de-AT' wird zu 'de', 'en-US' zu 'en', alles andere zur
+ * Ausgangssprache.
+ */
+function erkenne(roh) {
+  var s = String(roh == null ? '' : roh).toLowerCase();
+  var kurz = s.split(/[-_]/)[0];
+  if (kennt(kurz)) return kurz;
+  return AUSGANG;
+}
+
+function setze(code) {
+  aktuelleSprache = kennt(code) ? String(code).toLowerCase() : AUSGANG;
+  return aktuelleSprache;
+}
+
+function aktuell() {
+  return aktuelleSprache;
+}
+
+function sprachInfo(code) {
+  var c = kennt(code) ? String(code).toLowerCase() : aktuelleSprache;
+  for (var i = 0; i < SPRACHEN.length; i++) {
+    if (SPRACHEN[i].code === c) return SPRACHEN[i];
+  }
+  return SPRACHEN[0];
+}
+
+function hat(schluessel, code) {
+  var c = kennt(code) ? String(code).toLowerCase() : aktuelleSprache;
+  return !!(TEXTE[c] && Object.prototype.hasOwnProperty.call(TEXTE[c], schluessel));
+}
+
+/**
+ * Setzt Platzhalter ein. Unbekannte Platzhalter bleiben stehen, damit
+ * ein vergessener Wert im Text auffällt und nicht still verschwindet.
+ */
+function fuelle(vorlage, werte) {
+  if (!werte) return vorlage;
+  return String(vorlage).replace(/\{([a-zA-Z0-9_]+)\}/g, function (ganz, name) {
+    return Object.prototype.hasOwnProperty.call(werte, name) ? String(werte[name]) : ganz;
+  });
+}
+
+/** Der Übersetzer. Reihenfolge: gewählte Sprache, Deutsch, Schlüssel. */
+function t(schluessel, werte) {
+  var k = String(schluessel == null ? '' : schluessel);
+  var tabelle = TEXTE[aktuelleSprache];
+  if (tabelle && Object.prototype.hasOwnProperty.call(tabelle, k)) {
+    return fuelle(tabelle[k], werte);
+  }
+  if (Object.prototype.hasOwnProperty.call(TEXTE[AUSGANG], k)) {
+    return fuelle(TEXTE[AUSGANG][k], werte);
+  }
+  return k;
+}
+
+/** Welche Schlüssel fehlen in dieser Sprache? Für den Test. */
+function fehlende(code) {
+  var c = kennt(code) ? String(code).toLowerCase() : aktuelleSprache;
+  var soll = Object.keys(TEXTE[AUSGANG]);
+  var ist = TEXTE[c] || {};
+  return soll.filter(function (k) {
+    return !Object.prototype.hasOwnProperty.call(ist, k);
+  });
+}
+
+/** Schlüssel, die es nur in einer Übersetzung gibt – meist Tippfehler. */
+function ueberzaehlige(code) {
+  var c = kennt(code) ? String(code).toLowerCase() : aktuelleSprache;
+  var soll = Object.keys(TEXTE[AUSGANG]);
+  return Object.keys(TEXTE[c] || {}).filter(function (k) {
+    return soll.indexOf(k) === -1;
+  });
+}
+
+/** Platzhalter müssen in allen Sprachen dieselben sein. */
+function platzhalter(text) {
+  var treffer = String(text).match(/\{[a-zA-Z0-9_]+\}/g) || [];
+  return treffer.slice().sort();
+}
+
+var I18N = {
+  SPRACHEN: SPRACHEN,
+  TEXTE: TEXTE,
+  AUSGANG: AUSGANG,
+  codes: codes,
+  kennt: kennt,
+  erkenne: erkenne,
+  setze: setze,
+  aktuell: aktuell,
+  sprachInfo: sprachInfo,
+  hat: hat,
+  t: t,
+  fuelle: fuelle,
+  fehlende: fehlende,
+  ueberzaehlige: ueberzaehlige,
+  platzhalter: platzhalter
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = I18N;
+if (typeof window !== 'undefined') window.I18N = I18N;
