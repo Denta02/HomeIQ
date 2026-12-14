@@ -40,6 +40,19 @@ Unterscheidung erzeugt erfundene Pflichten.
 **`geprueft: false` bleibt sichtbar.** Nicht verifizierte Angaben werden
 angezeigt, aber als vorläufig gekennzeichnet.
 
+**Beim Anlegen zählt die Kaufart, nicht der Status.** Ein Gerät, das man
+erfasst, ist immer "in Benutzung" – die Statusauswahl wäre dort eine
+Pflichtentscheidung ohne Entscheidung. Stattdessen wird gefragt, ob neu
+oder gebraucht gekauft wurde: daraus entsteht der erste Anspruch mit 24
+oder 12 Monaten, beim Privatkauf gar keiner. Die Verkürzung bei
+Gebrauchtware ist an eine ausdrückliche Vereinbarung geknüpft, deshalb
+steht sie als Vorschlag mit sichtbarem Vorbehalt da, nicht als Regel.
+
+**Das Modell steht nur an einer Stelle.** Es war sowohl ein eigenes Feld
+als auch eine Nummernart im Standardschema. Entfernt wurde die
+Nummernart, nicht das Feld – sonst hätten Geräte von Herstellern mit
+eigenem Schema (Bosch: E-Nr., FD, Z-Nr.) gar kein Modellfeld mehr.
+
 ## Sicherheit
 
 **Die Selbsthilfe-Sperre steht im Code, nicht im Prompt.** Prompts lassen
@@ -48,6 +61,55 @@ Kältemittel und Druckbehälter sind gesperrt.
 
 **Notfallstichworte schlagen die Kategorie.** Bewusst grob: ein Fehlalarm
 ist harmlos, ein übersehener Gasaustritt nicht.
+
+## Gestaltung
+
+**Dunkle Oberfläche mit Ebenen statt Schatten.** Grund, Karte, erhoben –
+jede Fläche eine Stufe heller. Auf dunklem Untergrund ist ein Schatten
+unsichtbar, Helligkeit übernimmt seine Aufgabe.
+
+**Ein Akzent, Bernstein.** Rot, Gelb und Grün sind keine Akzente,
+sondern Zustände, und werden ausschließlich dafür benutzt.
+
+**Jede Frist bekommt einen Balken.** "Noch 13 Monate" sagt für sich
+genommen nicht, ob das viel oder wenig ist. Der Balken zeigt den
+verbrauchten Anteil der Laufzeit. Dafür liefert `objekt.js` zu jedem
+Eintrag das Startdatum mit.
+
+**Abgelaufen ist nicht überfällig.** Eine überfällige Wartung ist eine
+Aufgabe, die man erledigen kann. Eine abgelaufene Gewährleistung ist
+nur vorbei. Beides in einen Topf zu werfen erzeugte bei acht Geräten
+die Zahl "6 überfällig", von denen vier nichts verlangten. Die Bilanz
+zählt jetzt getrennt: zu erledigen, demnächst, abgelaufen.
+
+**Zahlen in Tabellenziffern, rechtsbündig.** Das Auge vergleicht
+Spalten, nicht Sätze.
+
+**Farben und Abstände stehen in `public/css/homeiq.css`**, nicht
+zweimal in den Seiten. Vorher hatte jede Seite ihre eigenen Werte und
+sie liefen bei jeder Änderung weiter auseinander.
+
+## Prüfen
+
+**Die Gestaltung wird mitgeprüft, nicht nur das Verhalten.**
+`test/gestaltung.test.js` misst jede Schriftfarbe gegen jede Fläche
+nach WCAG, verbietet Transparenz auf Text, findet Klassennamen, die in
+der gemeinsamen Datei und in einer Seite doppelt vergeben sind,
+erkennt undefinierte Variablen und begrenzt fest eingetragene
+Farbwerte. Anlass waren zwei Fehler, die kein Verhaltenstest finden
+konnte: eine Schriftfarbe, die beim Wechsel auf Dunkel zu einem
+dunklen Wert umgebogen wurde, und eine Klasse, die in beiden Dateien
+existierte und einen Knopf verschoben hat.
+
+**Die Oberfläche wird mit echten Klicks getestet**, nicht nur anhand
+des erzeugten HTML. Ein Knopf, der seinen Zustand setzt, aber nirgends
+gezeichnet wird, sieht in einer reinen HTML-Prüfung richtig aus und tut
+trotzdem nichts – genau so war das Plus beim Handbuch kaputt.
+
+**Die DOM-Attrappe liefert `null` für Elemente, die es nicht gibt.**
+Eine Attrappe, die für jede Kennung ein Element erfindet, täuscht
+Vertrauen vor: ein ungeprüfter Zugriff auf ein fehlendes Feld fällt
+dort nie auf, im Browser dagegen sofort.
 
 ## Speichern
 
@@ -112,3 +174,125 @@ die Datei herunterzuladen.
 CASA-Assessment. `appdata` ist versteckt und app-eigen, wird aber gelöscht,
 wenn der Nutzer die App aus seinem Drive entfernt. `drive.file` bleibt
 sichtbar und damit als Sicherung robuster. Noch offen.
+
+## Schale: Marke, Sprache, Menü
+
+**Das Logo steht im Markup, nicht als Bild.** Das Zeichen wird von
+`Menue.zeichenSvg()` als Inline-SVG erzeugt und erbt mit `currentColor`
+die Schriftfarbe, die Balken kommen aus `var(--akzent)`. Ein `<img>`
+hätte zwei Nachteile: es kennt die Designvariablen nicht, und es ist
+beim ersten Zeichnen noch nicht da. `public/img/logo.svg` existiert
+trotzdem – als Symbol für den Reiter und als Vorlage.
+
+**Die Marke heißt im CSS `.logo`, nicht `.marke`.** In `geraeteakte.html`
+bedeutet `.marke` seit jeher das Schildchen an einem Beleg
+("Kaufbeleg", "Handbuch"). Zwei Bedeutungen unter einem Namen waren
+schon einmal die Ursache eines falsch sitzenden Knopfes; der
+Gestaltungstest findet solche Doppelungen jetzt selbst.
+
+**Sichere Ränder: oben am Body, unten am Inhalt.** `env(safe-area-inset-*)`
+wirkt nur mit `viewport-fit=cover` im Kopf der Seite – das prüft der
+Gestaltungstest für jede Seite. Der untere Abstand steht bewusst in
+`.huelle` und nicht im Body: als Body-Polsterung entsteht unter der
+Seite ein Streifen, der beim Überscrollen aufblitzt.
+
+**Sprache: ein Wörterbuch, Deutsch als Rückfall.** Fehlt ein englischer
+Text, erscheint der deutsche; fehlt der Schlüssel ganz, erscheint der
+Schlüssel. Sichtbar falsch ist besser als unsichtbar leer. Der Test
+hält beide Wörterbücher deckungsgleich und vergleicht auch die
+Platzhalter – ein `{n}`, das nur auf einer Seite steht, wäre ein Satz
+mit fehlender Zahl.
+
+**Datum und Zahlen hängen an der Sprache, nicht an der Zeitzone.**
+Deutsch 01.03.2027 und 2 237, englisch 2027-03-01 und 2,237. Das
+amerikanische 03/01/2027 wäre für die eine Hälfte der Leser der erste
+März und für die andere der dritte Januar.
+
+**Das Menü entscheidet in Daten, nicht im Markup.** `gruppen(lage, t)`
+ist eine reine Funktion und liefert die Einträge als Liste; erst
+`markup()` macht HTML daraus. Dadurch lässt sich prüfen, dass
+"Abmelden" nicht erscheint, wenn niemand angemeldet ist, ohne eine
+Seite zu bauen.
+
+**Was noch nicht funktioniert, ist nicht anklickbar.** Designauswahl und
+Werbeeinstellungen stehen als `folgt` im Menü, grau und ohne
+`data-menue`. Ein Menüpunkt, der nichts tut, ist schlimmer als keiner.
+
+**Ein Klick im Menü schließt es zuerst und handelt dann.** Sonst bleibt
+die Rückmeldung hinter dem Fenster liegen, und bei der Anmeldung
+schiebt sich Googles Dialog dahinter.
+
+**"Laden" nimmt den Weg über `einschalten()` und `entscheidung('fern')`.**
+Damit legt `sync.js` vorher eine Sicherung des lokalen Standes an.
+Ein eigener, direkter Download hätte diese Sicherung umgangen – und
+ein Fehlgriff auf "Laden" wäre endgültig.
+
+**`anmelden(erzwingeAuswahl)` setzt `prompt: 'select_account'`.** Ohne
+das führt "Konto wechseln" wortlos zurück auf dasselbe Konto. Das alte
+Token wird vorher verworfen, damit ein Abbruch nicht so aussieht, als
+sei das alte Konto neu angemeldet.
+
+**Die PNG-Symbole werden erzeugt, aber eingecheckt.** `tools/symbole-bauen.js`
+baut sie aus denselben Pfaden, aus denen auch das Menü das Zeichen
+zeichnet. Das Werkzeug braucht Playwright – deshalb liegen die fertigen
+Dateien im Projekt: der Build auf Cloud Run soll keinen Browser
+installieren müssen, und ein fehlendes Symbol darf kein Ausrollen
+verhindern.
+
+**Das Zeichen steht an vier Stellen und wird verglichen.** `logo.svg`,
+`app-icon.svg`, `Menue.zeichenSvg()` und das Werkzeug. Der
+Gestaltungstest liest aus allen vieren die Pfaddaten und fordert, dass
+sie gleich sind. Sonst zeigt die App irgendwann ein anderes Haus als
+der Startbildschirm, und niemand merkt, welches das richtige war.
+
+**Das maskierbare Symbol sitzt kleiner im Feld.** Android beschneidet
+Adaptive Icons bis zum Kreis; nur die inneren 66 % sind sicher. Darum
+füllt das Zeichen dort 52 % statt 78 %, der Grund läuft randlos bis zur
+Kante und es gibt keinen Eckradius – den setzt das System selbst.
+
+## Mehrere Haushalte
+
+**Oben steht jetzt ein Bestand, kein Haushalt.** Gespeichert und
+abgeglichen wird `{ schemaVersion: 2, geaendert, objekte: [ Haushalt, … ] }`.
+Vorher stand der Haushalt selbst oben. Die Migration 1 → 2 wickelt den
+alten Stand in eine Liste mit einem Eintrag.
+
+**Die Migration prüft erst, ob überhaupt ein Haushalt vorliegt.** Sie
+läuft über jeden geladenen Schlüssel, auch über die Einstellungen –
+ohne diese Prüfung bekämen die eine `objekte`-Liste verpasst.
+
+**`App.zustand.objekt` zeigt weiter auf einen einzelnen Haushalt**, als
+Verweis in die Liste. Beide Seiten ändern unverändert `objekt.geraete`;
+nur die Kopfzeile und das Menü wissen, dass es mehrere gibt. Ohne
+diesen Verweis hätten rund dreitausend Zeilen Geräteakte angefasst
+werden müssen.
+
+**Welcher Haushalt offen ist, gehört in die Einstellungen, nicht in den
+Abgleich.** Auf dem Telefon im Keller ist ein anderer gemeint als am
+Rechner im Büro. Steht dort eine Kennung, die es nicht mehr gibt, gilt
+der erste Haushalt – eine veraltete Einstellung darf die App nicht leer
+starten lassen.
+
+**Das Zusammenführen hat jetzt zwei Ebenen.** Haushalte werden über
+ihre `id` einander zugeordnet und einzeln zusammengeführt, innerhalb
+eines Haushalts gewinnt je Gerät der neuere Zeitstempel. Zuordnung über
+die Position in der Liste hätte einen neuen Haushalt vom Telefon den
+vom Rechner verdrängen lassen. Konflikte tragen seitdem `haushaltId`
+und `haushaltName` – sonst stünde bei acht Geräten in drei Haushalten
+nur "ersetzt".
+
+**`App.speichern()` stempelt erst den Haushalt, dann den Bestand.** Ohne
+den eigenen Zeitstempel je Haushalt könnte der Abgleich nicht
+entscheiden, welcher von zwei Ständen desselben Haushalts neuer ist.
+
+**Ein Geräteverweis sucht in allen Haushalten.** `geraeteakte.html?g=…`
+wechselt den Haushalt, wenn das Gerät woanders liegt, statt wortlos das
+erste Gerät des falschen zu zeigen.
+
+**Der letzte Haushalt lässt sich löschen, aber es bleibt einer.** Eine
+App ganz ohne Haushalt hätte keinen Ort für das erste Gerät. Im Blatt
+erscheint "Diesen Haushalt löschen" deshalb erst ab zwei.
+
+**Das Plus sitzt neben dem Namen, nicht in der Knopfreihe.** Es gehört
+zum Haushalt. Sichtbar sind 26 px; ein unsichtbares `::after` macht
+daraus ein Ziel von 38 px, ohne den Kopf auseinanderzuziehen.

@@ -13,9 +13,17 @@ Node (für die Tests) als auch im Browser funktionieren.
 public/         Alles, was der Browser und das WebView bekommen
   index.html    Übersicht über das Objekt (Startseite)
   geraeteakte.html   Detailansicht eines Geräts
+  recht.html    Datenschutz, Nutzungsbedingungen, Impressum
+                (Gerüst mit Lücken, noch nicht veröffentlichungsfähig)
   js/           Module, ohne Abhängigkeiten untereinander außer den
                 explizit hereingereichten
-  css/          noch leer, Stile liegen vorerst in den HTML-Dateien
+    i18n.js     Wörterbücher DE/EN, Deutsch als Rückfall
+    menue.js    Marke, Kopfleiste, Menü und Haushaltswahl – der
+                Rahmen aller Seiten
+  css/homeiq.css  Farben, Schriften und gemeinsame Bausteine aller Seiten
+  img/          Zeichen als SVG, dazu die PNG-Größen für Launcher,
+                Reiter, iOS und Store (erzeugt, aber eingecheckt)
+  manifest.webmanifest  Name, Farben und Symbole für die Installation
 server.js       Liefert public/ aus, stellt /api/* bereit
 Dockerfile      Abbild für Cloud Run
 cloudbuild.yaml Tests, bauen, ausrollen
@@ -42,6 +50,8 @@ npm test              alle Suiten
 npm test fristen      nur eine Suite
 npm start             Server auf :8080
 npm run assets        public/ nach android/app/src/main/assets kopieren
+npm run symbole       PNG-Symbole aus dem SVG neu erzeugen (braucht
+                      Playwright, nur nötig wenn sich das Zeichen ändert)
 ```
 
 Keine Abhängigkeiten, kein `npm install` nötig. Node ab Version 18.
@@ -133,7 +143,7 @@ steht dort "Drive nicht verbunden" – das ist im Browser der Normalfall.
 
 ## Stand
 
-796 Tests. Für den Abgleich im Browser muss in beiden HTML-Dateien
+853 Tests. Für den Abgleich im Browser muss in beiden HTML-Dateien
 `window.HOMEIQ_CLIENT_ID` auf die Client-ID aus der Cloud Console
 gesetzt werden. Leer bedeutet: nur lokal.
 

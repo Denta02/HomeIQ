@@ -68,8 +68,11 @@ function erzeuge(optionen) {
    * Holt ein Zugriffstoken.
    * `still` versucht es ohne Dialog – das klappt nur, wenn die
    * Berechtigung schon erteilt wurde.
+   * `erzwingeAuswahl` zeigt die Kontoauswahl auch dann, wenn Google
+   * längst ein Konto kennt. Ohne das führt "Konto wechseln" wortlos
+   * zurück auf dasselbe Konto.
    */
-  function tokenHolen(still) {
+  function tokenHolen(still, erzwingeAuswahl) {
     if (!vorhanden()) {
       return Promise.reject(new Error('Google Identity Services ist nicht geladen oder die Client-ID fehlt.'));
     }
@@ -78,7 +81,7 @@ function erzeuge(optionen) {
       var klient = gis.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: scope,
-        prompt: still ? 'none' : '',
+        prompt: still ? 'none' : (erzwingeAuswahl ? 'select_account' : ''),
         callback: function (antwort) {
           if (antwort.error) { ablehnen(new Error(String(antwort.error))); return; }
 
@@ -106,8 +109,14 @@ function erzeuge(optionen) {
     });
   }
 
-  function anmelden() {
-    return tokenHolen(false).then(function () { return kontoLaden(); }).then(function () { return true; });
+  function anmelden(erzwingeAuswahl) {
+    /* Beim Kontowechsel muss das alte Token weg, bevor das neue kommt.
+       Sonst bleibt bei einem Abbruch das alte Konto scheinbar neu
+       angemeldet. */
+    if (erzwingeAuswahl) { token = null; konto = null; }
+    return tokenHolen(false, !!erzwingeAuswahl)
+      .then(function () { return kontoLaden(); })
+      .then(function () { return true; });
   }
 
   function kontoLaden() {

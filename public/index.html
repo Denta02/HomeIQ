@@ -4,238 +4,145 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HomeIQ</title>
+<link rel="stylesheet" href="css/homeiq.css">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="img/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F1419">
 <style>
-  :root {
-    --papier:   #F2F5F5;
-    --karte:    #FFFFFF;
-    --tinte:    #10272C;
-    --leise:    #5B7076;
-    --linie:    #DCE4E5;
-
-    --akzent:   #0E6E73;
-    --akzent-d: #0A5458;
-
-    --rot:        #B3261E;
-    --rot-h:      #FBECEA;
-    --bernstein:  #92540A;
-    --bernstein-h:#FBF2E4;
-    --gruen:      #1C6B4A;
-    --gruen-h:    #E8F3ED;
-
-    --tief: #0B2126;
-
-    --zahl: "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
-    --text: Roboto, system-ui, -apple-system, sans-serif;
-  }
-
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--papier); }
-
-  body {
-    color: var(--tinte);
-    font-family: var(--text);
-    font-size: 16px;
-    line-height: 1.45;
-    -webkit-text-size-adjust: 100%;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .huelle { max-width: 600px; margin: 0 auto; padding: 0 18px 56px; }
-
-  /* ---------- Kopf: das Gebäude tritt zurück ---------- */
-
-  .ort {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 12px; padding: 20px 0 14px;
-  }
-  .ort h1 { font-size: 17px; font-weight: 500; margin: 0; letter-spacing: -0.01em; }
-  .ort button {
-    flex: 0 0 auto; font: inherit; font-size: 14px;
-    background: none; border: 0; padding: 4px 0;
-    color: var(--akzent); cursor: pointer;
-  }
-  .ort button:hover { color: var(--akzent-d); }
-
-  /* ---------- Held: der dringendste Punkt als Satz ---------- */
+  /* Nur was diese Seite allein braucht. Farben, Knöpfe, Karten und
+     Fristbalken stehen in css/homeiq.css. */
 
   .brennpunkt {
-    background: var(--tief); color: #fff;
-    border-radius: 14px; padding: 22px 20px; margin-bottom: 10px;
+    background: var(--erhoben);
+    border: 1px solid var(--linie); border-radius: 16px;
+    padding: 24px 22px; margin-bottom: 12px;
+    position: relative; overflow: hidden;
   }
-  .brennpunkt .was {
-    font-size: 25px; font-weight: 600; line-height: 1.2;
-    letter-spacing: -0.02em; margin: 0 0 8px;
+  .brennpunkt::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px; background: var(--rot);
   }
-  .brennpunkt .wo { font-size: 14.5px; color: #9FBDC0; margin: 0; }
-  .brennpunkt .seit {
-    display: inline-block; margin-top: 14px;
-    font-family: var(--zahl); font-size: 14px; font-weight: 600;
-    padding: 5px 11px; border-radius: 999px;
-  }
-  .brennpunkt .seit.rot  { background: #4A1511; color: #FFC8C2; }
-  .brennpunkt .seit.gelb { background: #4A3209; color: #FFDFA8; }
-  .brennpunkt.ruhe { background: var(--gruen-h); color: var(--tinte); }
-  .brennpunkt.ruhe .was { color: var(--gruen); }
-  .brennpunkt.ruhe .wo { color: var(--leise); }
+  .brennpunkt.bald::before { background: var(--gelb); }
+  .brennpunkt.ruhe::before { background: var(--gruen); }
 
-  .bilanz {
-    display: flex; gap: 20px; padding: 2px 4px 24px;
-    font-size: 14px; color: var(--leise);
+  .brennpunkt .lage {
+    display: inline-block; font-family: var(--mono);
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--rot); background: var(--rot-t);
+    padding: 4px 9px; border-radius: 5px; margin-bottom: 14px;
   }
-  .bilanz b { font-family: var(--zahl); font-size: 16px; color: var(--tinte); }
-  .bilanz .rot b  { color: var(--rot); }
-  .bilanz .gelb b { color: var(--bernstein); }
+  .brennpunkt.bald .lage { color: var(--gelb); background: var(--gelb-t); }
+  .brennpunkt.ruhe .lage { color: var(--gruen); background: var(--gruen-t); }
 
-  /* ---------- Geräte: der Hauptinhalt ---------- */
-
-  .kopfzeile {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; margin: 0 0 12px;
+  .brennpunkt h1 {
+    margin: 0 0 6px; font-size: 27px; line-height: 1.15;
+    font-weight: 600; letter-spacing: -0.025em;
   }
-  .kopfzeile h2 { font-size: 19px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .brennpunkt .wo { margin: 0; color: var(--leise); font-size: 14px; }
+  .brennpunkt .tun { margin-top: 20px; }
 
-  .plus {
-    font: inherit; font-size: 15px; font-weight: 600;
-    display: inline-flex; align-items: center; gap: 7px;
-    background: var(--akzent); color: #fff;
-    border: 0; border-radius: 999px;
-    padding: 9px 16px 9px 13px;
-    cursor: pointer; text-decoration: none;
+  .bilanz { display: flex; gap: 8px; margin-bottom: 30px; }
+  .bilanz div {
+    flex: 1; background: var(--karte);
+    border: 1px solid var(--linie); border-radius: 12px; padding: 14px 16px;
   }
-  .plus:hover { background: var(--akzent-d); }
-  .plus span { font-size: 20px; line-height: 1; margin-top: -2px; }
+  .bilanz b {
+    display: block; font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-size: 23px; font-weight: 500; line-height: 1.1;
+  }
+  .bilanz span {
+    font-size: 12px; color: var(--stumm);
+    letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .bilanz .warn b { color: var(--rot); }
+  .bilanz .bald b { color: var(--gelb); }
+  .bilanz .alt b  { color: var(--stumm); }
 
-  .geraete { list-style: none; margin: 0; padding: 0; }
+  .geraete { list-style: none; margin: 0 0 36px; padding: 0; }
   .geraete li { margin-bottom: 10px; }
   .geraete a {
     display: block; background: var(--karte);
-    border: 1px solid var(--linie); border-left: 5px solid var(--linie);
-    border-radius: 12px; padding: 15px 16px;
-    color: inherit; text-decoration: none;
+    border: 1px solid var(--linie); border-radius: 14px;
+    padding: 18px 20px; color: inherit; text-decoration: none;
+    transition: border-color 150ms ease, background 150ms ease;
   }
-  .geraete a:hover { border-color: var(--akzent); }
-  .geraete a.offen { border-left-color: var(--rot); }
-  .geraete a.bald  { border-left-color: var(--bernstein); }
-  .geraete a.ruhig { border-left-color: var(--gruen); }
-  .geraete .name {
-    font-size: 18px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 2px;
+  .geraete a:hover { border-color: var(--linie-h); background: var(--erhoben); }
+  .geraete .zeile1 {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   }
-  .geraete .raum { font-size: 14px; color: var(--leise); }
-  .geraete .lage {
-    margin-top: 10px; font-size: 14px;
-    display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+  .geraete .name { font-size: 17.5px; font-weight: 600; letter-spacing: -0.015em; }
+  .geraete .kennzahl {
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-size: 13px; color: var(--stumm); white-space: nowrap;
   }
+  .geraete .raum { font-size: 13.5px; color: var(--stumm); margin-top: 2px; }
 
-  .wegklein {
-    font: inherit; font-size: 13.5px;
-    background: none; border: 0; padding: 4px 2px;
-    color: var(--rot); cursor: pointer;
-    text-decoration: underline; text-underline-offset: 3px;
+  .agenda { list-style: none; margin: 0; padding: 0; }
+  .agenda li {
+    display: grid; grid-template-columns: 8px 1fr auto;
+    gap: 14px; align-items: baseline;
+    background: var(--karte); border: 1px solid var(--linie);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 8px;
   }
-  .wegklein:hover { color: #8C1D16; }
-  .wegklein.ja {
-    text-decoration: none; font-weight: 500;
-    background: var(--rot); color: #fff;
-    border-radius: 999px; padding: 5px 13px;
+  .agenda .led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gruen); align-self: center;
   }
-  .wegklein.ja:hover { background: #8C1D16; }
+  .agenda li.warn .led { background: var(--rot); }
+  .agenda li.bald .led { background: var(--gelb); }
+  .agenda li.unklar .led { background: var(--stumm); }
+  .agenda li.alt .led { background: var(--linie-h); }
+  .agenda li.alt .sache, .agenda li.alt .wann { color: var(--stumm); }
+  .agenda .sache { font-size: 15px; font-weight: 500; }
+  .agenda .quelle { font-size: 13px; color: var(--stumm); margin-top: 1px; }
+  .agenda .wann {
+    text-align: right; white-space: nowrap;
+    font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px;
+  }
+  .agenda .wann small { display: block; font-size: 11.5px; color: var(--stumm); }
+  .agenda li.warn .wann { color: var(--rot); }
+  .agenda li.bald .wann { color: var(--gelb); }
 
-  .punkt {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-family: var(--zahl); font-weight: 600; font-size: 13.5px;
-    padding: 3px 10px; border-radius: 999px;
+  details.mehr { margin-top: 10px; }
+  details.mehr > summary {
+    font-size: 13.5px; color: var(--akzent); cursor: pointer;
+    padding: 6px 2px; list-style: none;
   }
-  .punkt.rot  { background: var(--rot-h); color: var(--rot); }
-  .punkt.gelb { background: var(--bernstein-h); color: var(--bernstein); }
-  .punkt.gruen{ background: var(--gruen-h); color: var(--gruen); }
-  .punkt.still{ background: var(--papier); color: var(--leise); }
-
-  .listenfuss { margin-top: 4px; text-align: right; }
-  .listenfuss.frage-offen {
-    text-align: left; padding: 14px 16px; border-radius: 12px;
-    background: var(--rot-h); border-left: 5px solid var(--rot);
-  }
-  .listenfuss .frage {
-    margin: 0 0 12px; font-size: 14px; color: var(--rot); line-height: 1.5;
-  }
-
-  /* ---------- Leerer Anfang ---------- */
+  details.mehr > summary::-webkit-details-marker { display: none; }
 
   .anfang {
     background: var(--karte); border: 1px solid var(--linie);
-    border-radius: 14px; padding: 30px 22px; text-align: center;
+    border-radius: 16px; padding: 34px 24px; text-align: center;
   }
-  .anfang h2 { font-size: 21px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; }
-  .anfang p { color: var(--leise); margin: 0 auto 22px; max-width: 34em; font-size: 15px; }
-  .anfang .plus { margin-bottom: 14px; }
+  .anfang h2 { margin: 0 0 8px; font-size: 21px; font-weight: 600; letter-spacing: -0.015em; }
+  .anfang p { color: var(--leise); margin: 0 auto 24px; max-width: 34em; font-size: 14.5px; }
 
-  /* ---------- Was ansteht ---------- */
-
-  section { margin-top: 32px; }
-
-  .anstehend { list-style: none; margin: 0; padding: 0; }
-  .anstehend li {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--linie);
+  .listenfuss { margin-top: 2px; text-align: right; }
+  .listenfuss.offen {
+    text-align: left; background: var(--rot-t);
+    border-radius: 12px; padding: 16px 18px;
   }
-  .anstehend li:last-child { border-bottom: 0; }
-  .anstehend .sache { font-weight: 500; }
-  .anstehend .quelle { font-size: 13.5px; color: var(--leise); }
-  .anstehend .frist {
-    flex: 0 0 auto; text-align: right; white-space: nowrap;
-    font-family: var(--zahl); font-weight: 600; font-size: 15px;
+  .listenfuss .frage { margin: 0 0 14px; font-size: 14px; color: var(--rot); line-height: 1.5; }
+  .weg {
+    font: inherit; font-size: 13.5px; background: none; border: 0;
+    color: var(--stumm); cursor: pointer; padding: 6px 2px;
   }
-  .anstehend .frist small { display: block; font-weight: 400; font-size: 12.5px; }
-  .anstehend li.rot .frist  { color: var(--rot); }
-  .anstehend li.gelb .frist { color: var(--bernstein); }
-  .anstehend li.ok .frist   { color: var(--leise); }
-
-  details.mehr { margin-top: 14px; }
-  details.mehr > summary {
-    font-size: 14.5px; color: var(--akzent); cursor: pointer;
-    padding: 4px 0; list-style: none;
-  }
-  details.mehr > summary::-webkit-details-marker { display: none; }
-  details.mehr > summary::before { content: "Alles anzeigen"; }
-  details.mehr[open] > summary::before { content: "Weniger anzeigen"; }
-
-  /* ---------- Fuß ---------- */
+  .weg:hover { color: var(--rot); }
 
   .stichtag {
     display: flex; align-items: center; gap: 10px;
-    margin-top: 32px; font-size: 13.5px; color: var(--leise);
+    margin-top: 32px; font-size: 13px; color: var(--stumm);
+    font-family: var(--mono);
   }
-  input[type="date"] {
-    font: inherit; font-family: var(--zahl); color: var(--tinte);
-    background: var(--karte); border: 1px solid var(--linie);
-    border-radius: 8px; padding: 7px 10px;
-  }
-  input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible {
-    outline: 2px solid var(--akzent); outline-offset: 2px;
-  }
-
-  .lage-zeile {
-    margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linie);
-    font-size: 13px; color: var(--leise);
-    display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
-  }
-  .lage-zeile button {
-    font: inherit; font-size: 13px; background: none; border: 0;
-    color: var(--akzent); cursor: pointer; padding: 0;
-    text-decoration: underline; text-underline-offset: 3px;
-  }
-  .lage-zeile .warnung { color: var(--bernstein); }
-
-  .fussnote { margin-top: 20px; font-size: 12.5px; color: var(--leise); }
 
   .fehlerkasten {
-    margin: 20px 0; border-left: 5px solid var(--rot);
-    background: var(--rot-h); border-radius: 12px; padding: 18px;
+    margin: 20px 0; background: var(--rot-t);
+    border-left: 4px solid var(--rot); border-radius: 12px; padding: 18px;
   }
-  .fehlerkasten h2 { margin: 0 0 6px; font-size: 18px; color: var(--rot); }
-
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  .fehlerkasten h2 { margin: 0 0 6px; font-size: 17px; color: var(--rot); }
 </style>
 </head>
 <body>
@@ -244,7 +151,7 @@
     <h2>Module fehlen</h2>
     <p>Diese Dateien müssen im Ordner <code>js/</code> liegen: <code>fristen.js</code>,
        <code>brennstoff.js</code>, <code>objekt.js</code>, <code>speicher.js</code>,
-       <code>sync.js</code>, <code>drive.js</code>, <code>belege.js</code>,
+       <code>sync.js</code>, <code>drive.js</code>, <code>belege.js</code> und
        <code>app.js</code>.</p>
   </div>
 </div>
@@ -252,6 +159,7 @@
 <!-- Client-ID der Cloud Console eintragen, dann läuft der
      Drive-Abgleich auch im Browser. Leer = nur lokal. -->
 <script>window.HOMEIQ_CLIENT_ID = "";</script>
+<script src="js/i18n.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>
@@ -264,22 +172,29 @@
 <script src="js/drive-web.js"></script>
 <script src="js/belege.js"></script>
 <script src="js/app.js"></script>
+<script src="js/menue.js"></script>
 <script>
 (function () {
   'use strict';
 
   if (typeof window.Fristen === 'undefined' || typeof window.Objekt === 'undefined' ||
-      typeof window.Speicher === 'undefined' || typeof window.App === 'undefined') {
+      typeof window.Speicher === 'undefined' || typeof window.App === 'undefined' ||
+      typeof window.I18N === 'undefined' || typeof window.Menue === 'undefined') {
     document.getElementById('ladefehler').hidden = false;
     return;
   }
   var F = window.Fristen, BR = window.Brennstoff, OB = window.Objekt;
+  var I = window.I18N;
+  /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
+     darum darf die Funktion hier allein stehen. */
+  var T = I.t;
+  var menue = null;
 
   var objekt = null;
   var stichtagStand = null;
   var alleOffen = false;
+  var alleFrage = false;
   var meldung = null;
-  var alleFrage = false;    // Rückfrage vor dem Löschen aller Geräte
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -287,172 +202,236 @@
     });
   }
 
-  function deDatum(iso) {
+  /* Im Deutschen 01.03.2027, auf Englisch 2027-03-01. Das
+     amerikanische 03/01/2027 waere fuer die Haelfte der Leser der
+     erste Maerz und fuer die andere der dritte Januar. */
+  function datum(iso) {
     if (!F.istGueltigesDatum(iso)) return '–';
     var t = F.parseISO(iso);
-    return String(t.tag).padStart(2, '0') + '.' + String(t.monat).padStart(2, '0') + '.' + t.jahr;
+    var tt = String(t.tag).padStart(2, '0'), mm = String(t.monat).padStart(2, '0');
+    return I.aktuell() === 'en' ? t.jahr + '-' + mm + '-' + tt : tt + '.' + mm + '.' + t.jahr;
+  }
+
+  /* Tausendertrennung für große Zahlen – 2226 liest sich schlechter
+     als 2 226, und genau diese Zahlen stehen groß auf der Seite. */
+  function zahl(n) {
+    /* Im Deutschen ein schmales Leerzeichen, auf Englisch das Komma –
+       "2,237" ist dort die vertraute Schreibweise. */
+    var trenner = I.aktuell() === 'en' ? ',' : '\u2009';
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, trenner);
   }
 
   function restText(status, tage) {
     if (tage === null || tage === undefined) return '';
-    if (status === 'abgelaufen') return 'seit ' + Math.abs(tage) + ' Tagen';
-    if (status === 'laeuft_heute_ab') return 'heute';
-    if (tage < 45) return 'in ' + tage + ' Tagen';
-    return 'in ' + Math.round(tage / 30.4) + ' Monaten';
+    if (status === 'abgelaufen') return T('zeit.seitTagen', { n: zahl(Math.abs(tage)) });
+    if (status === 'laeuft_heute_ab') return T('zeit.heute');
+    if (tage < 45) return T('zeit.inTagen', { n: tage });
+    if (tage < 400) return T('zeit.inMonaten', { n: Math.round(tage / 30.4) });
+    var jahre = (tage / 365).toFixed(1);
+    return T('zeit.inJahren', { n: I.aktuell() === 'en' ? jahre : jahre.replace('.', ',') });
   }
 
-  function dringend(e) {
-    return e.status === 'abgelaufen' || e.status === 'bald' || e.status === 'laeuft_heute_ab';
+  /**
+   * Handlungsbedarf ist nicht dasselbe wie abgelaufen.
+   *
+   * Eine überfällige Wartung ist eine Aufgabe: man kann sie erledigen.
+   * Eine abgelaufene Gewährleistung ist dagegen nur vorbei – daran
+   * lässt sich nichts tun. Beides in einen Topf zu werfen, lässt bei
+   * acht Geräten eine Zahl wie "6 überfällig" entstehen, von denen
+   * vier gar nichts verlangen.
+   */
+  function handlung(e) {
+    if (e.status === 'bald' || e.status === 'laeuft_heute_ab') return true;
+    return e.art === 'aufgabe' && e.status === 'abgelaufen';
   }
 
-  /* ---------- Held ----------
-     Nicht die große Zahl mit Label, sondern der Satz, für den man die
-     App überhaupt öffnet: was ist dran, bei welchem Gerät, seit wann. */
+  function vorbei(e) {
+    return e.art === 'anspruch' && e.status === 'abgelaufen';
+  }
+
+  function stufe(e) {
+    if (vorbei(e)) return 'alt';
+    if (e.status === 'abgelaufen') return 'warn';
+    if (e.status === 'bald' || e.status === 'laeuft_heute_ab') return 'bald';
+    if (e.status === 'unbekannt') return 'unklar';
+    return '';
+  }
+
+  /* ---------- Brennpunkt ---------- */
 
   function brennpunkt(liste) {
-    var offen = liste.filter(dringend);
+    var offen = liste.filter(handlung);
     if (!offen.length) {
       return '<div class="brennpunkt ruhe">' +
-        '<p class="was">Nichts offen.</p>' +
-        '<p class="wo">Keine Frist überschritten, nichts in den nächsten 30 Tagen fällig.</p>' +
+        '<span class="lage">' + esc(T('uebersicht.ruhe.lage')) + '</span>' +
+        '<h1>' + esc(T('uebersicht.ruhe.titel')) + '</h1>' +
+        '<p class="wo">' + esc(T('uebersicht.ruhe.text')) + '</p>' +
         '</div>';
     }
     var e = offen[0];
-    var rot = e.status === 'abgelaufen';
-    return '<div class="brennpunkt">' +
-      '<p class="was">' + esc(e.titel) + '</p>' +
+    var art = e.status === 'abgelaufen' ? '' : ' bald';
+    return '<div class="brennpunkt' + art + '">' +
+      '<span class="lage">' + esc(T(e.status === 'abgelaufen'
+          ? 'uebersicht.lage.ueberfaellig' : 'uebersicht.lage.faellig',
+          { rest: restText(e.status, e.restTage) })) + '</span>' +
+      '<h1>' + esc(e.titel) + '</h1>' +
       '<p class="wo">' + esc(e.geraetName) +
         (e.gegenueber ? ' · ' + esc(e.gegenueber) : '') + '</p>' +
-      '<span class="seit ' + (rot ? 'rot' : 'gelb') + '">' +
-        (rot ? 'überfällig ' : 'fällig ') + esc(restText(e.status, e.restTage)) + '</span>' +
+      '<div class="tun"><a class="knopf" href="geraeteakte.html?g=' +
+        encodeURIComponent(e.geraetId) + '">' + esc(T('knopf.zumGeraet')) + '</a></div>' +
       '</div>';
   }
 
-  function bilanz(z) {
-    if (!z.gesamt) return '';
+  function bilanz(liste) {
+    if (!liste.length) return '';
+    var zuTun = liste.filter(function (e) {
+      return e.art === 'aufgabe' && e.status === 'abgelaufen';
+    }).length;
+    var bald = liste.filter(function (e) {
+      return e.status === 'bald' || e.status === 'laeuft_heute_ab';
+    }).length;
+    var alt = liste.filter(vorbei).length;
+
     return '<div class="bilanz">' +
-      (z.abgelaufen ? '<span class="rot"><b>' + z.abgelaufen + '</b> überfällig</span>' : '') +
-      (z.bald ? '<span class="gelb"><b>' + z.bald + '</b> demnächst</span>' : '') +
-      '<span><b>' + z.ok + '</b> im Rahmen</span>' +
+      '<div class="warn"><b>' + zuTun + '</b><span>' + esc(T('uebersicht.bilanz.zuErledigen')) + '</span></div>' +
+      '<div class="bald"><b>' + bald + '</b><span>' + esc(T('uebersicht.bilanz.demnaechst')) + '</span></div>' +
+      '<div class="alt"><b>' + alt + '</b><span>' + esc(T('uebersicht.bilanz.abgelaufen')) + '</span></div>' +
       '</div>';
   }
 
   /* ---------- Geräte ---------- */
 
-  /** Was mit dem Gerät verschwinden würde. */
-  function geraetInhalt(g) {
-    var teile = [];
-    if ((g.ansprueche || []).length) teile.push(g.ansprueche.length + ' Ansprüche');
-    if ((g.aufgaben || []).length) teile.push(g.aufgaben.length + ' Aufgaben');
-    if ((g.stoerungen || []).length) teile.push(g.stoerungen.length + ' Störungen');
-    if ((g.lieferungen || []).length) teile.push(g.lieferungen.length + ' Lieferungen');
-    if ((g.dokumente || []).length) teile.push(g.dokumente.length + ' Dokumente');
-    return teile;
-  }
-
   function geraeteListe(liste) {
     return '<ul class="geraete">' + objekt.geraete.map(function (g) {
       var eigene = OB.fuerGeraet(liste, g.id);
       var z = OB.zusammenfassung(eigene);
-      var klasse = z.abgelaufen ? 'offen' : (z.bald ? 'bald' : 'ruhig');
 
-      var marken = '';
-      if (z.abgelaufen) marken += '<span class="punkt rot">' + z.abgelaufen + ' überfällig</span>';
-      if (z.bald) marken += '<span class="punkt gelb">' + z.bald + ' demnächst</span>';
-      if (!z.abgelaufen && !z.bald) {
-        marken += '<span class="punkt gruen">' +
-          (z.gesamt ? 'alles im Rahmen' : 'noch nichts erfasst') + '</span>';
-      }
+      /* Rechts oben eine Kennzahl, die dieses Gerät beschreibt:
+         Verbrauch bei der Heizung, sonst die erste Nummer. */
+      var kennzahl = '';
       if (g.lieferungen && g.lieferungen.length && BR) {
         var sp = BR.verbrauchSpanne(g.lieferungen, F.istGueltigesDatum, F.tageZwischen);
         if (sp.belastbar) {
-          marken += '<span class="punkt still">' +
-            BR.mengeText(Math.round(sp.proJahrHundertstel), g.lieferungen[0].einheit) +
-            ' im Jahr</span>';
+          kennzahl = T('uebersicht.proJahr', {
+            menge: BR.mengeText(Math.round(sp.proJahrHundertstel), g.lieferungen[0].einheit) });
         }
       }
+      if (!kennzahl) {
+        var n = ((g.identitaet && g.identitaet.nummern) || [])
+          .filter(function (x) { return x && x.wert; })[0];
+        if (n) kennzahl = n.wert;
+      }
 
-      return '<li><a href="geraeteakte.html?g=' + encodeURIComponent(g.id) +
-        '" class="' + klasse + '">' +
-        '<div class="name">' + esc(g.name) + '</div>' +
+      /* Der Balken zeigt den dringendsten Punkt dieses Geräts. */
+      var dran = eigene.filter(handlung)[0] ||
+        eigene.filter(function (e) { return e.datum && !vorbei(e); })
+              .sort(function (a, b) { return a.datum < b.datum ? -1 : 1; })[0] ||
+        eigene.filter(function (e) { return e.datum; })
+              .sort(function (a, b) { return a.datum < b.datum ? -1 : 1; })[0];
+
+      var balken = '';
+      if (dran) {
+        var anteil = OB.anteilVerbraucht(dran, stichtagStand, F);
+        balken = '<div class="frist ' + stufe(dran) + '">' +
+          '<div class="text"><span>' + esc(dran.titel) + '</span>' +
+          '<b>' + esc(vorbei(dran) ? T('zeit.abgelaufen')
+            : (restText(dran.status, dran.restTage) || T('zeit.unklar'))) + '</b></div>' +
+          '<div class="schiene"><i style="width:' +
+            (anteil === null ? 0 : Math.round(anteil * 100)) + '%"></i></div></div>';
+      } else {
+        balken = '<div class="frist"><div class="text">' +
+          '<span>' + esc(T('uebersicht.nochNichts')) + '</span><b>—</b></div>' +
+          '<div class="schiene"><i style="width:0%"></i></div></div>';
+      }
+
+      return '<li><a href="geraeteakte.html?g=' + encodeURIComponent(g.id) + '">' +
+        '<div class="zeile1"><span class="name">' + esc(g.name) + '</span>' +
+        (kennzahl ? '<span class="kennzahl">' + esc(kennzahl) + '</span>' : '') + '</div>' +
         (g.standort ? '<div class="raum">' + esc(g.standort) + '</div>' : '') +
-        '<div class="lage">' + marken + '</div>' +
+        balken +
         '</a></li>';
     }).join('') + '</ul>' + alleLoeschen();
   }
 
-  /* Steht unter der Liste, nicht neben dem Plus: eine zerstörende
-     Aktion gehört nicht in Reichweite der häufigsten. */
+  /* Zerstörendes gehört ans Ende, nicht neben das Plus. */
   function alleLoeschen() {
-    var zahl = objekt.geraete.length;
-    if (!zahl) return '';
-
+    var n = objekt.geraete.length;
+    if (!n) return '';
     if (!alleFrage) {
       return '<div class="listenfuss">' +
-        '<button type="button" class="wegklein" id="alleFrage">Alle Geräte löschen</button></div>';
+        '<button type="button" class="weg" id="alleFrage">' +
+        esc(T('uebersicht.alleLoeschen')) + '</button></div>';
     }
-    return '<div class="listenfuss frage-offen">' +
-      '<p class="frage">Wirklich alle ' + zahl + ' Geräte löschen? ' +
-      'Damit verschwinden auch alle Fristen, Wartungen und Belege dazu. ' +
-      'Das lässt sich nicht rückgängig machen.</p>' +
-      '<button type="button" class="wegklein ja" id="alleJa">Ja, alle ' + zahl + ' löschen</button> ' +
-      '<button type="button" class="wegklein" id="alleNein">Abbrechen</button></div>';
+    return '<div class="listenfuss offen">' +
+      '<p class="frage">' + esc(T('uebersicht.alleLoeschen.frage', { n: n })) + '</p>' +
+      '<button type="button" class="knopf gefahr" id="alleJa">' +
+        esc(T('uebersicht.alleLoeschen.ja', { n: n })) + '</button> ' +
+      '<button type="button" class="knopf zart" id="alleNein">' +
+        esc(T('knopf.abbrechen')) + '</button></div>';
   }
 
-  /* Ein leerer Bildschirm ist eine Aufforderung, nicht eine Meldung. */
   function leererAnfang() {
     return '<div class="anfang">' +
-      '<h2>Noch kein Gerät erfasst</h2>' +
-      '<p>Leg das erste an: Waschmaschine, Heizung, Laptop. HomeIQ merkt sich, ' +
-      'bis wann die Gewährleistung läuft und wann die nächste Wartung fällig ist.</p>' +
-      '<a class="plus" href="geraeteakte.html?neu=1"><span>+</span>Gerät anlegen</a>' +
+      '<h2>' + esc(T('uebersicht.leer.titel')) + '</h2>' +
+      '<p>' + esc(T('uebersicht.leer.text')) + '</p>' +
+      '<a class="plus" href="geraeteakte.html?neu=1"><span class="zeichen">+</span>' +
+        esc(T('knopf.geraetAnlegen')) + '</a>' +
       '</div>';
   }
 
-  /* ---------- Was ansteht ---------- */
+  /* ---------- Agenda ---------- */
 
-  function anstehend(liste) {
+  function agenda(liste) {
     if (!liste.length) return '';
-    var offen = liste.filter(dringend);
-    var rest = liste.filter(function (e) { return !dringend(e); });
+    var offen = liste.filter(handlung);
+    var rest = liste.filter(function (e) { return !handlung(e); });
 
     var zeile = function (e) {
-      var klasse = e.status === 'abgelaufen' ? 'rot' : (dringend(e) ? 'gelb' : 'ok');
-      return '<li class="' + klasse + '">' +
-        '<div><div class="sache">' + esc(e.titel) + '</div>' +
-        '<div class="quelle">' + esc(e.geraetName) + '</div></div>' +
-        '<div class="frist">' + (e.datum ? deDatum(e.datum) : 'unklar') +
-        '<small>' + esc(restText(e.status, e.restTage)) + '</small></div></li>';
+      return '<li class="' + stufe(e) + '">' +
+        '<span class="led"></span>' +
+        '<span><div class="sache">' + esc(e.titel) + '</div>' +
+        '<div class="quelle">' + esc(e.geraetName) +
+          (e.zusatz ? ' · ' + esc(e.zusatz) : '') + '</div></span>' +
+        '<span class="wann">' + (e.datum ? datum(e.datum) : T('zeit.unklar')) +
+        '<small>' + esc(restText(e.status, e.restTage)) + '</small></span></li>';
     };
 
-    return '<section>' +
-      '<div class="kopfzeile"><h2>' +
-        (offen.length ? 'Zu erledigen' : 'Alle Fristen') + '</h2></div>' +
-      '<ul class="anstehend">' + (offen.length ? offen : rest).map(zeile).join('') + '</ul>' +
+    return '<section style="margin-top:36px">' +
+      '<div class="abschnitt"><h2>' + esc(T(offen.length
+        ? 'uebersicht.agenda.offen' : 'uebersicht.agenda.anstehend')) + '</h2></div>' +
+      '<ul class="agenda">' + (offen.length ? offen : rest).map(zeile).join('') + '</ul>' +
       (offen.length && rest.length
-        ? '<details class="mehr"' + (alleOffen ? ' open' : '') + ' id="mehr"><summary></summary>' +
-          '<ul class="anstehend">' + rest.map(zeile).join('') + '</ul></details>'
+        ? '<details class="mehr" id="mehr"' + (alleOffen ? ' open' : '') + '><summary>' +
+          esc(T(alleOffen ? 'uebersicht.mehr.zu' : 'uebersicht.mehr.auf')) + '</summary>' +
+          '<ul class="agenda">' + rest.map(zeile).join('') + '</ul></details>'
         : '') +
       '</section>';
   }
 
-  /* ---------- Fuß ---------- */
+  /* ---------- Kopf und Fuß ---------- */
 
-  function lageZeile() {
+  function kopfzeile() {
     var sp = window.App.zustand.speicher;
     var sy = window.App.zustand.sync;
     var dauerhaft = sp ? sp.zustand().dauerhaft : false;
     var an = sy ? sy.istAktiv() : false;
     var verbunden = sy && sy.zustand().drive !== 'aus';
 
-    return '<div class="lage-zeile">' +
-      '<span' + (dauerhaft ? '' : ' class="warnung"') + '>' +
-        esc(window.App.lageText()) + '</span>' +
-      (verbunden
-        ? '<button type="button" id="abgleich">Abgleich ' +
-          (an ? 'abschalten' : 'einschalten') + '</button>'
-        : '') +
-      '</div>';
+    return window.Menue.kopfHtml(T, false) +
+      '<div class="kopf">' +
+      '<span class="led' + (dauerhaft ? '' : ' warn') + '"></span>' +
+      '<button type="button" class="ort" id="haushalte" aria-haspopup="dialog" aria-label="' +
+        esc(T('kopf.haushaltWechseln')) + '">' +
+        esc(objekt.name || T('kopf.zuhause')) +
+        '<i class="ortpfeil" aria-hidden="true">▾</i></button>' +
+      '<button type="button" class="ortplus" id="haushaltNeu" aria-label="' +
+        esc(T('kopf.haushaltNeu')) + '">+</button>' +
+      '<span class="rest">' + esc(window.App.lageText()) +
+        (verbunden
+          ? ' · <button type="button" id="abgleich">' +
+            esc(T(an ? 'kopf.abgleichAus' : 'kopf.abgleichAn')) + '</button>'
+          : '') +
+      '</span></div>';
   }
 
   /* ---------- Aufbau ---------- */
@@ -463,41 +442,37 @@
     if (!stichtagStand) stichtagStand = F.heute();
 
     var liste = OB.alleFristen(objekt, stichtagStand, F);
-    var z = OB.zusammenfassung(liste);
     var leer = !objekt.geraete.length;
 
     var html =
-      '<div class="ort"><h1>' + esc(objekt.name || 'Mein Zuhause') + '</h1>' +
-      '<button type="button" id="ortBearbeiten">Umbenennen</button></div>' +
-
-      (leer ? '' : brennpunkt(liste) + bilanz(z)) +
-      (meldung ? '<p class="fussnote">' + esc(meldung) + '</p>' : '') +
+      kopfzeile() +
+      (meldung ? '<p class="meldung hinweis">' + esc(meldung) + '</p>' : '') +
+      (leer ? '' : brennpunkt(liste) + bilanz(liste)) +
 
       (leer
         ? leererAnfang()
-        : '<section style="margin-top:4px">' +
-            '<div class="kopfzeile"><h2>Geräte</h2>' +
-            '<a class="plus" href="geraeteakte.html?neu=1"><span>+</span>Gerät</a></div>' +
-            geraeteListe(liste) +
-          '</section>' + anstehend(liste)) +
+        : '<div class="abschnitt"><h2>' +
+            esc(T('uebersicht.geraete', { n: objekt.geraete.length })) + '</h2>' +
+          '<a class="plus" href="geraeteakte.html?neu=1"><span class="zeichen">+</span>' +
+            esc(T('knopf.geraet')) + '</a></div>' +
+          geraeteListe(liste) + agenda(liste)) +
 
       (leer ? ''
-        : '<div class="stichtag"><label for="stichtag">Stichtag</label>' +
+        : '<div class="stichtag"><label for="stichtag">' + esc(T('uebersicht.stichtag')) + '</label>' +
           '<input type="date" id="stichtag" value="' + esc(stichtagStand) + '"></div>') +
 
-      lageZeile() +
-      '<p class="fussnote">Fristen sind Orientierungswerte und ersetzen keine Rechtsberatung. ' +
-      'Maßgeblich sind die Belege und die vertraglichen Vereinbarungen.</p>';
+      '<p class="fussnote">' + esc(T('fuss.haftung')) + '</p>';
 
-    var huelle = document.getElementById('huelle');
-    huelle.innerHTML = html;
+    document.getElementById('huelle').innerHTML = html;
     verdrahten();
   }
 
   function verdrahten() {
+    var auf = document.getElementById('menueAuf');
+    if (auf) auf.addEventListener('click', function () { menue.oeffnen(); });
+
     var st = document.getElementById('stichtag');
     if (st) st.addEventListener('change', zeichnen);
-
 
     var mehr = document.getElementById('mehr');
     if (mehr) mehr.addEventListener('toggle', function () { alleOffen = mehr.open; });
@@ -508,24 +483,20 @@
     if (an) an.addEventListener('click', function () { alleFrage = false; zeichnen(); });
     var aj = document.getElementById('alleJa');
     if (aj) aj.addEventListener('click', function () {
-      var zahl = objekt.geraete.length;
-      /* Nur die Geräte, nicht das Zuhause selbst – Name und
-         Gebäudeangaben bleiben erhalten. */
+      var n = objekt.geraete.length;
+      /* Nur die Geräte, nicht das Zuhause selbst. */
       objekt.geraete = [];
       alleFrage = false;
-      meldung = zahl + ' Geräte gelöscht.';
+      meldung = T('uebersicht.alleLoeschen.fertig', { n: n });
       window.App.speichern();
       zeichnen();
     });
 
-    var ob = document.getElementById('ortBearbeiten');
-    if (ob) ob.addEventListener('click', function () {
-      var name = window.prompt('Wie heißt dieses Zuhause?', objekt.name || '');
-      if (name === null) return;
-      objekt.name = String(name).trim() || 'Mein Zuhause';
-      window.App.speichern();
-      zeichnen();
-    });
+    var hh = document.getElementById('haushalte');
+    if (hh) hh.addEventListener('click', function () { menue.haushalteOeffnen(); });
+
+    var hn = document.getElementById('haushaltNeu');
+    if (hn) hn.addEventListener('click', function () { menue.fuehreAus('haushaltAnlegen'); });
 
     var abg = document.getElementById('abgleich');
     if (abg) abg.addEventListener('click', function () {
@@ -546,6 +517,35 @@
     });
   }
 
+  /* Das Menue wird einmal gebaut und bleibt. Es haengt am Dokument,
+     nicht an der Huelle – sonst waere es nach jedem Neuzeichnen weg. */
+  function menueBauen() {
+    menue = window.Menue.erzeuge({
+      app: window.App,
+      i18n: I,
+      aufMeldung: function (text, art) {
+        meldung = text;
+        if (art === 'fehler') meldung = text;
+        zeichnen();
+      },
+      aufNeuLaden: function () { window.location.reload(); },
+      aufSprache: function () { zeichnen(); },
+      /* Nach einem Wechsel zeigt App.zustand.objekt auf einen anderen
+         Haushalt. Die Seite muss den Verweis nachziehen, sonst
+         zeichnet sie weiter den alten. */
+      aufHaushalt: function () {
+        objekt = window.App.zustand.objekt;
+        if (!Array.isArray(objekt.geraete)) objekt.geraete = [];
+        alleFrage = false;
+        zeichnen();
+      },
+      aufKontoLoeschen: function () {
+        if (!window.confirm(T('uebersicht.alleLoeschen.frage', { n: objekt.geraete.length }))) return;
+        window.App.zuruecksetzen().then(function () { window.location.reload(); });
+      }
+    });
+  }
+
   function starten() {
     window.App.starten().then(function (zu) {
       if (!zu.objekt) {
@@ -556,7 +556,16 @@
       }
       objekt = zu.objekt;
       if (!Array.isArray(objekt.geraete)) objekt.geraete = [];
-      zeichnen();
+
+      /* Gespeicherte Sprache vor dem ersten Zeichnen setzen, sonst
+         blitzt kurz die falsche auf. Ist noch keine gewaehlt, zaehlt
+         die des Browsers. */
+      var vorgabe = I.erkenne((window.navigator && window.navigator.language) || '');
+      return window.App.einstellungLesen('sprache', vorgabe).then(function (code) {
+        I.setze(code);
+        menueBauen();
+        zeichnen();
+      });
     }).catch(function (e) {
       document.getElementById('huelle').innerHTML =
         '<div class="fehlerkasten"><h2>Start fehlgeschlagen</h2><p>' + esc(e.message) + '</p></div>';

@@ -1,0 +1,382 @@
+/* ------------------------------------------------------------------
+   HomeIQ – gemeinsame Gestaltung
+   ------------------------------------------------------------------
+   Eine Datei für beide Seiten. Vorher hatte jede ihre eigenen Farben,
+   und sie liefen bei jeder Änderung weiter auseinander.
+
+   Grundgedanken:
+
+   1. Flächen haben Ebenen. Grund, Karte, erhoben – jede eine Stufe
+      heller. Auf dunklem Untergrund ersetzt Helligkeit den Schatten,
+      denn Schatten ist dort unsichtbar.
+   2. Ein einziger Akzent, Bernstein. Rot, Gelb und Grün sind keine
+      Akzente, sondern Zustände, und werden nur dafür benutzt.
+   3. Zahlen in Tabellenziffern und rechtsbündig, damit das Auge
+      Spalten vergleicht und nicht Sätze.
+   ------------------------------------------------------------------ */
+
+:root {
+  /* Flächen */
+  --grund:   #0F1419;
+  --karte:   #171E26;
+  --erhoben: #1F2831;
+  --linie:   #2B3540;
+  --linie-h: #3A4654;
+
+  /* Schrift */
+  --text:  #E9EEF3;
+  --leise: #93A1B0;
+  --stumm: #84929E;
+
+  /* Akzent */
+  --akzent:   #E8A33D;
+  --akzent-s: #F2B254;
+  --akzent-t: #3C2D13;
+  --auf-akzent: #1B1206;
+
+  /* Zustände */
+  --rot:    #F2796E;
+  --rot-s:  #F79086;
+  --auf-rot:#2A0F0C;
+  --rot-t:  #3B1D1A;
+  --gelb:   #E8B84B;
+  --gelb-t: #3A2F14;
+  --gruen:  #58C9A4;
+  --gruen-t:#15322A;
+
+  --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+  --sans: Inter, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+
+  /* Namen aus der früheren Fassung, damit bestehende Regeln in
+     geraeteakte.html weiterhin greifen. */
+  --papier:      var(--grund);
+  --flaeche:     var(--karte);
+  --tinte:       var(--text);
+  --tinte-leise: var(--leise);
+  --linie-fein:  var(--linie);
+  --abgelaufen:  var(--rot);
+  --bald:        var(--gelb);
+  --gut:         var(--gruen);
+  --wash-rot:    var(--rot-t);
+  --wash-gelb:   var(--gelb-t);
+  --wash-gruen:  var(--gruen-t);
+  --schild-tief: var(--erhoben);
+  --schild-hell: var(--leise);
+  --schmal:      var(--mono);
+  --lauf:        var(--sans);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; background: var(--grund); }
+
+body {
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+
+  /* Sichere Ränder.
+     Oben die Kerbe, unten der Wischbalken, seitlich die gerundeten
+     Ecken im Querformat. Ohne `viewport-fit=cover` im Kopf der Seite
+     liefert env() überall 0 – beide Seiten haben es. */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Der untere Abstand gehört an den Inhalt, nicht an den Body:
+   als Body-Polsterung entsteht unter der Seite ein Streifen, der
+   beim Überscrollen in der Grundfarbe aufblitzt. */
+.huelle {
+  max-width: 640px; margin: 0 auto;
+  padding: 0 18px;
+  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- Marke: Zeichen und Wort ---------- */
+
+.schalenkopf {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 0 4px;
+}
+.logo {
+  display: inline-flex; align-items: center; gap: 9px;
+  color: var(--text); text-decoration: none;
+}
+a.logo:hover .logo-wort { color: var(--akzent-s); }
+.logo-zeichen { width: 26px; height: 26px; display: block; flex: 0 0 auto; }
+.logo-wort {
+  font-size: 19px; font-weight: 650; letter-spacing: -0.02em; line-height: 1;
+}
+.logo-wort i { font-style: normal; color: var(--akzent); }
+
+.kopf-knopf {
+  margin-left: auto; flex: 0 0 auto;
+  width: 40px; height: 40px; padding: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 1px solid transparent; border-radius: 10px;
+  color: var(--leise); cursor: pointer;
+}
+.kopf-knopf svg { width: 22px; height: 22px; display: block; }
+.kopf-knopf:hover { color: var(--text); border-color: var(--linie); }
+
+/* ---------- Menü ---------- */
+
+.menue { position: fixed; inset: 0; z-index: 50; }
+.menue-grund { position: absolute; inset: 0; background: rgba(6, 10, 14, 0.66); }
+.menue-blatt {
+  position: absolute; right: 0; bottom: 0; left: 0;
+  max-height: 88vh; overflow-y: auto;
+  background: var(--karte);
+  border-top: 1px solid var(--linie);
+  border-radius: 18px 18px 0 0;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+.menue-kopf {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 16px 18px 12px;
+  background: var(--karte); border-bottom: 1px solid var(--linie);
+}
+.menue-kopf h2 {
+  margin: 0; font-family: var(--mono); font-size: 11.5px;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
+}
+.menue-zu {
+  font: inherit; font-size: 22px; line-height: 1;
+  width: 36px; height: 36px; flex: 0 0 auto;
+  background: none; border: 0; border-radius: 9px;
+  color: var(--leise); cursor: pointer;
+}
+.menue-zu:hover { color: var(--text); background: var(--erhoben); }
+
+.menue-rumpf { padding: 6px 12px 12px; }
+.mgruppe + .mgruppe { margin-top: 14px; border-top: 1px solid var(--linie); padding-top: 12px; }
+.mgruppe h3 {
+  margin: 0 6px 4px; font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.09em; text-transform: uppercase; color: var(--stumm);
+}
+.mgruppe ul { list-style: none; margin: 0; padding: 0; }
+
+.mp > button, .mp > a {
+  font: inherit; display: block; width: 100%; text-align: left;
+  background: none; border: 0; border-radius: 10px;
+  padding: 11px 10px; color: var(--text); cursor: pointer;
+  text-decoration: none;
+}
+.mp > button:hover, .mp > a:hover { background: var(--erhoben); }
+.mp b { font-weight: 500; font-size: 15px; display: block; }
+.mp small { display: block; font-size: 12.5px; color: var(--stumm); margin-top: 2px; line-height: 1.4; }
+.mp > button.an { background: var(--akzent-t); }
+.mp > button.an b { color: var(--akzent-s); }
+/* Auf der getönten Fläche reicht --stumm nicht mehr: 4,18:1 gegen
+   --akzent-t, also unter der Grenze. --leise kommt auf 5,05:1. */
+.mp > button.an small { color: var(--leise); }
+.mp > button.gefahr { color: var(--rot); }
+.mp > button.gefahr:hover { background: var(--rot-t); }
+
+.mp.hinweis { padding: 9px 10px; font-size: 13px; color: var(--stumm); }
+.mp-tot { display: block; padding: 11px 10px; color: var(--stumm); }
+.mp-tot b { color: var(--stumm); }
+.mp-folgt {
+  position: absolute; right: 12px; top: 13px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--stumm);
+  background: var(--erhoben); border-radius: 5px; padding: 3px 7px;
+}
+.mp { position: relative; }
+
+.mp-zeile {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 8px 10px;
+}
+.mp-wahlen { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+.mp-wahl {
+  font: inherit; font-size: 13.5px;
+  background: none; color: var(--leise);
+  border: 1px solid var(--linie); border-radius: 8px;
+  padding: 7px 12px; cursor: pointer; min-height: 36px;
+}
+.mp-wahl:hover { color: var(--text); border-color: var(--linie-h); }
+.mp-wahl.an {
+  background: var(--akzent-t); color: var(--akzent-s); border-color: var(--akzent-t);
+}
+
+/* Auf breiten Fenstern ist ein Blatt am unteren Rand unsinnig:
+   dort sitzt es als Fenster in der Mitte. */
+@media (min-width: 620px) {
+  .menue-blatt {
+    top: 50%; bottom: auto; left: 50%; right: auto;
+    width: 440px; max-height: 80vh;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--linie); border-radius: 16px;
+    padding-bottom: 14px;
+  }
+}
+
+/* ---------- Kopfzeile ---------- */
+
+.kopf {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  padding: 8px 2px 18px;
+  font-family: var(--mono); font-size: 12px; color: var(--stumm);
+}
+.kopf .led { width: 7px; height: 7px; border-radius: 50%; background: var(--gruen); flex: 0 0 auto; }
+.kopf .led.warn { background: var(--gelb); }
+/* Ein Knopf zentriert seinen Text von sich aus. Der Name des
+   Zuhauses gehoert aber links an die Leuchte, sonst steht er bei
+   langen Namen mitten im Nichts. */
+.kopf .ort {
+  font-family: var(--sans); font-size: 16px; font-weight: 600;
+  color: var(--text); text-align: left; min-width: 0;
+}
+.kopf .ort:hover { color: var(--akzent-s); }
+.kopf .ortpfeil {
+  font-style: normal; font-size: 11px; margin-left: 5px;
+  color: var(--stumm); vertical-align: 1px;
+}
+
+/* Das Plus für einen weiteren Haushalt. Klein, rund, direkt neben
+   dem Namen – es gehört zu ihm und nicht in die Knopfreihe darunter.
+   Sichtbar sind 26px; die unsichtbare Fläche darum macht daraus ein
+   Ziel von 38px, das der Daumen trifft, ohne dass der Kopf
+   auseinandergezogen wird. */
+.kopf .ortplus {
+  position: relative;
+  width: 26px; height: 26px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--sans); font-size: 17px; line-height: 1;
+  color: var(--leise); background: none;
+  border: 1px solid var(--linie); border-radius: 50%;
+  cursor: pointer; padding: 0;
+}
+.kopf .ortplus::after { content: ""; position: absolute; inset: -6px; }
+.kopf .ortplus:hover {
+  color: var(--auf-akzent); background: var(--akzent); border-color: var(--akzent);
+}
+
+.kopf .rest { margin-left: auto; text-align: right; }
+
+/* Auf dem Telefon passen Name und Zustand nicht nebeneinander.
+   Der Zustand bekommt eine eigene Zeile, eingerückt bis unter den
+   Namen. */
+@media (max-width: 480px) {
+  .kopf .rest { width: 100%; margin-left: 0; padding-left: 17px; text-align: left; }
+}
+.kopf a, .kopf button {
+  font: inherit; color: var(--stumm); background: none;
+  border: 0; padding: 0; cursor: pointer; text-decoration: none;
+}
+.kopf a:hover, .kopf button:hover { color: var(--text); }
+
+/* ---------- Knöpfe ---------- */
+
+.knopf {
+  font: inherit; font-size: 14px; font-weight: 600;
+  background: var(--akzent); color: var(--auf-akzent);
+  border: 0; border-radius: 9px; padding: 10px 17px; cursor: pointer;
+}
+.knopf:hover { background: var(--akzent-s); }
+.knopf[disabled] { opacity: .45; cursor: not-allowed; }
+.knopf.zart {
+  background: none; color: var(--leise); font-weight: 500;
+  border: 1px solid var(--linie); padding: 9px 15px;
+}
+.knopf.zart:hover { border-color: var(--linie-h); color: var(--text); background: none; }
+.knopf.gefahr { background: var(--rot); color: #2A0F0C; }
+.knopf.gefahr:hover { background: #F79086; }
+
+.plus {
+  font: inherit; font-size: 14px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--akzent); color: var(--auf-akzent);
+  border: 0; border-radius: 999px; padding: 8px 16px 8px 13px;
+  cursor: pointer; text-decoration: none;
+}
+.plus:hover { background: var(--akzent-s); }
+.plus i, .plus span.zeichen { font-style: normal; font-size: 18px; line-height: 1; margin-top: -1px; }
+
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+/* ---------- Abschnittsköpfe ---------- */
+
+.abschnitt {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin: 0 2px 12px;
+}
+.abschnitt h2 {
+  margin: 0; font-family: var(--mono); font-size: 11.5px;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
+}
+
+/* ---------- Karten ---------- */
+
+.flaeche {
+  background: var(--karte);
+  border: 1px solid var(--linie);
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+
+/* ---------- Fristbalken ---------- */
+
+.frist { margin-top: 16px; }
+.frist .text {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; font-size: 13.5px; color: var(--leise); margin-bottom: 7px;
+}
+.frist .text b {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-weight: 500; color: var(--text);
+}
+.schiene { height: 4px; border-radius: 2px; background: var(--linie); overflow: hidden; }
+.schiene i { display: block; height: 100%; background: var(--gruen); }
+.frist.bald .schiene i { background: var(--gelb); }
+.frist.bald .text b { color: var(--gelb); }
+.frist.warn .schiene i { background: var(--rot); }
+.frist.warn .text b { color: var(--rot); }
+/* Abgelaufen heißt nicht überfällig: eine vorbei gegangene
+   Gewährleistung verlangt nichts, sie ist nur vorbei. */
+.frist.alt .schiene i { background: var(--linie-h); }
+.frist.alt .text b { color: var(--stumm); }
+
+/* ---------- Eingaben ---------- */
+
+input[type="text"], input[type="search"], input[type="date"],
+input[type="number"], select, textarea {
+  font: inherit; font-size: 14.5px; color: var(--text);
+  background: var(--grund);
+  border: 1px solid var(--linie); border-radius: 8px;
+  padding: 9px 11px; max-width: 100%;
+}
+input:hover, select:hover, textarea:hover { border-color: var(--linie-h); }
+input[type="date"] { font-family: var(--mono); }
+textarea { resize: vertical; }
+
+/* ---------- Meldungen ---------- */
+
+.meldung {
+  margin: 10px 0 0; padding: 9px 12px; border-radius: 8px;
+  font-size: 13.5px; line-height: 1.45;
+}
+.meldung.erfolg  { background: var(--gruen-t); color: var(--gruen); }
+.meldung.fehler  { background: var(--rot-t);   color: var(--rot); }
+.meldung.hinweis { background: var(--erhoben); color: var(--leise); }
+
+.leerhinweis {
+  background: var(--karte); border: 1px dashed var(--linie);
+  border-radius: 12px; padding: 16px; font-size: 14px; color: var(--leise);
+}
+
+.fussnote {
+  margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linie);
+  font-size: 12px; color: var(--stumm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

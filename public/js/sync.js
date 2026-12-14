@@ -474,19 +474,28 @@ function erzeuge(optionen) {
 
   var offeneWahl = null;
 
-  function beschreibe(objekt) {
-    if (!objekt) return null;
-    var geraete = objekt.geraete || [];
-    var eintraege = 0;
-    geraete.forEach(function (g) {
-      eintraege += (g.ansprueche || []).length + (g.aufgaben || []).length +
-                   (g.stoerungen || []).length + (g.lieferungen || []).length;
+  function beschreibe(bestand) {
+    if (!bestand) return null;
+    var haushalte = Array.isArray(bestand.objekte) ? bestand.objekte : [];
+    var geraete = 0, eintraege = 0;
+    haushalte.forEach(function (h) {
+      (h.geraete || []).forEach(function (g) {
+        geraete += 1;
+        eintraege += (g.ansprueche || []).length + (g.aufgaben || []).length +
+                     (g.stoerungen || []).length + (g.lieferungen || []).length;
+      });
     });
+    /* Bei einem Haushalt steht sein Name da, bei mehreren ihre Zahl –
+       "Haus Musterstraße 5" hilft bei der Wahl zwischen zwei Ständen,
+       eine Liste von sechs Namen nicht mehr. */
     return {
-      geaendert: objekt.geaendert || null,
-      geraete: geraete.length,
+      geaendert: bestand.geaendert || null,
+      haushalte: haushalte.length,
+      geraete: geraete,
       eintraege: eintraege,
-      name: objekt.name || ''
+      name: haushalte.length === 1
+        ? (haushalte[0].name || '')
+        : haushalte.length + ' Haushalte'
     };
   }
 

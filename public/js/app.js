@@ -30,6 +30,11 @@
   }
 
   var zustand = {
+    /* `bestand` ist alles, was gespeichert und abgeglichen wird:
+       eine Liste von Haushalten. `objekt` zeigt auf den gerade
+       gewählten davon – als Verweis, nicht als Kopie, damit die
+       Seiten weiterhin einfach `objekt.geraete` ändern können. */
+    bestand: null,
     objekt: null,
     speicher: null,
     belege: null,
@@ -44,6 +49,41 @@
 
   function tiefeKopie(x) {
     return JSON.parse(JSON.stringify(x));
+  }
+
+  /** Ein leerer Haushalt. */
+  function leererHaushalt(name) {
+    return {
+      id: 'obj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      name: name || 'Mein Zuhause',
+      typ: 'haus',
+      adresse: '',
+      baujahr: null,
+      gebaeude: { nutzung: 'privat', einheiten: 1 },
+      geaendert: new Date().toISOString(),
+      geraete: []
+    };
+  }
+
+  function liste() {
+    if (!zustand.bestand || !Array.isArray(zustand.bestand.objekte)) return [];
+    return zustand.bestand.objekte;
+  }
+
+  /**
+   * Setzt `zustand.objekt` auf den Haushalt mit dieser id.
+   * Gibt es ihn nicht, gilt der erste – ein gelöschter Haushalt in
+   * den Einstellungen darf die App nicht leer starten lassen.
+   */
+  function waehle(id) {
+    var l = liste();
+    if (!l.length) {
+      l.push(leererHaushalt());
+    }
+    var treffer = null;
+    for (var i = 0; i < l.length; i++) { if (l[i].id === id) { treffer = l[i]; break; } }
+    zustand.objekt = treffer || l[0];
+    return zustand.objekt;
   }
 
   function bruecke() {
@@ -81,17 +121,12 @@
       zusammenfuehren: window.Speicher.zusammenfuehren
     });
 
-    /* Ein leeres Zuhause. Wer die App öffnet, legt seine eigenen
-       Geräte an – die App bringt keinen Beispielbestand mit. */
+    /* Ein Bestand mit einem leeren Zuhause. Wer die App öffnet, legt
+       seine eigenen Geräte an – die App bringt keinen Beispielbestand
+       mit. */
     var vorgabe = {
-      id: 'obj_' + Date.now(),
-      name: 'Mein Zuhause',
-      typ: 'haus',
-      adresse: '',
-      baujahr: null,
-      gebaeude: { nutzung: 'privat', einheiten: 1 },
       geaendert: new Date().toISOString(),
-      geraete: []
+      objekte: [leererHaushalt()]
     };
 
     /* Der Belegspeicher wird nebenher geöffnet. Scheitert er, läuft
@@ -103,7 +138,7 @@
     return belegeFertig.then(function () {
       return zustand.sync.beimStart(vorgabe);
     }).then(function (r) {
-      zustand.objekt = r.daten;
+      zustand.bestand = r.daten;
       zustand.quelle = r.quelle;
       zustand.konflikte = r.konflikte || [];
       zustand.defekt = !!r.defekt;
@@ -112,19 +147,113 @@
          leere Zuhause gleich festgeschrieben, damit die erste Änderung
          nicht ins Nichts läuft. */
       return zustand.speicher.laden(NAME).then(function (geladen) {
-        if (!geladen.gefunden && zustand.objekt) {
-          zustand.ersteinrichtung = true;
-          return zustand.sync.aenderung(zustand.objekt).then(function () { return zustand; });
-        }
-        return zustand;
+        /* Welcher Haushalt zuletzt offen war, gehört auf dieses Gerät
+           und nicht in den Abgleich: auf dem Telefon im Keller ist
+           ein anderer gemeint als am Rechner im Büro. */
+        return einstellungLesen('haushalt', null).then(function (id) {
+          waehle(id);
+          if (!geladen.gefunden && zustand.bestand) {
+            zustand.ersteinrichtung = true;
+            return zustand.sync.aenderung(zustand.bestand).then(function () { return zustand; });
+          }
+          return zustand;
+        });
       });
     });
   }
 
-  /** Nach jeder Änderung am Objekt aufrufen. */
+  /**
+   * Nach jeder Änderung aufrufen.
+   *
+   * Der gewählte Haushalt bekommt einen eigenen Zeitstempel, bevor
+   * der ganze Bestand weggeschrieben wird. Ohne den könnte der
+   * Abgleich nicht entscheiden, welcher von zwei Ständen desselben
+   * Haushalts der neuere ist.
+   */
   function speichern() {
-    if (!zustand.sync || !zustand.objekt) return Promise.resolve({ erfolg: false });
-    return zustand.sync.aenderung(zustand.objekt);
+    if (!zustand.sync || !zustand.bestand) return Promise.resolve({ erfolg: false });
+    if (zustand.objekt) zustand.objekt.geaendert = new Date().toISOString();
+    return zustand.sync.aenderung(zustand.bestand);
+  }
+
+  /* ---------- Haushalte ---------- */
+
+  /** Kurzfassung für die Auswahl: id, Name, Zahl der Geräte. */
+  function haushalte() {
+    return liste().map(function (h) {
+      return {
+        id: h.id,
+        name: h.name || 'Ohne Namen',
+        geraete: (h.geraete || []).length,
+        aktiv: !!(zustand.objekt && h.id === zustand.objekt.id)
+      };
+    });
+  }
+
+  function haushaltWechseln(id) {
+    var vorher = zustand.objekt;
+    var jetzt = waehle(id);
+    if (vorher === jetzt) return Promise.resolve(jetzt);
+    return einstellungSetzen('haushalt', jetzt.id).then(function () { return jetzt; });
+  }
+
+  function haushaltAnlegen(name) {
+    if (!zustand.bestand) return Promise.resolve(null);
+    if (!Array.isArray(zustand.bestand.objekte)) zustand.bestand.objekte = [];
+    var neu = leererHaushalt(String(name == null ? '' : name).trim() || null);
+    zustand.bestand.objekte.push(neu);
+    zustand.objekt = neu;
+    return einstellungSetzen('haushalt', neu.id)
+      .then(speichern)
+      .then(function () { return neu; });
+  }
+
+  function haushaltUmbenennen(id, name) {
+    var l = liste();
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].id === id) {
+        l[i].name = String(name == null ? '' : name).trim() || 'Mein Zuhause';
+        l[i].geaendert = new Date().toISOString();
+        return speichern().then(function () { return l[i]; });
+      }
+    }
+    return Promise.resolve(null);
+  }
+
+  /**
+   * Löscht einen Haushalt mit allem darin.
+   *
+   * War es der letzte, tritt ein leerer an seine Stelle: eine App
+   * ganz ohne Haushalt hätte keinen Ort für das erste Gerät.
+   */
+  function haushaltLoeschen(id) {
+    if (!zustand.bestand) return Promise.resolve(false);
+    var l = liste();
+    var rest = l.filter(function (h) { return h.id !== id; });
+    if (rest.length === l.length) return Promise.resolve(false);
+
+    zustand.bestand.objekte = rest.length ? rest : [leererHaushalt()];
+    var weiter = zustand.bestand.objekte[0];
+    zustand.objekt = weiter;
+    return einstellungSetzen('haushalt', weiter.id)
+      .then(speichern)
+      .then(function () { return true; });
+  }
+
+  /**
+   * Sucht ein Gerät in allen Haushalten. Ein Verweis auf ein Gerät
+   * darf nicht ins Leere laufen, nur weil gerade ein anderer
+   * Haushalt gewählt ist.
+   */
+  function haushaltFuerGeraet(geraetId) {
+    var l = liste();
+    for (var i = 0; i < l.length; i++) {
+      var g = l[i].geraete || [];
+      for (var j = 0; j < g.length; j++) {
+        if (g[j].id === geraetId) return l[i];
+      }
+    }
+    return null;
   }
 
   /* Einstellungen der Oberfläche. Absichtlich getrennt vom Objekt:
@@ -147,11 +276,18 @@
     });
   }
 
-  /** Leert alles und beginnt von vorn. */
+  /**
+   * Leert alles und beginnt von vorn.
+   *
+   * Die Einstellungen gehen mit: Sprache, Ansicht und der zuletzt
+   * geöffnete Haushalt sind Daten dieses Geräts, und "alles löschen"
+   * soll nicht die Hälfte stehen lassen.
+   */
   function zuruecksetzen() {
     if (!zustand.speicher) return Promise.resolve();
     return zustand.speicher.loeschen(NAME)
-      .then(function () { return zustand.speicher.loeschen(NAME + ':vermerk'); });
+      .then(function () { return zustand.speicher.loeschen(NAME + ':vermerk'); })
+      .then(function () { return zustand.speicher.loeschen('einstellungen'); });
   }
 
   /**
@@ -189,6 +325,12 @@
 
   window.App = {
     starten: starten,
+    haushalte: haushalte,
+    haushaltWechseln: haushaltWechseln,
+    haushaltAnlegen: haushaltAnlegen,
+    haushaltUmbenennen: haushaltUmbenennen,
+    haushaltLoeschen: haushaltLoeschen,
+    haushaltFuerGeraet: haushaltFuerGeraet,
     einstellungLesen: einstellungLesen,
     einstellungSetzen: einstellungSetzen,
     speichern: speichern,

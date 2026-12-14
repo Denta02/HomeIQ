@@ -4,45 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Geräteakte – HomeIQ</title>
+<link rel="stylesheet" href="css/homeiq.css">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="img/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F1419">
 <style>
-  :root {
-    --papier:      #E9EEEF;
-    --flaeche:     #F8FAFA;
-    --tinte:       #12313A;
-    --tinte-leise: #58707A;
-    --linie:       #BCCBCF;
-    --linie-fein:  #D8E2E4;
 
-    --akzent:      #0E7C86;
-    --akzent-hell: #D7ECEE;
-
-    --abgelaufen:  #A82D22;
-    --bald:        #A25C06;
-    --gut:         #1E7A5A;
-    --wash-rot:    #FBEDEA;
-    --wash-gelb:   #FCF4E6;
-    --wash-gruen:  #E8F4EF;
-
-    --schild-tief: #0D262E;
-    --schild-hell: #C9DDE0;
-
-    --schmal: "Roboto Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
-    --lauf:   Roboto, ui-sans-serif, system-ui, sans-serif;
-  }
-
-  * { box-sizing: border-box; }
-
-  body {
-    margin: 0;
-    background: var(--papier);
-    color: var(--tinte);
-    font-family: var(--lauf);
-    font-size: 15px;
-    line-height: 1.5;
-    -webkit-text-size-adjust: 100%;
-  }
-
-  .huelle { max-width: 560px; margin: 0 auto; padding: 0 16px 64px; }
 
   /* ---------- Typenschild ---------- */
 
@@ -62,40 +32,40 @@
   .wegknopf {
     flex: 0 0 auto;
     font-family: var(--schmal); font-size: 13px; font-weight: 600;
-    background: var(--abgelaufen); color: #fff;
+    background: var(--abgelaufen); color: var(--auf-rot);
     border: 0; border-radius: 999px;
     padding: 6px 14px; cursor: pointer;
   }
-  .wegknopf:hover { background: #8C1D16; }
-  .wegknopf:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .wegknopf.zurueck { background: transparent; color: var(--akzent-hell); }
+  .wegknopf:hover { background: var(--rot-s); }
+  .wegknopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+  .wegknopf.zurueck { background: transparent; color: var(--leise); }
   .wegknopf.zurueck:hover { background: rgba(255,255,255,.14); }
   .wegfrage { display: flex; gap: 6px; flex: 0 0 auto; }
   .wegwarnung {
     margin: 8px 0 0; padding: 8px 11px;
     background: rgba(168,45,34,.25); border-left: 3px solid var(--abgelaufen);
-    font-size: 12.5px; color: #FFD9D4;
+    font-size: 12.5px; color: var(--rot);
   }
 
-  .schild h1 {
-    font-family: var(--schmal);
+    .schild h1 {
+    font-family: var(--sans);
     font-size: 27px;
     font-weight: 700;
     letter-spacing: -0.01em;
     line-height: 1.15;
     margin: 0 0 2px;
-    color: #fff;
+    color: var(--text);
   }
-  .schild .ort { color: var(--akzent-hell); opacity: .72; font-size: 13.5px; margin-bottom: 14px; }
+  .schild .ort { color: var(--leise); font-size: 13.5px; margin-bottom: 14px; }
 
   .paare { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-  .paar { border-top: 1px solid rgba(201,221,224,.22); padding: 7px 0 6px; min-width: 0; }
+  .paar { border-top: 1px solid var(--linie); padding: 7px 0 6px; min-width: 0; }
   .paar.weit { grid-column: 1 / -1; }
   .paar dt {
     font-family: var(--schmal);
     font-size: 12px;
-    color: var(--akzent-hell);
-    opacity: .6;
+    color: var(--stumm);
+    letter-spacing: 0.04em;
     margin: 0;
   }
   .paar dd {
@@ -103,10 +73,10 @@
     font-size: 16px;
     font-weight: 500;
     margin: 0;
-    color: #fff;
+    color: var(--text);
     overflow-wrap: anywhere;
   }
-  .paar dd.leer { color: var(--akzent-hell); opacity: .5; font-weight: 400; font-style: italic; }
+  .paar dd.leer { color: var(--stumm); font-weight: 400; font-style: italic; }
 
   .schildhinweise { list-style: none; margin: 14px 0 0; padding: 0; }
   .schildhinweise li {
@@ -115,12 +85,11 @@
     padding: 5px 0 5px 9px;
     margin-top: 5px;
     border-left: 3px solid var(--bald);
-    color: #F0D9AE;
+    color: var(--gelb);
   }
   .schildhinweise li.ungeprueft {
     border-left-color: var(--akzent);
-    color: var(--akzent-hell);
-    opacity: .8;
+    color: var(--leise);
   }
 
   /* ---------- Suche und Stichtag ---------- */
@@ -190,7 +159,7 @@
 
   .binhalt { padding: 12px 14px 16px; }
   .binhalt > .unterzeile { margin-top: 0; }
-  .binhalt .zeile { background: #fff; }
+  .binhalt .zeile { background: var(--erhoben); }
   .binhalt .katalog { border-top-color: var(--linie); }
 
   /* ---------- Abschnitte ---------- */
@@ -226,14 +195,14 @@
   .gegen { font-size: 13.5px; color: var(--tinte-leise); margin-bottom: 10px; }
   .gegen b { color: var(--tinte); font-weight: 600; }
 
-  .frist { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .frist .datum {
+  .fristzeile { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .fristzeile .datum {
     font-family: var(--schmal);
     font-size: 24px;
     font-weight: 700;
     letter-spacing: -0.01em;
   }
-  .frist .rest { font-family: var(--schmal); font-size: 14px; }
+  .fristzeile .rest { font-family: var(--schmal); font-size: 14px; }
   .rest.abgelaufen { color: var(--abgelaufen); }
   .rest.bald, .rest.laeuft_heute_ab { color: var(--bald); }
   .rest.ok { color: var(--tinte-leise); }
@@ -249,7 +218,7 @@
   summary:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
   details[open] summary { color: var(--tinte); }
 
-  .kette { margin: 8px 0 0; padding: 0; list-style: none; border-left: 2px solid var(--akzent-hell); }
+  .kette { margin: 8px 0 0; padding: 0; list-style: none; border-left: 2px solid var(--linie); }
   .kette li { padding: 4px 0 4px 12px; font-size: 13.5px; }
   .kette li > span.wert {
     font-family: var(--schmal);
@@ -276,7 +245,7 @@
   .hinweis > button:hover,
   .hinweis > button[aria-expanded="true"] {
     background: var(--akzent);
-    color: #fff;
+    color: var(--text);
   }
   .hinweis > button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 
@@ -295,7 +264,7 @@
     text-align: left;
     visibility: hidden;
   }
-  .hinweis .blase b { color: #fff; font-weight: 600; }
+  .hinweis .blase b { color: var(--text); font-weight: 600; }
   .hinweis .blase::before {
     content: "";
     position: absolute;
@@ -316,7 +285,7 @@
   .verlauf li {
     position: relative;
     padding: 0 0 18px 22px;
-    border-left: 2px solid var(--akzent-hell);
+    border-left: 2px solid var(--linie);
   }
   .verlauf li:last-child { border-left-color: transparent; padding-bottom: 0; }
   .verlauf li::before {
@@ -351,29 +320,10 @@
   .liste .wert { font-family: var(--schmal); font-weight: 600; text-align: right; white-space: nowrap; color: var(--gut); }
   .wert.abgelaufen { color: var(--abgelaufen); }
   .wert.bald, .wert.laeuft_heute_ab { color: var(--bald); }
-  .liste .wert .zusatz { color: inherit; opacity: .78; font-weight: 400; }
+  .liste .wert .zusatz { color: var(--stumm); font-weight: 400; }
   /* ---------- Erledigung eintragen ---------- */
 
   .tun { margin-top: 9px; }
-  .knopf {
-    font-family: var(--schmal);
-    font-size: 13.5px;
-    font-weight: 600;
-    padding: 7px 13px;
-    border: 1px solid var(--akzent);
-    background: var(--akzent);
-    color: #fff;
-    cursor: pointer;
-  }
-  .knopf:hover { background: #0B646C; border-color: #0B646C; }
-  .knopf:focus-visible { outline: 2px solid var(--tinte); outline-offset: 2px; }
-  .knopf.zart {
-    background: transparent;
-    color: var(--akzent);
-    font-weight: 500;
-    padding: 5px 10px;
-  }
-  .knopf.zart:hover { background: var(--akzent-hell); }
 
   /* ---------- Gerätewahl ---------- */
 
@@ -389,29 +339,31 @@
   .lage.fluechtig { border-left-color: var(--bald); color: var(--bald); }
   .lage.abgeschaltet { border-left-color: var(--bald); }
 
-  .knopf.plus {
+  .knopf.rund {
+    display: inline-flex; align-items: center; justify-content: center;
     width: 38px; height: 38px; padding: 0;
-    font-size: 22px; line-height: 1; font-weight: 400;
+    border-radius: 50%;
+    font-size: 21px; line-height: 1; font-weight: 500;
     vertical-align: middle;
   }
   .handbuchoeffnen, .handbuchplus {
     font: inherit; font-size: 14px;
     background: none; border: 0; padding: 0; cursor: pointer;
-    color: var(--akzent-hell);
-    border-bottom: 1px solid rgba(201,221,224,.45);
+    color: var(--leise);
+    border-bottom: 1px solid var(--linie-h);
   }
   .handbuchoeffnen { font-weight: 600; }
-  .handbuchoeffnen:hover, .handbuchplus:hover { border-bottom-color: var(--akzent-hell); }
+  .handbuchoeffnen:hover, .handbuchplus:hover { border-bottom-color: var(--leise); }
   .paar dd a {
-    color: var(--akzent-hell);
-    border-bottom: 1px solid rgba(201,221,224,.45);
+    color: var(--leise);
+    border-bottom: 1px solid var(--linie-h);
     text-decoration: none;
   }
 
   .handbuchlink { margin: 8px 0 10px; font-size: 13.5px; }
   .handbuchlink a {
     color: var(--akzent); text-decoration: none;
-    border-bottom: 1px solid var(--akzent-hell);
+    border-bottom: 1px solid var(--linie-h);
   }
   .handbuchlink a:hover { border-bottom-color: var(--akzent); }
 
@@ -428,7 +380,7 @@
   }
   .belegformular input[type="file"] {
     width: 100%; font-size: 13.5px; padding: 8px;
-    background: #fff; border: 1px solid var(--linie);
+    background: var(--erhoben); border: 1px solid var(--linie);
   }
 
   .abgleichfrage {
@@ -441,7 +393,7 @@
   .wahlliste { list-style: none; margin: 12px 0; padding: 0; }
   .wahlliste li {
     padding: 10px 12px; margin-bottom: 8px;
-    background: #fff; border-left: 4px solid var(--akzent);
+    background: var(--erhoben); border-left: 4px solid var(--akzent);
   }
   .wahlliste .knopf { margin-top: 7px; }
   .lage .knopf { margin-left: 8px; }
@@ -453,7 +405,7 @@
   }
   .ansichtwahl .reiter.klein:last-child { border-right: 1px solid var(--linie); }
   .ansichtwahl .reiter.klein.aktiv {
-    background: var(--akzent); border-color: var(--akzent); color: #fff;
+    background: var(--akzent); border-color: var(--akzent); color: var(--text);
   }
   .ansichtwahl + .schild { margin-top: 10px; }
 
@@ -480,43 +432,52 @@
     cursor: text;
     border-bottom: 1px dashed rgba(127,127,127,.55);
   }
-  .direkt:hover { background: rgba(14,110,115,.1); border-bottom-color: var(--akzent); }
+  .direkt:hover { background: var(--akzent-t); border-bottom-color: var(--akzent); }
   .direkt:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
   .direkt.leer { color: var(--tinte-leise); font-style: italic; }
-  .schild .direkt.leer { color: var(--akzent-hell); opacity: .65; }
-  .schild h1 .direkt { color: #fff; }
-  .schild .ort .direkt { color: var(--akzent-hell); }
+  .schild .direkt.leer { color: var(--stumm); }
+  .schild h1 .direkt { color: var(--text); }
+  .schild .ort .direkt { color: var(--leise); }
 
   .direkt-feld {
     font: inherit; color: var(--tinte);
-    background: #fff; border: 1px solid var(--akzent);
+    background: var(--erhoben); border: 1px solid var(--akzent);
     border-radius: 4px; padding: 2px 6px; max-width: 100%;
   }
 
   .tipphinweis {
     margin: 14px 0 0; font-size: 12px;
-    color: var(--akzent-hell); opacity: .6;
+    color: var(--stumm);
   }
 
   .umschalthinweis {
     margin-top: 24px; padding: 11px 13px;
-    background: var(--akzent-hell); border-left: 4px solid var(--akzent);
+    background: var(--erhoben); border-left: 4px solid var(--akzent);
     font-size: 13px; color: var(--tinte);
   }
 
   .zurueck { margin: 14px 0 0; font-family: var(--schmal); font-size: 13px; }
-  .zurueck a { color: var(--akzent); text-decoration: none; border-bottom: 1px solid var(--akzent-hell); }
+  .zurueck a { color: var(--akzent); text-decoration: none; border-bottom: 1px solid var(--linie-h); }
   .zurueck a:hover { border-bottom-color: var(--akzent); }
   .zurueck + .wahl { margin-top: 10px; }
 
-  .wahl { display: flex; gap: 6px; margin-top: 16px; flex-wrap: wrap; }
+  /* Bei acht Geräten wurde aus der umbrechenden Reiterzeile eine
+     Wand aus Knöpfen. Waagerecht scrollen hält den Kopf flach. */
+  .wahl {
+    display: flex; gap: 6px; margin-top: 16px;
+    overflow-x: auto; -ms-overflow-style: none; scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .wahl::-webkit-scrollbar { display: none; }
+  .wahl .reiter { flex: 0 0 auto; max-width: 42vw; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
   .reiter {
     font-family: var(--schmal); font-size: 13px; font-weight: 600;
     padding: 7px 12px; cursor: pointer;
     border: 1px solid var(--linie); border-bottom: none;
     background: var(--flaeche); color: var(--tinte-leise);
   }
-  .reiter.aktiv { background: var(--schild-tief); border-color: var(--schild-tief); color: #fff; }
+  .reiter.aktiv { background: var(--schild-tief); border-color: var(--schild-tief); color: var(--text); }
   .reiter:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
   .wahl + .schild { margin-top: 0; }
 
@@ -529,9 +490,9 @@
   }
   .kennzahl .gross {
     font-family: var(--schmal); font-size: 30px; font-weight: 700;
-    color: #fff; line-height: 1.1; margin-bottom: 4px;
+    color: var(--text); line-height: 1.1; margin-bottom: 4px;
   }
-  .kennzahl .zusatz { color: var(--akzent-hell); opacity: .75; font-size: 12.5px; }
+  .kennzahl .zusatz { color: var(--stumm); font-size: 12.5px; }
 
   .schalter {
     display: block; margin: 4px 0 2px; font-size: 13.5px; cursor: pointer;
@@ -580,7 +541,7 @@
   }
   .feld textarea, .feld select, .feld input {
     width: 100%; font: inherit; font-size: 14px; color: var(--tinte);
-    background: #fff; border: 1px solid var(--linie);
+    background: var(--erhoben); border: 1px solid var(--linie);
     border-bottom: 2px solid var(--akzent); padding: 8px 10px;
   }
   .feld textarea { resize: vertical; }
@@ -591,8 +552,8 @@
     margin: 10px 0; padding: 11px 13px; font-size: 13.5px; line-height: 1.45;
   }
   .gefahr {
-    background: var(--abgelaufen); color: #fff;
-    border-left: 6px solid #6E1610;
+    background: var(--abgelaufen); color: var(--text);
+    border-left: 6px solid var(--rot);
   }
   .gefahr h3 { margin: 0 0 7px; font-size: 15px; }
   .gefahr ol { margin: 0 0 8px; padding-left: 20px; }
@@ -603,7 +564,7 @@
 
   .vorschau {
     margin-top: 12px; padding: 12px 13px;
-    background: #fff; border: 2px solid var(--akzent);
+    background: var(--erhoben); border: 2px solid var(--akzent);
   }
   .vorschau h3 { margin: 0 0 8px; font-size: 14px; font-family: var(--schmal); color: var(--akzent); }
   .folgen { list-style: none; margin: 0 0 12px; padding: 0; }
@@ -616,9 +577,6 @@
   .folgen li.warnung { border-left-color: var(--abgelaufen); }
   .folgen li.hinweis { border-left-color: var(--linie); color: var(--tinte-leise); }
 
-  .knopf[disabled] { opacity: .45; cursor: not-allowed; }
-  .knopf.gefahr { background: var(--abgelaufen); border-color: var(--abgelaufen); }
-  .knopf.gefahr:hover { background: #8C231A; border-color: #8C231A; }
 
   .zeilenknoepfe { display: block; margin-top: 6px; }
   .zeilenknoepfe .knopf { margin-right: 4px; }
@@ -628,10 +586,10 @@
     font-size: 12.5px;
     color: var(--abgelaufen);
   }
-  .liste li.inarbeit { background: var(--akzent-hell); }
+  .liste li.inarbeit { background: var(--erhoben); }
   .liste li.inaktiv .titel { color: var(--tinte-leise); }
   .liste li.bearbeiten, .zeile.bearbeiten {
-    background: var(--akzent-hell);
+    background: var(--erhoben);
     border-left: 5px solid var(--akzent);
     padding: 12px 14px;
     display: block;
@@ -641,7 +599,7 @@
   }
   .felder .feld.weit { grid-column: 1 / -1; }
   .vorschau-zeile {
-    margin: 10px 0; padding: 8px 10px; background: #fff;
+    margin: 10px 0; padding: 8px 10px; background: var(--erhoben);
     border-left: 3px solid var(--akzent); font-size: 13.5px;
   }
   .vorschau-zeile b { font-family: var(--schmal); font-size: 17px; }
@@ -666,7 +624,7 @@
   .stufenzeile.eingeschraenkt { background: var(--wash-gelb); border-left-color: var(--bald); color: var(--bald); }
   .kaufhinweis {
     margin: 2px 0 12px; padding: 9px 11px;
-    background: var(--akzent-hell); border-left: 4px solid var(--akzent);
+    background: var(--erhoben); border-left: 4px solid var(--akzent);
     font-size: 12.5px; line-height: 1.45; color: var(--tinte);
   }
   .stufenzeile.gesperrt { background: var(--wash-rot); border-left-color: var(--abgelaufen); color: var(--abgelaufen); }
@@ -694,7 +652,7 @@
     border: 1px solid var(--linie);
   }
   .modus.plan {
-    color: #fff;
+    color: var(--text);
     background: var(--schild-tief);
     border-color: var(--schild-tief);
   }
@@ -704,16 +662,6 @@
   .datumzeile { display: flex; gap: 7px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
   .datumzeile input[type="date"] { padding: 6px 9px; font-size: 13.5px; }
 
-  .meldung {
-    margin: 8px 0 0;
-    font-size: 12.5px;
-    line-height: 1.4;
-    padding: 5px 0 5px 8px;
-    border-left: 3px solid var(--linie);
-  }
-  .meldung.erfolg  { border-left-color: var(--gut); color: var(--gut); }
-  .meldung.fehler  { border-left-color: var(--abgelaufen); color: var(--abgelaufen); }
-  .meldung.hinweis { border-left-color: var(--tinte-leise); color: var(--tinte-leise); }
 
   .warnung {
     display: inline-block;
@@ -730,7 +678,7 @@
     font-size: 11.5px;
     padding: 1px 7px;
     margin-right: 6px;
-    color: #fff;
+    color: var(--text);
     background: var(--akzent);
     vertical-align: 1px;
   }
@@ -740,21 +688,7 @@
   .marke.typenschild        { background: var(--schild-tief); }
   .marke.handbuch           { background: var(--tinte-leise); }
 
-  .leerhinweis {
-    border: 1px dashed var(--akzent);
-    background: var(--akzent-hell);
-    padding: 14px;
-    font-size: 14px;
-    color: var(--tinte);
-  }
 
-  .fussnote {
-    margin-top: 34px;
-    padding-top: 12px;
-    border-top: 1px solid var(--linie);
-    font-size: 12.5px;
-    color: var(--tinte-leise);
-  }
 
   .fehlerkasten {
     margin: 16px 0;
@@ -781,6 +715,7 @@
 <!-- Client-ID der Cloud Console eintragen, dann läuft der
      Drive-Abgleich auch im Browser. Leer = nur lokal. -->
 <script>window.HOMEIQ_CLIENT_ID = "";</script>
+<script src="js/i18n.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>
@@ -792,6 +727,7 @@
 <script src="js/drive.js"></script>
 <script src="js/drive-web.js"></script>
 <script src="js/app.js"></script>
+<script src="js/menue.js"></script>
 <script>
 (function () {
   'use strict';
@@ -800,11 +736,16 @@
       typeof window.Selbsthilfe === 'undefined' || typeof window.Intervalle === 'undefined' ||
       typeof window.Brennstoff === 'undefined' ||
       typeof window.Speicher === 'undefined' || typeof window.Sync === 'undefined' ||
-      typeof window.App === 'undefined' || typeof window.Belege === 'undefined') {
+      typeof window.App === 'undefined' || typeof window.Belege === 'undefined' ||
+      typeof window.I18N === 'undefined' || typeof window.Menue === 'undefined') {
     document.getElementById('ladefehler').hidden = false;
     return;
   }
   var F = window.Fristen;
+  var I = window.I18N;
+  var T = I.t;
+  var menue = null;
+  var schalenMeldung = null;
   var HS = window.Hersteller;
   var SH = window.Selbsthilfe;
   var IV = window.Intervalle;
@@ -1452,7 +1393,7 @@
       '<h3>' + esc(ARTTEXT[a.art] || a.art) + '</h3>' +
       '<p class="gegen">' + esc(ROLLENSATZ[a.gegenueber.rolle] || 'Ansprechpartner unbekannt') +
         ': <b>' + esc(a.gegenueber.name) + '</b><br>' + worauf + '</p>' +
-      '<div class="frist">' +
+      '<div class="fristzeile">' +
         '<span class="datum">' + deDatum(auskunft.ende) + '</span>' +
         '<span class="rest ' + auskunft.status + '">' + esc(restText(auskunft.status, auskunft.restTage)) + '</span>' +
       '</div>' +
@@ -1890,7 +1831,7 @@
     var beschriftung = meiner === 'handbuch' ? 'Handbuch hinzufügen' : 'Beleg hinzufügen';
 
     if (belegFormular !== meiner) {
-      return '<button type="button" class="knopf plus" data-beleg-neu="' + esc(meiner) + '" ' +
+      return '<button type="button" class="knopf rund" data-beleg-neu="' + esc(meiner) + '" ' +
         'aria-label="' + esc(beschriftung) + '">+</button>' +
         '<span class="plushinweis">' + esc(beschriftung) + '</span>';
     }
@@ -2936,7 +2877,17 @@
 
   function zeichneHtml(html) {
     var huelle = document.getElementById('huelle');
-    huelle.innerHTML = html;
+    /* Die Kopfleiste steht vor allem anderen und wird bei jedem
+       Neuzeichnen mitgebaut – sie liegt innerhalb der Hülle, deren
+       Inhalt vollständig ersetzt wird. */
+    huelle.innerHTML = window.Menue.kopfHtml(T, true) +
+      (schalenMeldung
+        ? '<p class="meldung ' + esc(schalenMeldung.art) + '">' + esc(schalenMeldung.text) + '</p>'
+        : '') + html;
+    /* Einmal zeigen, dann weg: beim nächsten Zeichnen ist sie alt. */
+    schalenMeldung = null;
+    var auf = document.getElementById('menueAuf');
+    if (auf) auf.addEventListener('click', function () { if (menue) menue.oeffnen(); });
     nachZeichnen(huelle);
   }
 
@@ -3445,6 +3396,26 @@
     offen.focus();
   });
 
+  function menueBauen() {
+    menue = window.Menue.erzeuge({
+      app: window.App,
+      i18n: I,
+      aufMeldung: function (text, art) {
+        schalenMeldung = { text: text, art: art || 'hinweis' };
+        zeichnen();
+      },
+      aufNeuLaden: function () { window.location.reload(); },
+      aufSprache: function () { zeichnen(); },
+      /* Ein Wechsel hier würde eine Akte zeigen, die zum neuen
+         Haushalt nicht gehört. Darum zurück zur Übersicht. */
+      aufHaushalt: function () { window.location.href = 'index.html'; },
+      aufKontoLoeschen: function () {
+        if (!window.confirm(T('menue.kontoLoeschen') + '?')) return;
+        window.App.zuruecksetzen().then(function () { window.location.href = 'index.html'; });
+      }
+    });
+  }
+
   function starten() {
     window.App.starten().then(function (z) {
       if (!z.objekt) {
@@ -3452,24 +3423,45 @@
           '<div class="fehlerkasten"><h2>Keine Daten</h2><p>Es konnte kein Datenstand geladen werden.</p></div>';
         return;
       }
-      objekt = z.objekt;
-      geraete = objekt.geraete || [];
-      objektKontext = objekt.gebaeude || objektKontext;
-      aktivIdx = startIndex();
-      geraet = geraete[aktivIdx] || null;
-
-      /* Von der Übersicht mit ?neu=1 gekommen, oder es gibt noch gar
-         kein Gerät: direkt das Formular zeigen statt einer leeren Akte. */
-      if (/[?&]neu=1/.test(window.location.search || '') || !geraet) {
-        bearbeiteGeraet = 'neu';
+      /* Ein Verweis auf ein Gerät kann in einen anderen Haushalt
+         zeigen als den zuletzt geöffneten. Dann wird gewechselt,
+         statt wortlos das erste Gerät des falschen zu zeigen. */
+      var verweis = /[?&]g=([^&#]+)/.exec(window.location.search || '');
+      var vorbereiten = Promise.resolve();
+      if (verweis && window.App.haushaltFuerGeraet) {
+        var heim = window.App.haushaltFuerGeraet(decodeURIComponent(verweis[1]));
+        if (heim && heim.id !== z.objekt.id) {
+          vorbereiten = window.App.haushaltWechseln(heim.id);
+        }
       }
-      return window.App.einstellungLesen('ansicht', 'alles').then(function (a) {
-        ansicht = (a === 'einfach') ? 'einfach' : 'alles';
-        zeichnen();
-      });
-    }).catch(function (e) {
+      return vorbereiten.then(function () { return weiterStarten(); });
+    }).then(null, function (e) {
       document.getElementById('huelle').innerHTML =
         '<div class="fehlerkasten"><h2>Start fehlgeschlagen</h2><p>' + esc(e.message) + '</p></div>';
+    });
+  }
+
+  function weiterStarten() {
+    objekt = window.App.zustand.objekt;
+    geraete = objekt.geraete || [];
+    objektKontext = objekt.gebaeude || objektKontext;
+    aktivIdx = startIndex();
+    geraet = geraete[aktivIdx] || null;
+
+    /* Von der Übersicht mit ?neu=1 gekommen, oder es gibt noch gar
+       kein Gerät: direkt das Formular zeigen statt einer leeren Akte. */
+    if (/[?&]neu=1/.test(window.location.search || '') || !geraet) {
+      bearbeiteGeraet = 'neu';
+    }
+    var vorgabe = I.erkenne((window.navigator && window.navigator.language) || '');
+    return Promise.all([
+      window.App.einstellungLesen('ansicht', 'alles'),
+      window.App.einstellungLesen('sprache', vorgabe)
+    ]).then(function (beides) {
+      ansicht = (beides[0] === 'einfach') ? 'einfach' : 'alles';
+      I.setze(beides[1]);
+      menueBauen();
+      zeichnen();
     });
   }
 

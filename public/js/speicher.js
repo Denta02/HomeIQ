@@ -32,7 +32,7 @@
 
 'use strict';
 
-var SCHEMA_VERSION = 1;
+var SCHEMA_VERSION = 2;
 
 /* ================================================================
  * 1. Backend
@@ -73,10 +73,29 @@ function istBenutzbar(backend) {
 /**
  * Migrationen von einer Schemaversion zur nächsten.
  * Jede Funktion bekommt die Daten und gibt sie verändert zurück.
- * Noch leer – der Platz ist bewusst schon da.
  */
 var MIGRATIONEN = {
-  // 1: function (daten) { ... macht aus Version 1 Version 2 ... }
+  /**
+   * 1 → 2: Aus einem einzelnen Haushalt wird eine Liste.
+   *
+   * Vorher stand der Haushalt selbst oben: { name, geraete, ... }.
+   * Jetzt steht dort ein Bestand: { objekte: [ Haushalt, ... ] }.
+   *
+   * Die Migration läuft über jeden geladenen Schlüssel, auch über die
+   * Einstellungen. Darum wird erst geprüft, ob überhaupt ein Haushalt
+   * vorliegt – sonst bekämen die Einstellungen eine objekte-Liste.
+   */
+  1: function (daten) {
+    if (!daten || typeof daten !== 'object') return daten;
+    if (Array.isArray(daten.objekte)) return daten;
+    if (!Array.isArray(daten.geraete)) return daten;
+
+    var haushalt = {};
+    Object.keys(daten).forEach(function (k) {
+      if (k !== 'schemaVersion' && k !== 'gespeichert') haushalt[k] = daten[k];
+    });
+    return { objekte: [haushalt], geaendert: daten.geaendert || null };
+  }
 };
 
 function migriere(daten) {
@@ -255,7 +274,7 @@ function zeit(wert) {
 }
 
 /**
- * Führt lokalen und fernen Stand zusammen.
+ * Führt zwei Stände EINES Haushalts zusammen.
  *
  * Regel: je Gerät gewinnt der neuere `geaendert`-Zeitstempel.
  * Geräte, die nur auf einer Seite vorkommen, bleiben erhalten.
@@ -267,7 +286,7 @@ function zeit(wert) {
  * Eintrag zu entfernen. Solche Einträge werden hier durchgereicht
  * und von der Oberfläche ausgeblendet.
  */
-function zusammenfuehren(lokal, fern) {
+function haushaltZusammenfuehren(lokal, fern) {
   if (!fern) return { objekt: lokal, quelle: 'nur lokal', konflikte: [] };
   if (!lokal) return { objekt: fern, quelle: 'nur fern', konflikte: [] };
 
@@ -331,6 +350,68 @@ function zusammenfuehren(lokal, fern) {
   };
 }
 
+/**
+ * Führt zwei Bestände zusammen – also zwei Listen von Haushalten.
+ *
+ * Zwei Ebenen, dieselbe Regel: Haushalte werden über ihre `id`
+ * einander zugeordnet und einzeln zusammengeführt; wer nur auf einer
+ * Seite vorkommt, bleibt. Innerhalb eines Haushalts gewinnt je Gerät
+ * der neuere Zeitstempel.
+ *
+ * Ein neuer Haushalt auf dem Telefon darf den vom Rechner nicht
+ * verdrängen – deshalb wird nach `id` zugeordnet und nicht nach
+ * Position in der Liste.
+ */
+function zusammenfuehren(lokal, fern) {
+  if (!fern) return { objekt: lokal, quelle: 'nur lokal', konflikte: [] };
+  if (!lokal) return { objekt: fern, quelle: 'nur fern', konflikte: [] };
+
+  var listeL = Array.isArray(lokal.objekte) ? lokal.objekte : [];
+  var listeF = Array.isArray(fern.objekte) ? fern.objekte : [];
+
+  var neuerFern = zeit(fern.geaendert) > zeit(lokal.geaendert);
+  var konflikte = [];
+  var nach = {}, reihenfolge = [];
+
+  listeL.forEach(function (h) {
+    if (!h || !h.id) return;
+    if (!nach[h.id]) reihenfolge.push(h.id);
+    nach[h.id] = { lokal: h, fern: null };
+  });
+  listeF.forEach(function (h) {
+    if (!h || !h.id) return;
+    if (!nach[h.id]) { nach[h.id] = { lokal: null, fern: h }; reihenfolge.push(h.id); }
+    else nach[h.id].fern = h;
+  });
+
+  var objekte = reihenfolge.map(function (id) {
+    var paar = nach[id];
+    var r = haushaltZusammenfuehren(paar.lokal, paar.fern);
+    (r.konflikte || []).forEach(function (k) {
+      /* Woher der Konflikt kommt, gehört dazu – sonst steht bei acht
+         Geräten in drei Haushalten nur "ersetzt". */
+      k.haushaltId = id;
+      k.haushaltName = (paar.lokal || paar.fern).name || '';
+      konflikte.push(k);
+    });
+    return r.objekt;
+  });
+
+  var ergebnis = {};
+  var basis = neuerFern ? fern : lokal;
+  Object.keys(basis).forEach(function (k) {
+    if (k !== 'objekte') ergebnis[k] = basis[k];
+  });
+  ergebnis.objekte = objekte;
+  ergebnis.geaendert = neuerFern ? fern.geaendert : lokal.geaendert;
+
+  return {
+    objekt: ergebnis,
+    quelle: neuerFern ? 'fern führend' : 'lokal führend',
+    konflikte: konflikte
+  };
+}
+
 var Speicher = {
   SCHEMA_VERSION: SCHEMA_VERSION,
   MIGRATIONEN: MIGRATIONEN,
@@ -338,7 +419,8 @@ var Speicher = {
   istBenutzbar: istBenutzbar,
   migriere: migriere,
   erzeuge: erzeuge,
-  zusammenfuehren: zusammenfuehren
+  zusammenfuehren: zusammenfuehren,
+  haushaltZusammenfuehren: haushaltZusammenfuehren
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Speicher;

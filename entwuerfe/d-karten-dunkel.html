@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entwurf D – Karten, dunkel</title>
+<style>
+  /* ------------------------------------------------------------------
+     ENTWURF D – „Karten, dunkel"
+     Farbwelt aus dem Kontrollraum, Aufbau aus Karten.
+
+     Drei Entscheidungen, die ihn von einer bloßen Mischung trennen:
+
+     1. Flächen haben Ebenen. Grund, Karte, erhobene Karte – jede eine
+        Stufe heller. Auf dunklem Untergrund ersetzt Helligkeit den
+        Schatten, denn Schatten sind dort unsichtbar.
+     2. Jede Frist bekommt einen Balken. Er zeigt, wie viel der
+        Laufzeit verbraucht ist – eine Zahl allein sagt nicht, ob
+        "noch 13 Monate" viel oder wenig ist.
+     3. Zahlen stehen in Tabellenziffern und sind immer rechts. Das
+        Auge vergleicht Spalten, nicht Sätze.
+     ------------------------------------------------------------------ */
+
+  :root {
+    --grund:   #0F1419;
+    --karte:   #171E26;
+    --erhoben: #1F2831;
+    --linie:   #2B3540;
+    --linie-h: #3A4654;
+
+    --text:    #E9EEF3;
+    --leise:   #93A1B0;
+    --stumm:   #64727F;
+
+    --akzent:  #E8A33D;
+    --akzent-t:#3C2D13;
+
+    --rot:     #F2796E;
+    --rot-t:   #3B1D1A;
+    --gelb:    #E8B84B;
+    --gelb-t:  #3A2F14;
+    --gruen:   #58C9A4;
+    --gruen-t: #15322A;
+
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+    --sans: Inter, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--grund); }
+  body {
+    color: var(--text); font-family: var(--sans);
+    font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .huelle { max-width: 640px; margin: 0 auto; padding: 0 18px 72px; }
+
+  /* ---------- Kopf ---------- */
+
+  .kopf {
+    display: flex; align-items: center; gap: 10px;
+    padding: 20px 2px 18px;
+    font-family: var(--mono); font-size: 12px; color: var(--stumm);
+  }
+  .kopf .led { width: 7px; height: 7px; border-radius: 50%; background: var(--gruen); }
+  .kopf .ort { color: var(--text); font-family: var(--sans); font-size: 16px; font-weight: 600; }
+  .kopf .rest { margin-left: auto; }
+
+  /* ---------- Brennpunkt ---------- */
+
+  .brennpunkt {
+    background: var(--erhoben);
+    border: 1px solid var(--linie); border-radius: 16px;
+    padding: 24px 22px; margin-bottom: 12px;
+    position: relative; overflow: hidden;
+  }
+  .brennpunkt::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px; background: var(--rot);
+  }
+  .brennpunkt .lage {
+    display: inline-block; font-family: var(--mono);
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--rot); background: var(--rot-t);
+    padding: 4px 9px; border-radius: 5px; margin-bottom: 14px;
+  }
+  .brennpunkt h1 {
+    margin: 0 0 6px; font-size: 27px; line-height: 1.15;
+    font-weight: 600; letter-spacing: -0.025em;
+  }
+  .brennpunkt .wo { margin: 0 0 20px; color: var(--leise); font-size: 14px; }
+  .brennpunkt .tun {
+    font: inherit; font-size: 14.5px; font-weight: 600;
+    background: var(--akzent); color: #1B1206;
+    border: 0; border-radius: 9px; padding: 11px 18px; cursor: pointer;
+  }
+  .brennpunkt .tun:hover { background: #F2B254; }
+  .brennpunkt .zweit {
+    font: inherit; font-size: 14.5px; margin-left: 6px;
+    background: none; color: var(--leise);
+    border: 1px solid var(--linie); border-radius: 9px;
+    padding: 10px 16px; cursor: pointer;
+  }
+  .brennpunkt .zweit:hover { border-color: var(--linie-h); color: var(--text); }
+
+  /* ---------- Bilanz ---------- */
+
+  .bilanz { display: flex; gap: 8px; margin-bottom: 30px; }
+  .bilanz div {
+    flex: 1; background: var(--karte);
+    border: 1px solid var(--linie); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .bilanz b {
+    display: block; font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 23px; font-weight: 500; line-height: 1.1;
+  }
+  .bilanz span {
+    font-size: 12px; color: var(--stumm);
+    letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .bilanz .warn b { color: var(--rot); }
+  .bilanz .bald b { color: var(--gelb); }
+  .bilanz .gut b  { color: var(--gruen); }
+
+  /* ---------- Abschnittskopf ---------- */
+
+  .abschnitt {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 0 2px 12px;
+  }
+  .abschnitt h2 {
+    margin: 0; font-family: var(--mono); font-size: 11.5px;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
+  }
+  .plus {
+    font: inherit; font-size: 14px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--akzent); color: #1B1206;
+    border: 0; border-radius: 999px; padding: 8px 16px 8px 13px; cursor: pointer;
+  }
+  .plus:hover { background: #F2B254; }
+  .plus i { font-style: normal; font-size: 18px; line-height: 1; margin-top: -1px; }
+
+  /* ---------- Gerätekarten ---------- */
+
+  .geraete { list-style: none; margin: 0 0 36px; padding: 0; }
+  .geraete li { margin-bottom: 10px; }
+  .geraete a {
+    display: block; background: var(--karte);
+    border: 1px solid var(--linie); border-radius: 14px;
+    padding: 18px 20px; color: inherit; text-decoration: none;
+    transition: border-color 150ms ease, background 150ms ease;
+  }
+  .geraete a:hover { border-color: var(--linie-h); background: var(--erhoben); }
+
+  .geraete .zeile1 {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  }
+  .geraete .name { font-size: 17.5px; font-weight: 600; letter-spacing: -0.015em; }
+  .geraete .kennzahl {
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-size: 13px; color: var(--stumm); white-space: nowrap;
+  }
+  .geraete .raum { font-size: 13.5px; color: var(--stumm); margin-top: 2px; }
+
+  /* Der Balken: wie viel der Laufzeit ist verbraucht */
+  .frist { margin-top: 16px; }
+  .frist .text {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; font-size: 13.5px; color: var(--leise); margin-bottom: 7px;
+  }
+  .frist .text b {
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-weight: 500; color: var(--text);
+  }
+  .schiene { height: 4px; border-radius: 2px; background: var(--linie); overflow: hidden; }
+  .schiene i { display: block; height: 100%; background: var(--gruen); }
+  .frist.bald .schiene i { background: var(--gelb); }
+  .frist.bald .text b { color: var(--gelb); }
+  .frist.warn .schiene i { background: var(--rot); }
+  .frist.warn .text b { color: var(--rot); }
+
+  /* ---------- Agenda ---------- */
+
+  .agenda { list-style: none; margin: 0; padding: 0; }
+  .agenda li {
+    display: grid; grid-template-columns: 8px 1fr auto;
+    gap: 14px; align-items: baseline;
+    background: var(--karte); border: 1px solid var(--linie);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 8px;
+  }
+  .agenda .led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gruen); align-self: center;
+  }
+  .agenda li.warn .led { background: var(--rot); }
+  .agenda li.bald .led { background: var(--gelb); }
+  .agenda .sache { font-size: 15px; font-weight: 500; }
+  .agenda .quelle { font-size: 13px; color: var(--stumm); margin-top: 1px; }
+  .agenda .wann {
+    text-align: right; white-space: nowrap;
+    font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px;
+  }
+  .agenda .wann small { display: block; font-size: 11.5px; color: var(--stumm); }
+  .agenda li.warn .wann { color: var(--rot); }
+  .agenda li.bald .wann { color: var(--gelb); }
+
+  .fuss {
+    margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linie);
+    font-size: 12px; color: var(--stumm);
+  }
+</style>
+</head>
+<body>
+<div class="huelle">
+
+  <div class="kopf">
+    <span class="led"></span>
+    <span class="ort">Brückenstr. 3</span>
+    <span class="rest">lokal · Drive aus</span>
+  </div>
+
+  <div class="brennpunkt">
+    <span class="lage">Überfällig seit 2226 Tagen</span>
+    <h1>Heizung warten lassen</h1>
+    <p class="wo">Ölheizung Viessmann Vitoladens · Heizungskeller</p>
+    <button type="button" class="tun">Als erledigt eintragen</button>
+    <button type="button" class="zweit">Später</button>
+  </div>
+
+  <div class="bilanz">
+    <div class="warn"><b>2</b><span>überfällig</span></div>
+    <div class="bald"><b>1</b><span>demnächst</span></div>
+    <div class="gut"><b>5</b><span>im Rahmen</span></div>
+  </div>
+
+  <div class="abschnitt">
+    <h2>Geräte · 3</h2>
+    <button type="button" class="plus"><i>+</i>Gerät</button>
+  </div>
+
+  <ul class="geraete">
+    <li><a href="#">
+      <div class="zeile1">
+        <span class="name">Ölheizung Viessmann</span>
+        <span class="kennzahl">2 381 l / Jahr</span>
+      </div>
+      <div class="raum">Heizungskeller · Vitoladens 300-C</div>
+      <div class="frist warn">
+        <div class="text"><span>Wartung überfällig</span><b>seit 2226 T.</b></div>
+        <div class="schiene"><i style="width:100%"></i></div>
+      </div>
+    </a></li>
+
+    <li><a href="#">
+      <div class="zeile1">
+        <span class="name">Laptop Dell XPS 15</span>
+        <span class="kennzahl">H7QL4M3</span>
+      </div>
+      <div class="raum">Arbeitszimmer · gekauft 15.08.2026</div>
+      <div class="frist">
+        <div class="text"><span>Gewährleistung bis 15.08.2029</span><b>noch 13 Mon.</b></div>
+        <div class="schiene"><i style="width:57%"></i></div>
+      </div>
+    </a></li>
+
+    <li><a href="#">
+      <div class="zeile1">
+        <span class="name">Waschmaschine Bosch</span>
+        <span class="kennzahl">WAU28T40/09</span>
+      </div>
+      <div class="raum">Badezimmer · E-Nr. und FD erfasst</div>
+      <div class="frist bald">
+        <div class="text"><span>Flusensieb reinigen</span><b>in 12 Tagen</b></div>
+        <div class="schiene"><i style="width:93%"></i></div>
+      </div>
+    </a></li>
+  </ul>
+
+  <div class="abschnitt"><h2>Anstehend</h2></div>
+  <ul class="agenda">
+    <li class="warn">
+      <span class="led"></span>
+      <span><div class="sache">Rauchmelder prüfen</div>
+            <div class="quelle">Laptop Dell XPS 15 · fester Plan</div></span>
+      <span class="wann">01.03.2028<small>seit 122 Tagen</small></span>
+    </li>
+    <li class="bald">
+      <span class="led"></span>
+      <span><div class="sache">Flusensieb reinigen</div>
+            <div class="quelle">Waschmaschine Bosch</div></span>
+      <span class="wann">13.07.2028<small>in 12 Tagen</small></span>
+    </li>
+    <li>
+      <span class="led"></span>
+      <span><div class="sache">Gewährleistung auf die Reparatur</div>
+            <div class="quelle">Dell Service · nur Lüftereinheit</div></span>
+      <span class="wann">20.03.2029<small>in 8 Monaten</small></span>
+    </li>
+    <li>
+      <span class="led"></span>
+      <span><div class="sache">Gewährleistung aus dem Kauf</div>
+            <div class="quelle">Media Markt Filiale Nord</div></span>
+      <span class="wann">15.08.2029<small>in 13 Monaten</small></span>
+    </li>
+  </ul>
+
+  <p class="fuss">Alle Fristen sind Orientierungswerte und ersetzen keine Rechtsberatung.</p>
+</div>
+</body>
+</html>

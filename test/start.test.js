@@ -26,7 +26,7 @@ function bau(lager, suche){
   const win={localStorage:{getItem:k=>k in lager?lager[k]:null,setItem:(k,v)=>{lager[k]=String(v);},removeItem:k=>{delete lager[k];}},
     location:{search:suche||'',reload(){},href:''},setTimeout,clearTimeout,prompt:()=>null};
   win.document={readyState:'complete',getElementById:mach,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}};
-  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app']
+  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue']
    .forEach(m=>new Function('window','module','document',fs.readFileSync(P+'js/'+m+'.js','utf8'))(win,{exports:{}},win.document));
   return {win,mach};
 }
@@ -54,7 +54,7 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   /* Für die zweite Sitzung werden Geräte wie von Hand angelegt */
   const Beispiel=require('./beispiel.js');
   const stand=JSON.parse(lager['homeiq:objekt']);
-  stand.geraete=JSON.parse(JSON.stringify(Beispiel.OBJEKT.geraete));
+  stand.objekte[0].geraete=JSON.parse(JSON.stringify(Beispiel.OBJEKT.geraete));
   lager['homeiq:objekt']=JSON.stringify(stand);
 
   /* Zweiter Start mit Bestand */
@@ -68,12 +68,21 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   p('Plus neben Geräte', /class="plus"/.test(voll), true);
   p('Gebäude nur als Zeile', /class="ort"/.test(voll), true);
   p('keine Ampel mehr', /class="ampel"/.test(voll), false);
-  p('Verbrauch als Marke', /im Jahr/.test(voll), true);
+  /* Der Verbrauch steht jetzt als Kennzahl rechts in der Gerätekarte. */
+  p('Verbrauch als Kennzahl', /class="kennzahl"/.test(voll), true);
+  p('Verbrauch je Jahr', /\/ Jahr/.test(voll), true);
+  p('Fristbalken je Gerät', /class="schiene"/.test(voll), true);
   p('Alle Geräte löschen unter der Liste', /id="alleFrage"/.test(voll), true);
   p('nicht sofort scharf', /id="alleJa"/.test(voll), false);
   p('alter Knopf verschwunden', /id="leeren"/.test(voll), false);
 
   p('kein Löschen je Karte', /data-loeschen="/.test(voll), false);
+
+
+  /* Abgelaufene Ansprüche sind kein Handlungsbedarf */
+  p('Bilanz nennt zu erledigen', /zu erledigen/.test(voll), true);
+  p('Bilanz nennt abgelaufen', /abgelaufen<\/span>/.test(voll), true);
+  p('nicht mehr überfällig gezählt', /überfällig<\/span>/.test(voll), false);
 
   /* Geräteakte ohne Gerät */
   const lager2={};

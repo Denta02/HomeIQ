@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entwurf C – Zeitachse</title>
+<style>
+  /* ------------------------------------------------------------------
+     ENTWURF C – „Zeitachse"
+     Haltung: Nicht die Geräte sind die Ordnung, sondern die Zeit.
+     Der Bildschirm beantwortet „was kommt wann", nicht „was besitze
+     ich". Geräte werden zu Filtern, die Liste wird zur Agenda.
+     Das ist der strukturell mutigste der drei Entwürfe – und der
+     einzige, der ohne Scrollen zeigt, wie das nächste Halbjahr aussieht.
+     ------------------------------------------------------------------ */
+
+  :root {
+    --grund:  #FBFBFD;
+    --karte:  #FFFFFF;
+    --tinte:  #15161C;
+    --leise:  #6B6F80;
+    --stumm:  #9DA1B0;
+    --linie:  #E6E7EE;
+
+    --akzent: #4338CA;
+    --akzent-h:#EEEDFB;
+
+    --rot:    #B42318;
+    --rot-h:  #FEF0EF;
+    --gelb:   #8F5A05;
+    --gelb-h: #FDF4E6;
+    --gruen:  #28684A;
+
+    --sans: Inter, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--grund); }
+  body {
+    color: var(--tinte); font-family: var(--sans);
+    font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .huelle { max-width: 660px; margin: 0 auto; padding: 0 20px 72px; }
+
+  .kopf {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 0 18px;
+  }
+  .kopf h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .kopf .plus {
+    font: inherit; font-size: 14px; font-weight: 600;
+    background: var(--akzent); color: #fff;
+    border: 0; border-radius: 8px; padding: 9px 15px; cursor: pointer;
+  }
+  .kopf .plus:hover { background: #3730A3; }
+
+  /* Filterleiste: Geräte als Auswahl, nicht als Inhalt */
+  .filter {
+    display: flex; gap: 8px; overflow-x: auto;
+    padding-bottom: 20px; margin-bottom: 4px;
+    -ms-overflow-style: none; scrollbar-width: none;
+  }
+  .filter::-webkit-scrollbar { display: none; }
+  .filter button {
+    flex: 0 0 auto; font: inherit; font-size: 13.5px;
+    background: var(--karte); color: var(--leise);
+    border: 1px solid var(--linie); border-radius: 999px;
+    padding: 7px 14px; cursor: pointer; white-space: nowrap;
+  }
+  .filter button.aktiv {
+    background: var(--tinte); border-color: var(--tinte); color: #fff; font-weight: 500;
+  }
+  .filter button .n {
+    display: inline-block; margin-left: 7px;
+    font-variant-numeric: tabular-nums; color: var(--stumm);
+  }
+  .filter button.aktiv .n { color: rgba(255,255,255,.6); }
+  .filter button.warn { border-color: #F3C7C3; color: var(--rot); }
+  .filter button.warn .n { color: var(--rot); }
+
+  /* Überfälliges steht über der Achse, nicht darin */
+  .ueberfaellig {
+    background: var(--rot-h); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 26px;
+  }
+  .ueberfaellig h2 {
+    margin: 0 0 12px; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--rot);
+  }
+  .ueberfaellig ul { list-style: none; margin: 0; padding: 0; }
+  .ueberfaellig li {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 14px; padding: 7px 0;
+  }
+  .ueberfaellig .sache { font-size: 15.5px; font-weight: 500; }
+  .ueberfaellig .quelle { font-size: 13px; color: var(--leise); }
+  .ueberfaellig .seit {
+    font-size: 13px; color: var(--rot); white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Die Achse: Monate als Marken, Einträge daran aufgereiht */
+  .achse { position: relative; padding-left: 92px; }
+  .achse::before {
+    content: ""; position: absolute; left: 78px; top: 6px; bottom: 14px;
+    width: 2px; background: var(--linie);
+  }
+
+  .monat { position: relative; margin-bottom: 26px; }
+  .monat .marke {
+    position: absolute; left: -92px; top: 0; width: 70px;
+    text-align: right; font-size: 12px; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase; color: var(--stumm);
+    padding-top: 14px;
+  }
+  .monat::before {
+    content: ""; position: absolute; left: -17px; top: 20px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--karte); border: 2px solid var(--stumm);
+  }
+  .monat.naechster::before { border-color: var(--akzent); background: var(--akzent); }
+
+  .eintrag {
+    background: var(--karte); border: 1px solid var(--linie);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 8px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
+  }
+  .eintrag .sache { font-size: 15px; font-weight: 500; }
+  .eintrag .quelle { font-size: 13px; color: var(--leise); margin-top: 1px; }
+  .eintrag .tag {
+    font-variant-numeric: tabular-nums; font-size: 14px;
+    color: var(--leise); white-space: nowrap;
+  }
+  .eintrag.bald { border-color: #F0DCBB; background: var(--gelb-h); }
+  .eintrag.bald .tag { color: var(--gelb); font-weight: 600; }
+
+  .weiter {
+    margin-left: -92px; padding: 14px 0 0;
+    text-align: center; font-size: 14px;
+  }
+  .weiter button {
+    font: inherit; color: var(--akzent); background: none;
+    border: 0; cursor: pointer; padding: 6px 10px;
+  }
+
+  .fuss {
+    margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linie);
+    font-size: 12.5px; color: var(--stumm);
+  }
+</style>
+</head>
+<body>
+<div class="huelle">
+
+  <div class="kopf">
+    <h1>Brückenstr. 3</h1>
+    <button type="button" class="plus">+ Gerät</button>
+  </div>
+
+  <div class="filter">
+    <button type="button" class="aktiv">Alles<span class="n">8</span></button>
+    <button type="button" class="warn">Ölheizung<span class="n">2</span></button>
+    <button type="button">Laptop<span class="n">4</span></button>
+    <button type="button">Waschmaschine<span class="n">2</span></button>
+  </div>
+
+  <div class="ueberfaellig">
+    <h2>Überfällig</h2>
+    <ul>
+      <li>
+        <span><div class="sache">Heizung warten lassen</div>
+              <div class="quelle">Ölheizung Viessmann · Heizungskeller</div></span>
+        <span class="seit">seit 2226 Tagen</span>
+      </li>
+      <li>
+        <span><div class="sache">Rauchmelder prüfen</div>
+              <div class="quelle">Laptop Dell XPS 15 · Arbeitszimmer</div></span>
+        <span class="seit">seit 122 Tagen</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="achse">
+
+    <div class="monat naechster">
+      <div class="marke">Juli 28</div>
+      <div class="eintrag bald">
+        <span><div class="sache">Flusensieb reinigen</div>
+              <div class="quelle">Waschmaschine Bosch</div></span>
+        <span class="tag">13. Juli</span>
+      </div>
+    </div>
+
+    <div class="monat">
+      <div class="marke">Okt 28</div>
+      <div class="eintrag">
+        <span><div class="sache">Heizung warten lassen</div>
+              <div class="quelle">nächster Plantermin</div></span>
+        <span class="tag">01. Okt</span>
+      </div>
+    </div>
+
+    <div class="monat">
+      <div class="marke">März 29</div>
+      <div class="eintrag">
+        <span><div class="sache">Gewährleistung auf die Reparatur</div>
+              <div class="quelle">Dell Service · nur Lüftereinheit</div></span>
+        <span class="tag">20. März</span>
+      </div>
+      <div class="eintrag">
+        <span><div class="sache">Rauchmelder prüfen</div>
+              <div class="quelle">fester Plan, jährlich</div></span>
+        <span class="tag">01. März</span>
+      </div>
+    </div>
+
+    <div class="monat">
+      <div class="marke">Aug 29</div>
+      <div class="eintrag">
+        <span><div class="sache">Gewährleistung aus dem Kauf</div>
+              <div class="quelle">Media Markt Filiale Nord</div></span>
+        <span class="tag">15. Aug</span>
+      </div>
+    </div>
+
+    <div class="weiter"><button type="button">Weiter bis 2031 anzeigen</button></div>
+  </div>
+
+  <p class="fuss">Alle Fristen sind Orientierungswerte und ersetzen keine Rechtsberatung.</p>
+</div>
+</body>
+</html>

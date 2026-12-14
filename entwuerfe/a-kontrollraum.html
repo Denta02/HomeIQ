@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entwurf A – Kontrollraum</title>
+<style>
+  /* ------------------------------------------------------------------
+     ENTWURF A – „Kontrollraum"
+     Haltung: Das Haus ist eine technische Anlage. Dunkle Fläche,
+     Zahlen in Tabellenziffern, harte Kanten, ein einziger warmer
+     Akzent. Vorbild sind Werkzeuge wie Linear – dicht, präzise,
+     ohne Dekoration.
+     ------------------------------------------------------------------ */
+
+  :root {
+    --grund:    #0F1419;
+    --flaeche:  #161C23;
+    --erhoben:  #1D242D;
+    --linie:    #2A333E;
+
+    --text:     #E8EDF2;
+    --leise:    #8A99A8;
+    --stumm:    #5C6B7A;
+
+    --akzent:   #E8A33D;
+    --akzent-d: #3A2C13;
+
+    --rot:      #F0756B;
+    --rot-d:    #3A1C1A;
+    --gruen:    #5CC9A7;
+    --gruen-d:  #14312A;
+
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+    --text-f: Inter, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--grund); }
+  body {
+    color: var(--text); font-family: var(--text-f);
+    font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .huelle { max-width: 680px; margin: 0 auto; padding: 0 20px 64px; }
+
+  /* Kopf: Zustandszeile, kein Schmuck */
+  .leiste {
+    display: flex; align-items: center; gap: 10px;
+    padding: 18px 0 22px;
+    font-family: var(--mono); font-size: 12px; color: var(--stumm);
+    letter-spacing: 0.02em;
+  }
+  .leiste .punkt { width: 7px; height: 7px; border-radius: 50%; background: var(--gruen); }
+  .leiste .trenn { color: var(--linie); }
+  .leiste .ort { color: var(--leise); }
+  .leiste button {
+    margin-left: auto; font: inherit; color: var(--stumm);
+    background: none; border: 0; cursor: pointer;
+  }
+  .leiste button:hover { color: var(--text); }
+
+  /* Brennpunkt: die eine Sache, die ansteht */
+  .brennpunkt {
+    border: 1px solid var(--linie); border-left: 3px solid var(--rot);
+    background: var(--flaeche); padding: 24px 22px; margin-bottom: 28px;
+  }
+  .brennpunkt .kennung {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--rot); margin-bottom: 12px;
+  }
+  .brennpunkt h1 {
+    margin: 0 0 6px; font-size: 28px; line-height: 1.15;
+    letter-spacing: -0.025em; font-weight: 600;
+  }
+  .brennpunkt .wo { margin: 0; color: var(--leise); font-size: 14px; }
+  .brennpunkt .zahlen {
+    display: flex; gap: 28px; margin-top: 20px;
+    padding-top: 18px; border-top: 1px solid var(--linie);
+  }
+  .brennpunkt .zahl { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .brennpunkt .zahl b {
+    display: block; font-size: 22px; font-weight: 500; color: var(--text);
+  }
+  .brennpunkt .zahl span { font-size: 11px; color: var(--stumm); letter-spacing: 0.04em; }
+  .brennpunkt .zahl.warn b { color: var(--rot); }
+
+  /* Geräte als Tabelle, nicht als Kartenstapel */
+  .kopf {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: 10px; margin-bottom: 2px;
+    border-bottom: 1px solid var(--linie);
+  }
+  .kopf h2 {
+    margin: 0; font-size: 12px; font-family: var(--mono);
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--stumm);
+  }
+  .kopf .plus {
+    font: inherit; font-size: 13px; font-weight: 500;
+    background: var(--akzent); color: #1A1206;
+    border: 0; padding: 7px 14px; cursor: pointer;
+  }
+  .kopf .plus:hover { background: #F5B45A; }
+
+  .reihen { list-style: none; margin: 0; padding: 0; }
+  .reihen li { border-bottom: 1px solid var(--linie); }
+  .reihen a {
+    display: grid; grid-template-columns: 3px 1fr auto;
+    gap: 14px; align-items: center;
+    padding: 16px 4px; color: inherit; text-decoration: none;
+  }
+  .reihen a:hover { background: var(--flaeche); }
+  .balken { align-self: stretch; background: var(--gruen); }
+  .balken.warn { background: var(--rot); }
+  .balken.bald { background: var(--akzent); }
+  .reihen .name { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+  .reihen .meta { font-size: 13px; color: var(--stumm); margin-top: 2px; }
+  .reihen .rechts {
+    text-align: right; font-family: var(--mono);
+    font-variant-numeric: tabular-nums; font-size: 13px;
+  }
+  .reihen .rechts .stand { color: var(--leise); }
+  .reihen .rechts .stand.warn { color: var(--rot); }
+  .reihen .rechts .klein { font-size: 11px; color: var(--stumm); }
+
+  /* Agenda */
+  section { margin-top: 36px; }
+  .agenda { list-style: none; margin: 0; padding: 0; }
+  .agenda li {
+    display: grid; grid-template-columns: 78px 1fr auto;
+    gap: 14px; align-items: baseline;
+    padding: 12px 4px; border-bottom: 1px solid var(--linie);
+  }
+  .agenda .datum {
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-size: 12px; color: var(--stumm);
+  }
+  .agenda .sache { font-size: 14.5px; }
+  .agenda .quelle { font-size: 12.5px; color: var(--stumm); }
+  .agenda .frist {
+    font-family: var(--mono); font-size: 12px; color: var(--leise); white-space: nowrap;
+  }
+  .agenda li.warn .datum, .agenda li.warn .frist { color: var(--rot); }
+
+  .fuss { margin-top: 36px; font-size: 12px; color: var(--stumm); font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div class="huelle">
+
+  <div class="leiste">
+    <span class="punkt"></span>
+    <span class="ort">Brückenstr. 3</span>
+    <span class="trenn">/</span>
+    <span>lokal gespeichert</span>
+    <span class="trenn">/</span>
+    <span>Drive aus</span>
+    <button type="button">Einstellungen</button>
+  </div>
+
+  <div class="brennpunkt">
+    <div class="kennung">Überfällig</div>
+    <h1>Heizung warten lassen</h1>
+    <p class="wo">Ölheizung Viessmann Vitoladens · Heizungskeller</p>
+    <div class="zahlen">
+      <div class="zahl warn"><b>2 226</b><span>TAGE ÜBERFÄLLIG</span></div>
+      <div class="zahl warn"><b>2</b><span>OFFEN</span></div>
+      <div class="zahl"><b>6</b><span>IM RAHMEN</span></div>
+    </div>
+  </div>
+
+  <div class="kopf">
+    <h2>Geräte · 3</h2>
+    <button type="button" class="plus">Gerät anlegen</button>
+  </div>
+  <ul class="reihen">
+    <li><a href="#">
+      <span class="balken warn"></span>
+      <span>
+        <div class="name">Ölheizung Viessmann Vitoladens</div>
+        <div class="meta">Heizungskeller · 2 381 l im Jahr</div>
+      </span>
+      <span class="rechts">
+        <div class="stand warn">2 überfällig</div>
+        <div class="klein">Wartung 10/2028</div>
+      </span>
+    </a></li>
+    <li><a href="#">
+      <span class="balken"></span>
+      <span>
+        <div class="name">Laptop Dell XPS 15</div>
+        <div class="meta">Arbeitszimmer · Service-Tag H7QL4M3</div>
+      </span>
+      <span class="rechts">
+        <div class="stand">Gewährleistung</div>
+        <div class="klein">bis 15.08.2029</div>
+      </span>
+    </a></li>
+    <li><a href="#">
+      <span class="balken bald"></span>
+      <span>
+        <div class="name">Waschmaschine Bosch WAU28T40</div>
+        <div class="meta">Badezimmer · E-Nr. WAU28T40/09</div>
+      </span>
+      <span class="rechts">
+        <div class="stand">Flusensieb</div>
+        <div class="klein">in 12 Tagen</div>
+      </span>
+    </a></li>
+  </ul>
+
+  <section>
+    <div class="kopf"><h2>Anstehend</h2></div>
+    <ul class="agenda">
+      <li class="warn">
+        <span class="datum">01.03.2028</span>
+        <span><div class="sache">Rauchmelder prüfen</div>
+              <div class="quelle">Laptop Dell XPS 15</div></span>
+        <span class="frist">seit 122 T.</span>
+      </li>
+      <li>
+        <span class="datum">20.03.2029</span>
+        <span><div class="sache">Gewährleistung auf die Reparatur</div>
+              <div class="quelle">Dell Service · Lüftereinheit</div></span>
+        <span class="frist">in 8 Mon.</span>
+      </li>
+      <li>
+        <span class="datum">15.08.2029</span>
+        <span><div class="sache">Gewährleistung aus dem Kauf</div>
+              <div class="quelle">Media Markt Filiale Nord</div></span>
+        <span class="frist">in 13 Mon.</span>
+      </li>
+    </ul>
+  </section>
+
+  <p class="fuss">Orientierungswerte · keine Rechtsberatung</p>
+</div>
+</body>
+</html>

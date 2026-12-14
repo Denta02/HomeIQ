@@ -129,31 +129,38 @@ function bau(opts){
   const back = S.speicherImRam();
   const sp = S.erzeuge(back,'t:');
   const dr = driveAttrappe({fehlerRest:99});
+  /* sync.js sieht die Daten als undurchsichtiges Paket an – nur beim
+     Zusammenfuehren und Beschreiben schaut es hinein. Dort stehen
+     die Stuecke in der echten Form (objekte: [...]); anderswo im
+     Test genuegt ein beliebiges Paket. */
   const mach = () => Sync.erzeuge({speicher:sp, drive:dr, name:'objekt',
     zusammenfuehren:S.zusammenfuehren, jetzt:u.jetzt,
     setTimeoutFn:u.setTimeoutFn, clearTimeoutFn:u.clearTimeoutFn, versuche:1, backoffMs:100});
 
   // Sitzung 1: lokal neu, Drive scheitert
   const s1 = mach();
-  s1.aenderung({name:'Neu lokal', geaendert:'2026-09-10T10:00:00Z',
-    geraete:[{id:'a', name:'A neu', geaendert:'2026-09-10T10:00:00Z'}]});
+  s1.aenderung({geaendert:'2026-09-10T10:00:00Z', objekte:[
+    {id:'h1', name:'Neu lokal', geaendert:'2026-09-10T10:00:00Z',
+     geraete:[{id:'a', name:'A neu', geaendert:'2026-09-10T10:00:00Z'}]}]});
   await u.lauf(1500);
   p('Drive leer geblieben', dr.stand, null);
   p('Vermerk offen nach Absturz', (await s1.vermerkLesen()).offen, true);
 
   // In Drive liegt ein AELTERER Stand
-  dr.stand = {name:'Alt aus Drive', geaendert:'2026-09-01T10:00:00Z',
-    geraete:[{id:'a', name:'A alt', geaendert:'2026-09-01T10:00:00Z'}]};
+  dr.stand = {geaendert:'2026-09-01T10:00:00Z', objekte:[
+    {id:'h1', name:'Alt aus Drive', geaendert:'2026-09-01T10:00:00Z',
+     geraete:[{id:'a', name:'A alt', geaendert:'2026-09-01T10:00:00Z'}]}]};
   dr.fehlerRest = 0;
 
   // Sitzung 2: Start
   const s2 = mach();
   const r = await s2.beimStart();
   p('lokal fuehrt bei offenem Vermerk', r.quelle, 'lokal führend (offener Stand)');
-  p('neuerer lokaler Stand bleibt', r.daten.geraete.find(g=>g.id==='a').name, 'A neu');
+  p('neuerer lokaler Stand bleibt',
+    r.daten.objekte[0].geraete.find(g=>g.id==='a').name, 'A neu');
   p('Vermerk wird gemeldet', r.offenerVermerk, true);
   await u.lauf(0);
-  p('wird sofort nachgeschrieben', dr.stand.geraete[0].name, 'A neu');
+  p('wird sofort nachgeschrieben', dr.stand.objekte[0].geraete[0].name, 'A neu');
   p('danach geschlossen', (await s2.vermerkLesen()).offen, false);
 }
 
@@ -313,12 +320,14 @@ function bau(opts){
   await sy.abschalten();
 
   /* Beide Seiten laufen auseinander */
-  await sp.sichern('objekt', {name:'Lokal neuer', geaendert:'2026-03-01T10:00:00Z',
-    geraete:[{id:'a', name:'A lokal', geaendert:'2026-03-01T10:00:00Z'},
-             {id:'b', name:'B nur lokal', geaendert:'2026-03-01T10:00:00Z'}]});
-  dr.stand = {name:'Fern neuer', geaendert:'2026-04-01T10:00:00Z',
-    geraete:[{id:'a', name:'A fern', geaendert:'2026-04-01T10:00:00Z'},
-             {id:'c', name:'C nur fern', geaendert:'2026-04-01T10:00:00Z'}]};
+  await sp.sichern('objekt', {geaendert:'2026-03-01T10:00:00Z', objekte:[
+    {id:'h1', name:'Lokal neuer', geaendert:'2026-03-01T10:00:00Z',
+     geraete:[{id:'a', name:'A lokal', geaendert:'2026-03-01T10:00:00Z'},
+              {id:'b', name:'B nur lokal', geaendert:'2026-03-01T10:00:00Z'}]}]});
+  dr.stand = {geaendert:'2026-04-01T10:00:00Z', objekte:[
+    {id:'h1', name:'Fern neuer', geaendert:'2026-04-01T10:00:00Z',
+     geraete:[{id:'a', name:'A fern', geaendert:'2026-04-01T10:00:00Z'},
+              {id:'c', name:'C nur fern', geaendert:'2026-04-01T10:00:00Z'}]}]};
 
   const frage = await sy.einschalten();
   p('Entscheidung noetig', frage.entscheidungNoetig, true);
@@ -327,15 +336,17 @@ function bau(opts){
   p('fern beschrieben', frage.fern.geraete, 2);
   p('Eintraege gezaehlt', frage.lokal.eintraege, 0);
   p('Empfehlung ist der neuere', frage.empfehlung, 'fern');
-  p('nichts geschrieben', (await sp.laden('objekt')).daten.name, 'Lokal neuer');
+  p('nichts geschrieben',
+    (await sp.laden('objekt')).daten.objekte[0].name, 'Lokal neuer');
 
   const r = await sy.entscheidung('fern');
   p('jetzt aktiv', sy.istAktiv(), true);
-  p('Drive uebernommen', r.daten.name, 'Fern neuer');
-  p('lokal ersetzt', (await sp.laden('objekt')).daten.name, 'Fern neuer');
+  p('Drive uebernommen', r.daten.objekte[0].name, 'Fern neuer');
+  p('lokal ersetzt',
+    (await sp.laden('objekt')).daten.objekte[0].name, 'Fern neuer');
   p('Quelle benannt', r.quelle, 'Drive übernommen');
   await u.lauf(2000);
-  p('kein Rueckschreiben noetig', dr.stand.name, 'Fern neuer');
+  p('kein Rueckschreiben noetig', dr.stand.objekte[0].name, 'Fern neuer');
 }
 
 /* --- Wiedereinschalten, lokal behalten --- */
@@ -361,16 +372,23 @@ function bau(opts){
   await sy.aenderung({name:'Start', geraete:[]});
   await u.lauf(1500);
   await sy.abschalten();
-  await sp.sichern('objekt', {name:'Lokal', geaendert:'2026-03-01T10:00:00Z',
-    geraete:[{id:'b', name:'B lokal', geaendert:'2026-03-01T10:00:00Z'}]});
-  dr.stand = {name:'Fern', geaendert:'2026-04-01T10:00:00Z',
-    geraete:[{id:'c', name:'C fern', geaendert:'2026-04-01T10:00:00Z'}]};
+  await sp.sichern('objekt', {geaendert:'2026-03-01T10:00:00Z', objekte:[
+    {id:'h1', name:'Lokal', geaendert:'2026-03-01T10:00:00Z',
+     geraete:[{id:'b', name:'B lokal', geaendert:'2026-03-01T10:00:00Z'}]}]});
+  dr.stand = {geaendert:'2026-04-01T10:00:00Z', objekte:[
+    {id:'h1', name:'Fern', geaendert:'2026-04-01T10:00:00Z',
+     geraete:[{id:'c', name:'C fern', geaendert:'2026-04-01T10:00:00Z'}]},
+    {id:'h2', name:'Nur in Drive', geaendert:'2026-04-01T10:00:00Z', geraete:[]}]};
 
   await sy.einschalten();
   const r = await sy.entscheidung('zusammen');
-  p('beide Geraete erhalten', r.daten.geraete.map(g=>g.id).sort(), ['b','c']);
+  p('beide Geraete erhalten',
+    r.daten.objekte[0].geraete.map(g=>g.id).sort(), ['b','c']);
+  /* Ein Haushalt, den es nur auf einer Seite gibt, darf beim
+     Zusammenfuehren nicht verschwinden. */
+  p('Haushalt nur aus Drive bleibt', r.daten.objekte.map(h=>h.id), ['h1','h2']);
   await u.lauf(2000);
-  p('Ergebnis in Drive', dr.stand.geraete.length, 2);
+  p('Ergebnis in Drive', dr.stand.objekte[0].geraete.length, 2);
 }
 
 /* --- Ohne Konflikt keine Rueckfrage --- */

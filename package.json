@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test/lauf.js",
-    "assets": "node tools/assets-kopieren.js"
+    "assets": "node tools/assets-kopieren.js",
+    "symbole": "node tools/symbole-bauen.js"
   },
   "engines": {
     "node": ">=18"
