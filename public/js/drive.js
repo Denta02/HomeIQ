@@ -37,7 +37,7 @@
 
 var VORGABE_TIMEOUT_MS = 30000;
 
-function erzeuge(optionen) {
+function erzeugeDrive(optionen) {
   var o = optionen || {};
   var bruecke = o.bruecke || null;
   var timeoutMs = Number.isInteger(o.timeoutMs) ? o.timeoutMs : VORGABE_TIMEOUT_MS;
@@ -212,7 +212,7 @@ function registriereGlobal(adapter, ziel) {
 
 var DriveAdapter = {
   VORGABE_TIMEOUT_MS: VORGABE_TIMEOUT_MS,
-  erzeuge: erzeuge,
+  erzeuge: erzeugeDrive,
   registriereGlobal: registriereGlobal
 };
 

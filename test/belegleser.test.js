@@ -1,0 +1,202 @@
+const B = require('../public/js/belegleser.js');
+let ok = 0, fehler = 0;
+function p(n, ist, soll) {
+  const g = JSON.stringify(ist) === JSON.stringify(soll);
+  if (g) ok++; else { fehler++; console.log('FEHLER: ' + n + '\n  ist:  ' + JSON.stringify(ist) + '\n  soll: ' + JSON.stringify(soll)); }
+}
+
+/* ---------- Preise ---------- */
+
+p('deutsch mit Tausenderpunkt', B.preisCent('1.899,00 €'), 189900);
+p('deutsch ohne Tausender', B.preisCent('89,99 €'), 8999);
+p('englisch', B.preisCent('$1,899.00'), 189900);
+p('ohne Nachkommastellen', B.preisCent('1899'), 189900);
+p('Tausenderpunkt ohne Komma', B.preisCent('1.899'), 189900);
+p('mit EUR dahinter', B.preisCent('1899,00 EUR'), 189900);
+p('mit geschuetztem Leerzeichen', B.preisCent('1 899,00 €'), 189900);
+p('negativ (Gutschrift)', B.preisCent('-19,99 €'), -1999);
+p('null bleibt null', B.preisCent(null), null);
+p('leer bleibt null', B.preisCent(''), null);
+p('Text ohne Zahl', B.preisCent('kostenlos'), null);
+p('Null Euro', B.preisCent('0,00'), 0);
+
+/* Eine Nachkommastelle ist zweideutig: 1,9 könnte 1,90 oder 19 sein,
+   je nachdem ob da ein Komma oder ein abgeschnittener Punkt steht. */
+p('eine Nachkommastelle wird verweigert', B.preisCent('1,9'), null);
+p('vier Nachkommastellen verweigert', B.preisCent('1,9999'), null);
+
+/* ---------- Daten ---------- */
+
+p('deutsches Datum', B.isoDatum('15.08.2026'), '2026-08-15');
+p('deutsch mit Leerzeichen', B.isoDatum('15. 08. 2026'), '2026-08-15');
+p('ISO bleibt ISO', B.isoDatum('2026-08-15'), '2026-08-15');
+p('zweistelliges Jahr', B.isoDatum('15.08.26'), '2026-08-15');
+p('ausgeschriebener Monat', B.isoDatum('15. August 2026'), '2026-08-15');
+p('Monat abgekuerzt', B.isoDatum('3. Okt. 2027'), '2027-10-03');
+p('im Satz', B.isoDatum('Rechnungsdatum: 15.08.2026, Seite 1'), '2026-08-15');
+p('null bleibt null', B.isoDatum(null), null);
+p('Unsinn bleibt null', B.isoDatum('demnächst'), null);
+
+/* Unmögliche Daten sind ein Lesefehler, kein Datum. */
+p('31. Februar verweigert', B.isoDatum('31.02.2026'), null);
+p('29. Februar im Schaltjahr', B.isoDatum('29.02.2028'), '2028-02-29');
+p('29. Februar sonst verweigert', B.isoDatum('29.02.2027'), null);
+p('Monat 13 verweigert', B.isoDatum('01.13.2026'), null);
+
+/* 08/15/2026 gegen 15/08/2026 ist ohne Land nicht zu entscheiden. */
+p('Schraegstrich wird nicht geraten', B.isoDatum('08/15/2026'), null);
+
+/* ---------- JSON aus der Antwort schneiden ---------- */
+
+p('reines JSON', B.jsonAusText('{"a":1}'), { a: 1 });
+p('in einem Codeblock', B.jsonAusText('```json\n{"a":1}\n```'), { a: 1 });
+p('mit Text davor', B.jsonAusText('Hier das Ergebnis:\n{"a":1}'), { a: 1 });
+p('kaputt liefert null', B.jsonAusText('{"a":'), null);
+p('leer liefert null', B.jsonAusText(''), null);
+p('null liefert null', B.jsonAusText(null), null);
+
+/* ---------- Eine vollständige Antwort ---------- */
+
+const antwort = JSON.stringify({
+  positionen: [{
+    bezeichnung: 'Waschmaschine WAU28T40',
+    hersteller: 'Bosch', modell: 'WAU28T40/09',
+    kategorie: 'haushaltsgeraet', preisText: '1.899,00 €', menge: 1,
+    nummern: [{ art: 'e_nr', wert: 'WAU28T40/09' }, { art: 'fd', wert: '9905' }]
+  }],
+  verkaeufer: 'Media Markt Filiale Nord',
+  kaufdatumText: '15.08.2026',
+  lieferdatumText: '22.08.2026',
+  gesamtText: '1.899,00 €',
+  kaufart: 'neu',
+  garantieMonate: 24,
+  garantieText: '2 Jahre Herstellergarantie',
+  unsicher: []
+});
+
+const g = B.deuteAntwort(antwort);
+p('gelesen', g.ok, true);
+p('eine Position', g.positionen.length, 1);
+p('Preis in Cent', g.positionen[0].preisCent, 189900);
+p('Hersteller', g.positionen[0].hersteller, 'Bosch');
+p('Kategorie uebernommen', g.positionen[0].kategorie, 'haushaltsgeraet');
+p('Nummern uebernommen', g.positionen[0].nummern.length, 2);
+p('Verkaeufer', g.verkaeufer, 'Media Markt Filiale Nord');
+/* Übergabe ist das Lieferdatum, der Vertrag das Rechnungsdatum. */
+p('Uebergabe ist die Lieferung', g.kaufdatum, '2026-08-22');
+p('Vertrag ist die Rechnung', g.vertragsDatum, '2026-08-15');
+p('Garantie in Monaten', g.garantieMonate, 24);
+p('nichts unsicher', g.unsicher, []);
+
+/* Gleiches Datum: das zweite Feld bleibt leer statt es zu doppeln. */
+const gleich = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: 'Toaster' }],
+  kaufdatumText: '01.03.2026', lieferdatumText: '01.03.2026'
+}));
+p('gleiches Datum nur einmal', gleich.vertragsDatum, '');
+p('Uebergabe gesetzt', gleich.kaufdatum, '2026-03-01');
+
+/* ---------- Was schiefgehen darf ---------- */
+
+p('kein JSON wird gemeldet', B.deuteAntwort('ich kann das nicht lesen').ok, false);
+p('kein JSON ohne Positionen', B.deuteAntwort('nope').positionen, []);
+p('leeres Objekt ist gueltig', B.deuteAntwort('{}').ok, true);
+p('leeres Objekt ohne Positionen', B.deuteAntwort('{}').positionen.length, 0);
+
+/* Ein Preistext, der sich nicht rechnen lässt, wird gemeldet. */
+const unklar = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: 'Gerät', preisText: 'ca. 1,9' }]
+}));
+p('unlesbarer Preis bleibt leer', unklar.positionen[0].preisCent, null);
+p('unlesbarer Preis wird gemeldet',
+  unklar.unsicher.some(x => x.indexOf('1,9') !== -1), true);
+
+/* Erfundene Kategorien und Kaufarten werden verworfen. */
+const quatsch = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: 'X', kategorie: 'raumschiff' }],
+  kaufart: 'geschenkt'
+}));
+p('unbekannte Kategorie verworfen', quatsch.positionen[0].kategorie, '');
+p('unbekannte Kaufart verworfen', quatsch.kaufart, '');
+
+/* Positionen ohne jede Bezeichnung sind Zeilen wie "Versand". */
+p('leere Position faellt raus',
+  B.deuteAntwort(JSON.stringify({ positionen: [{ preisText: '4,99' }] })).positionen.length, 0);
+
+/* Nummern ohne Wert sind nichts wert. */
+p('leere Nummer faellt raus',
+  B.deuteAntwort(JSON.stringify({ positionen: [
+    { bezeichnung: 'X', nummern: [{ art: 'seriennummer', wert: '' }] }] }))
+    .positionen[0].nummern.length, 0);
+
+/* Unsinnige Garantiedauern */
+p('negative Garantie verworfen',
+  B.deuteAntwort(JSON.stringify({ positionen: [], garantieMonate: -5 })).garantieMonate, null);
+p('Garantie gedeckelt',
+  B.deuteAntwort(JSON.stringify({ positionen: [], garantieMonate: 99999 })).garantieMonate, 600);
+
+/* ---------- In die Formularfelder ---------- */
+
+const f = B.nachFormular(g, 0);
+p('Name gesetzt', f.ge_name, 'Waschmaschine WAU28T40');
+p('Preis als deutsches Feld', f.ge_preis, '1899,00');
+p('Uebergabe gesetzt', f.ge_kaufdatum, '2026-08-22');
+p('Kaufart gesetzt', f.ge_kaufart, 'neu');
+p('Nummern mitgegeben', f.nummern.length, 2);
+
+/* Ohne Bezeichnung wird der Name aus Hersteller und Modell gebaut. */
+const ohneNamen = B.deuteAntwort(JSON.stringify({
+  positionen: [{ hersteller: 'Dell', modell: 'XPS 15 9530' }] }));
+p('Name aus Hersteller und Modell',
+  B.nachFormular(ohneNamen, 0).ge_name, 'Dell XPS 15 9530');
+
+/* Ein Gerät, kein Einzelpreis: der Endbetrag ist sein Preis. */
+const einzeln = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: 'Spülmaschine' }], gesamtText: '649,00 €' }));
+p('Endbetrag gilt bei einem Geraet', B.nachFormular(einzeln, 0).ge_preis, '649,00');
+
+/* Bei mehreren Geräten wäre das falsch. */
+const mehrere = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: 'Spülmaschine' }, { bezeichnung: 'Trockner' }],
+  gesamtText: '1.298,00 €' }));
+p('Endbetrag gilt nicht bei mehreren', B.nachFormular(mehrere, 0).ge_preis, '');
+p('zwei Positionen angeboten', mehrere.positionen.length, 2);
+p('zweite waehlbar', B.nachFormular(mehrere, 1).ge_name, 'Trockner');
+p('Index daneben stuerzt nicht', B.nachFormular(mehrere, 99).ge_name, '');
+p('ohne Ergebnis leer', B.nachFormular(null, 0), {});
+
+/* ---------- Dateitypen ---------- */
+
+p('JPEG erlaubt', B.istUnterstuetzt('image/jpeg'), true);
+p('PDF erlaubt', B.istUnterstuetzt('application/pdf'), true);
+p('Gross geschrieben erlaubt', B.istUnterstuetzt('IMAGE/PNG'), true);
+p('Word nicht erlaubt', B.istUnterstuetzt('application/msword'), false);
+p('leer nicht erlaubt', B.istUnterstuetzt(''), false);
+
+/* ---------- Der Auftrag ans Modell ---------- */
+
+const pr = B.prompt('');
+p('Prompt fordert JSON', pr.indexOf('ausschließlich mit JSON') !== -1, true);
+p('Prompt verbietet Rechnen', pr.indexOf('Rechne nicht') !== -1, true);
+p('Prompt verbietet Erfinden', pr.indexOf('Erfinde nichts') !== -1, true);
+p('Prompt trennt Garantie von Gewährleistung',
+  pr.indexOf('gesetzliche Gewährleistung ist keine Garantie') !== -1, true);
+p('Prompt zaehlt die Kategorien auf', pr.indexOf('haushaltsgeraet') !== -1, true);
+p('Herstellerbaustein wird angehaengt',
+  B.prompt('Nimm die E-Nr.').indexOf('Nimm die E-Nr.') !== -1, true);
+
+const a = B.anfrage('data:image/jpeg;base64,AAAA', '');
+p('Anfrage nennt den Zweck', a.zweck, 'rechnung');
+p('Anfrage ohne Zufall', a.temperature, 0);
+p('Anfrage traegt das Bild',
+  a.messages[1].content[1].image_url.url, 'data:image/jpeg;base64,AAAA');
+
+/* ---------- Bericht ---------- */
+
+const b = B.bericht(g, f);
+p('Gefundenes benannt', b.gefunden.indexOf('Hersteller') !== -1, true);
+p('Offenes benannt', b.offen.length >= 0, true);
+p('ohne Ergebnis leerer Bericht', B.bericht(null, {}).gefunden, []);
+
+console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
+process.exit(fehler ? 1 : 0);

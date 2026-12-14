@@ -28,7 +28,7 @@
 var SCOPE = 'https://www.googleapis.com/auth/drive.file';
 var DATEINAME = 'homeiq_daten.json';
 
-function erzeuge(optionen) {
+function erzeugeDriveWeb(optionen) {
   var o = optionen || {};
   var clientId = o.clientId || '';
   var scope = o.scope || SCOPE;
@@ -311,7 +311,7 @@ function erzeuge(optionen) {
   };
 }
 
-var DriveWeb = { SCOPE: SCOPE, DATEINAME: DATEINAME, erzeuge: erzeuge };
+var DriveWeb = { SCOPE: SCOPE, DATEINAME: DATEINAME, erzeuge: erzeugeDriveWeb };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DriveWeb;
 if (typeof window !== 'undefined') window.DriveWeb = DriveWeb;

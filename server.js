@@ -18,7 +18,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+const KI = require('./ki.js');
+
 const WURZEL = path.join(__dirname, 'public');
+const ki = KI.erzeuge();
 const PORT = Number(process.env.PORT) || 8080;
 
 const TYPEN = {
@@ -66,16 +69,19 @@ function gesundheit(antwort) {
  * danach, statt Endpunkte zu raten, die es nicht gibt.
  */
 function faehigkeiten(antwort) {
+  const k = ki.zustand();
   antwortJson(antwort, 200, {
-    ki: Boolean(process.env.GROQ_API_KEY),
-    pro: Boolean(process.env.FIRESTORE_AKTIV),
+    ki: k.an,
+    kiZwecke: k.zwecke,
+    kiLogin: k.login,
     version: process.env.K_REVISION || 'lokal'
   });
 }
 
 const ENDPUNKTE = {
   '/api/gesundheit': gesundheit,
-  '/api/faehigkeiten': faehigkeiten
+  '/api/faehigkeiten': faehigkeiten,
+  '/api/ki': (antwort, anfrage) => ki.bearbeite(antwort, anfrage)
 };
 
 /* ================================================================

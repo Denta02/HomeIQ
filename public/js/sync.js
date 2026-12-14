@@ -59,7 +59,7 @@ var VORGABE = {
  *   laden()        -> Objekt oder null
  *   sichern(obj)   -> beliebig, wirft bei Fehler
  */
-function erzeuge(optionen) {
+function erzeugeSync(optionen) {
   var o = optionen || {};
   var speicher = o.speicher;
   var drive = o.drive || null;
@@ -596,7 +596,7 @@ function erzeuge(optionen) {
   };
 }
 
-var Sync = { VORGABE: VORGABE, erzeuge: erzeuge };
+var Sync = { VORGABE: VORGABE, erzeuge: erzeugeSync };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Sync;
 if (typeof window !== 'undefined') window.Sync = Sync;

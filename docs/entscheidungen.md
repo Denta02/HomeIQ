@@ -296,3 +296,64 @@ erscheint "Diesen Haushalt löschen" deshalb erst ab zwei.
 **Das Plus sitzt neben dem Namen, nicht in der Knopfreihe.** Es gehört
 zum Haushalt. Sichtbar sind 26 px; ein unsichtbares `::after` macht
 daraus ein Ziel von 38 px, ohne den Kopf auseinanderzuziehen.
+
+## Rechnungen lesen
+
+**Der Schlüssel fehlt, weil es keinen gibt.** Auf Cloud Run holt der
+Dienst sein Zugriffstoken beim Metadatenserver und spricht als sein
+eigenes Dienstkonto mit Vertex. Dadurch braucht `server.js` keine
+einzige Abhängigkeit – das Projekt bleibt ohne Build-Schritt – und es
+existiert kein Geheimnis, das irgendwo liegen und auslaufen könnte.
+VehicleIQ nimmt `google-auth-library`; hier genügt ein HTTP-Aufruf.
+
+**Das Modell rechnet nicht.** Es gibt zurück, was auf der Rechnung
+steht – "1.899,00 €", "15.08.2026" –, und `belegleser.js` rechnet
+daraus Cent und ISO-Datum. Ein Modell, das selbst `189900` bilden
+soll, verrechnet sich irgendwann um eine Null, und das fällt niemandem
+auf. Umgekehrt ist ein Parser prüfbar: 48 der Tests tun nichts
+anderes.
+
+**Zweideutiges bleibt leer.** `1,9` könnte 1,90 oder 19 sein,
+`08/15/2026` ist je nach Land der 15. August oder der 8. Mai. Beides
+wird verweigert und als unsicher gemeldet, statt geraten. Ein falsches
+Kaufdatum verschiebt jede Frist am Gerät.
+
+**Bei mehreren Geräten auf einer Rechnung wird gefragt.** Der teuerste
+Posten ist nicht zwangsläufig der gemeinte. Die Auswahl steht über dem
+Formular und baut es bei jedem Wechsel neu auf.
+
+**Die Datei wird vor dem Lesen abgelegt.** Scheitert das Modell, ist
+der Beleg trotzdem da – von beidem ist er das Wertvollere.
+
+**Nichts wird gespeichert, bevor der Mensch speichert.** Das Ergebnis
+füllt das Formular, mehr nicht. Darüber steht, was übernommen wurde,
+was nicht gefunden wurde und was nachzusehen ist.
+
+**Der Knopf erscheint nur, wenn der Server es kann.** Die Seite fragt
+beim Start `/api/faehigkeiten`. Ein Knopf, der nur eine Fehlermeldung
+bringt, gehört nicht auf die Seite.
+
+**Der Endpunkt nimmt nur data:-URLs.** Eine freie Adresse im Bildfeld
+wäre ein Weg, diesen Server beliebige Seiten abrufen zu lassen –
+einschließlich des Metadatenservers, der die Zugriffstoken ausgibt.
+
+## Globale Namen
+
+**Jedes Modul trägt seinen Modulnamen in der Fabrik.** Im Browser
+liegen alle Skripte im selben globalen Raum; zwei Dateien mit
+derselben Bezeichnung auf oberster Ebene überschreiben einander
+lautlos, zuletzt geladen gewinnt. Unter Node passiert das nicht, weil
+jede Datei ihren eigenen Bereich hat – deshalb konnte kein Test es
+sehen.
+
+Gefunden wurde es beim Einbau des Rechnungsscans: `belegleser.js` und
+`selbsthilfe.js` hatten beide ein `KATEGORIEN`, und das Lesen brach
+mit "KATEGORIEN.join is not a function" ab. Die Suche danach förderte
+einen zweiten, schlimmeren Fall zutage: `belege.js` und `speicher.js`
+hatten beide ein `speicherImRam`, und beide riefen es zur Laufzeit
+auf. Fällt IndexedDB aus, hätte der Belegspeicher die Ausweichlösung
+aus `speicher.js` bekommen – mit einer völlig anderen Schnittstelle,
+also genau dann kaputt, wenn die Ausweichlösung hätte retten sollen.
+
+`test/umgebung.test.js` prüft das jetzt mechanisch, zusammen mit
+allem anderen, was nur im Browser schiefgehen kann.

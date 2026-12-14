@@ -61,7 +61,7 @@ function bau(modus, anpassen) {
     addEventListener(art, fn) { (horcher[art] = horcher[art] || []).push(fn); } };
 
   ['fristen', 'hersteller', 'selbsthilfe', 'intervalle', 'brennstoff', 'objekt',
-   'speicher', 'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue']
+   'speicher', 'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue', 'belegleser']
     .forEach(m => new Function('window', 'module', 'document',
       fs.readFileSync(P + 'js/' + m + '.js', 'utf8'))(win, { exports: {} }, win.document));
 

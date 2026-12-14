@@ -14,6 +14,34 @@
 <style>
 
 
+  /* ---------- Rechnungsscan ---------- */
+
+  .versteckt { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+  .scanblock {
+    background: var(--papier); border: 1px dashed var(--linie-fein);
+    border-radius: 12px; padding: 16px 18px; margin: 4px 0 20px;
+  }
+  .scanblock .ablaufkopf { margin-top: 0; }
+  .scanlage { font-size: 13.5px; line-height: 1.55; color: var(--tinte-leise); margin: 0 0 12px; }
+  .scanlage.leise { color: var(--stumm); font-size: 13px; }
+  .scanwahl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .scanposten {
+    font: inherit; text-align: left; cursor: pointer;
+    background: none; color: var(--tinte);
+    border: 1px solid var(--linie-fein); border-radius: 10px;
+    padding: 9px 13px; min-height: 40px;
+  }
+  .scanposten b { display: block; font-size: 14px; font-weight: 500; }
+  .scanposten small {
+    display: block; font-family: var(--schmal); font-size: 12px;
+    color: var(--stumm); margin-top: 2px;
+  }
+  .scanposten:hover { border-color: var(--linie-h); }
+  .scanposten.an { background: var(--akzent-t); border-color: var(--akzent-t); }
+  .scanposten.an b { color: var(--akzent-s); }
+  .scanposten.an small { color: var(--tinte-leise); }
+
   /* ---------- Typenschild ---------- */
 
   .schild {
@@ -716,6 +744,7 @@
      Drive-Abgleich auch im Browser. Leer = nur lokal. -->
 <script>window.HOMEIQ_CLIENT_ID = "";</script>
 <script src="js/i18n.js"></script>
+<script src="js/belegleser.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>
@@ -737,7 +766,8 @@
       typeof window.Brennstoff === 'undefined' ||
       typeof window.Speicher === 'undefined' || typeof window.Sync === 'undefined' ||
       typeof window.App === 'undefined' || typeof window.Belege === 'undefined' ||
-      typeof window.I18N === 'undefined' || typeof window.Menue === 'undefined') {
+      typeof window.I18N === 'undefined' || typeof window.Menue === 'undefined' ||
+      typeof window.Belegleser === 'undefined') {
     document.getElementById('ladefehler').hidden = false;
     return;
   }
@@ -746,6 +776,13 @@
   var T = I.t;
   var menue = null;
   var schalenMeldung = null;
+  var BL = window.Belegleser;
+
+  /* Rechnungsscan. `kiDa` kommt vom Server – ein Knopf, der nur eine
+     Fehlermeldung bringt, gehört nicht auf die Seite. */
+  var kiDa = false;
+  var scan = null;        // { lauf, fehler, gelesen, datei, gewaehlt }
+  var scanGeraet = null;  // Formularstand mit den gelesenen Werten
   var HS = window.Hersteller;
   var SH = window.Selbsthilfe;
   var IV = window.Intervalle;
@@ -987,12 +1024,197 @@
       (v.hinweis ? ' ' + v.hinweis : '');
   }
 
+  /* ================================================================
+   * Rechnung lesen
+   * ================================================================ */
+
+  /**
+   * Der Block über dem Formular. Er zeigt immer, woran man gerade
+   * ist: Angebot, Fortschritt, Fehler oder Ergebnis. Ein Knopf, der
+   * nach dem Tippen nichts tut, ist schlimmer als keiner.
+   */
+  function scanBlock() {
+    if (!kiDa) return '';
+
+    var kopf = '<h3 class="ablaufkopf">Rechnung</h3>';
+    var datei = '<input type="file" id="ge_rechnungdatei" class="versteckt" ' +
+      'accept="image/*,application/pdf">';
+
+    if (scan && scan.lauf) {
+      return '<div class="scanblock">' + kopf + datei +
+        '<p class="scanlage">Die Rechnung wird gelesen …</p></div>';
+    }
+
+    if (scan && scan.fehler) {
+      return '<div class="scanblock">' + kopf + datei +
+        '<p class="meldung fehler">' + esc(scan.fehler) + '</p>' +
+        '<button type="button" class="knopf zart" data-rechnung-waehlen="1">' +
+        'Noch einmal versuchen</button></div>';
+    }
+
+    if (scan && scan.gelesen) {
+      return '<div class="scanblock">' + kopf + datei + scanErgebnis() + '</div>';
+    }
+
+    return '<div class="scanblock">' + kopf + datei +
+      '<p class="scanlage">Foto oder PDF der Rechnung aufnehmen: Hersteller, Modell, ' +
+      'Datum, Verkäufer und Preis werden eingetragen, die Datei wird als Kaufbeleg ' +
+      'angehängt. Alles bleibt änderbar.</p>' +
+      '<button type="button" class="knopf zart" data-rechnung-waehlen="1">' +
+      'Rechnung scannen</button></div>';
+  }
+
+  function scanErgebnis() {
+    var g = scan.gelesen;
+    var teile = [];
+
+    if (!g.positionen.length) {
+      teile.push('<p class="meldung hinweis">Auf der Rechnung war kein Gerät zu erkennen. ' +
+        'Die Datei ist trotzdem angehängt.</p>');
+    } else if (g.positionen.length > 1) {
+      /* Der teuerste Posten ist nicht zwangsläufig der gemeinte –
+         also wird gefragt statt geraten. */
+      teile.push('<p class="scanlage">Auf der Rechnung stehen ' + g.positionen.length +
+        ' Geräte. Welches soll angelegt werden?</p><div class="scanwahl">' +
+        g.positionen.map(function (p, i) {
+          return '<button type="button" class="scanposten' +
+            (i === scan.gewaehlt ? ' an' : '') + '" data-rechnung-posten="' + i + '">' +
+            '<b>' + esc(p.bezeichnung || [p.hersteller, p.modell].filter(Boolean).join(' ')) +
+            '</b>' + (p.preisCent === null ? '' :
+              '<small>' + esc(BL.centText(p.preisCent)) + ' €</small>') +
+            '</button>';
+        }).join('') + '</div>');
+    }
+
+    var bericht = BL.bericht(g, BL.nachFormular(g, scan.gewaehlt));
+    if (bericht.gefunden.length) {
+      teile.push('<p class="scanlage">Übernommen: ' +
+        esc(bericht.gefunden.join(', ')) + '.</p>');
+    }
+    if (bericht.offen.length) {
+      teile.push('<p class="scanlage leise">Nicht gefunden: ' +
+        esc(bericht.offen.join(', ')) + '.</p>');
+    }
+    if (bericht.unsicher.length) {
+      teile.push('<p class="meldung hinweis">Bitte nachsehen: ' +
+        esc(bericht.unsicher.join(' · ')) + '</p>');
+    }
+    if (g.garantieMonate) {
+      teile.push('<p class="scanlage leise">Die Rechnung nennt ' + g.garantieMonate +
+        ' Monate Garantie. Die trägst du nach dem Speichern unter ' +
+        '„Gewährleistung und Garantie" ein' +
+        (g.garantieText ? ' – auf der Rechnung steht: „' + esc(g.garantieText) + '"' : '') +
+        '.</p>');
+    }
+    if (scan.datei) {
+      teile.push('<p class="scanlage leise">Angehängt: ' + esc(scan.datei.name) +
+        '. Der Beleg wird mit dem Gerät gespeichert.</p>');
+    }
+
+    teile.push('<button type="button" class="knopf zart" data-rechnung-waehlen="1">' +
+      'Andere Rechnung</button>');
+    return teile.join('');
+  }
+
+  /** Legt die gelesenen Werte über den aktuellen Formularstand. */
+  function scanAnwenden() {
+    if (!scan || !scan.gelesen) return;
+    var f = BL.nachFormular(scan.gelesen, scan.gewaehlt);
+    var g = scanGeraet || leeresGeraet();
+
+    if (f.ge_name) g.name = f.ge_name;
+    if (f.ge_kategorie) g.kategorie = f.ge_kategorie;
+    if (f.ge_hersteller) g.identitaet.hersteller = f.ge_hersteller;
+    if (f.ge_modell) g.identitaet.modell = f.ge_modell;
+    if (f.nummern && f.nummern.length) g.identitaet.nummern = f.nummern;
+    if (f.ge_kaufdatum) g.kauf.datum = f.ge_kaufdatum;
+    if (f.ge_vertrag) g.kauf.vertragsDatum = f.ge_vertrag;
+    if (f.ge_verkaeufer) g.kauf.verkaeufer = f.ge_verkaeufer;
+    if (f.ge_kaufart) g.kauf.art = f.ge_kaufart;
+    var cent = zuHundertstel(f.ge_preis);
+    if (cent !== null) g.kauf.preisCent = cent;
+    if (scan.datei) g.kauf.belegDokumentId = scan.datei.id;
+
+    scanGeraet = g;
+  }
+
+  /** Datei → data:-URL, damit sie als ein Stück verschickt werden kann. */
+  function alsDatenUrl(datei) {
+    return new Promise(function (aufloesen, ablehnen) {
+      var leser = new FileReader();
+      leser.onload = function () { aufloesen(String(leser.result)); };
+      leser.onerror = function () { ablehnen(new Error('Die Datei ließ sich nicht lesen.')); };
+      leser.readAsDataURL(datei);
+    });
+  }
+
+  function scanStarten(datei) {
+    if (!datei) return;
+    if (!BL.istUnterstuetzt(datei.type)) {
+      scan = { fehler: 'Das ist weder ein Bild noch ein PDF.' };
+      zeichnen(); return;
+    }
+    if (datei.size > BL.MAX_BYTES) {
+      scan = { fehler: 'Die Datei ist größer als 8 MB. Ein Foto mit weniger Auflösung reicht.' };
+      zeichnen(); return;
+    }
+
+    scan = { lauf: true, gewaehlt: 0 };
+    zeichnen();
+
+    /* Die Datei wird zuerst abgelegt. Dann ist sie da, auch wenn das
+       Lesen scheitert – der Beleg ist das Wertvollere von beidem. */
+    var belege = window.App.zustand.belege;
+    var dokId = 'dok_' + Date.now();
+    var ablegen = belege
+      ? belege.ablegen(dokId, datei,
+          { dateiname: datei.name, mime: datei.type, groesseBytes: datei.size })
+      : Promise.resolve({ erfolg: false });
+
+    Promise.all([ablegen, alsDatenUrl(datei)]).then(function (beides) {
+      if (beides[0] && beides[0].erfolg) {
+        scan.datei = { id: dokId, name: datei.name, mime: datei.type, groesse: datei.size };
+      }
+      var baustein = HS.promptBaustein ? '' : '';
+      return window.fetch('api/ki', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(BL.anfrage(beides[1], baustein))
+      });
+    }).then(function (a) {
+      return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
+                           function () { return { ok: false, daten: null }; });
+    }).then(function (r) {
+      if (!r.ok) {
+        scan.lauf = false;
+        scan.fehler = (r.daten && r.daten.fehler) ||
+          'Der Server konnte die Rechnung nicht lesen.';
+        zeichnen(); return;
+      }
+      var gelesen = BL.deuteAntwort(r.daten.text);
+      scan.lauf = false;
+      if (!gelesen.ok) {
+        scan.fehler = 'Die Antwort war nicht zu gebrauchen. Vielleicht hilft ein ' +
+          'schärferes Foto.';
+        zeichnen(); return;
+      }
+      scan.gelesen = gelesen;
+      scanAnwenden();
+      zeichnen();
+    }).catch(function (e) {
+      scan.lauf = false;
+      scan.fehler = e && e.message ? e.message : 'Das Lesen ist fehlgeschlagen.';
+      zeichnen();
+    });
+  }
+
   function geraetFormular(g) {
     var neu = bearbeiteGeraet === 'neu';
     var urteil = SH.bewerteAnliegen(g.kategorie, '');
 
     return '<div class="schild bearbeiten">' +
       '<h2 class="formularkopf">' + (neu ? 'Neues Gerät' : 'Gerät bearbeiten') + '</h2>' +
+      (neu ? scanBlock() : '') +
       '<div class="felder">' +
         '<label class="feld weit"><span>Name</span><input type="text" id="ge_name" value="' +
           esc(g.name) + '" placeholder="z. B. Waschmaschine Küche"></label>' +
@@ -1140,6 +1362,28 @@
           aktiv: true
         }];
       }
+      /* Die gescannte Rechnung wird zum Kaufbeleg des Geräts. Die
+         Datei liegt schon im Belegspeicher; hier entsteht nur der
+         Eintrag, der sie dem Gerät zuordnet. */
+      if (scan && scan.datei) {
+        g.dokumente = (g.dokumente || []).concat([{
+          id: scan.datei.id,
+          titel: 'Kaufbeleg',
+          typ: 'kaufbeleg',
+          dateiname: scan.datei.name,
+          mime: scan.datei.mime,
+          groesseBytes: scan.datei.groesse,
+          driveFileId: null,
+          ocrText: '',
+          bezug: { art: 'geraet', id: g.id },
+          erstellt: g.kauf.datum || stichtagStand
+        }]);
+        g.kauf.belegDokumentId = scan.datei.id;
+        if (g.ansprueche && g.ansprueche.length) {
+          g.ansprueche[0].belegDokumentId = scan.datei.id;
+        }
+      }
+
       geraete.push(g);
       aktivIdx = geraete.length - 1;
     } else {
@@ -1150,6 +1394,8 @@
     objekt.geraete = geraete;
     geraet = geraete[aktivIdx];
     bearbeiteGeraet = null;
+    scan = null;
+    scanGeraet = null;
     geraetMeldung = { art: 'erfolg', text: neu
       ? 'Gerät angelegt' + ((g.ansprueche || []).length
           ? ', Gewährleistung bis ' + deDatum(F.berechneAnspruchEnde(g.ansprueche[0]).ende) + '.'
@@ -2898,8 +3144,10 @@
     /* Ohne Gerät gibt es nichts anzuzeigen außer dem Formular. */
     if (!geraet && bearbeiteGeraet !== 'neu') bearbeiteGeraet = 'neu';
     if (!geraet) {
+      /* Auch hier der Stand aus dem Rechnungsscan: dies ist der Weg
+         beim allerersten Gerät, und genau dort wird gescannt. */
       zeichneHtml(geraeteWahl() +
-        geraetFormular(leeresGeraet()) + fussnote());
+        geraetFormular(scanGeraet || leeresGeraet()) + fussnote());
       return;
     }
     var sucheFeld = document.getElementById('suche');
@@ -2959,7 +3207,7 @@
          ins Leere. */
       zeichneHtml(geraeteWahl() + ansichtWahl() +
         (bearbeiteGeraet
-          ? geraetFormular(bearbeiteGeraet === 'neu' ? leeresGeraet() : geraet)
+          ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
           : einfacheAnsicht()) +
         fussnote());
       return;
@@ -2970,7 +3218,7 @@
       ansichtWahl() +
       lagezeile() +
       (bearbeiteGeraet
-        ? geraetFormular(bearbeiteGeraet === 'neu' ? leeresGeraet() : geraet)
+        ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
       '<div class="werkzeuge">' +
         '<input type="search" id="suche" placeholder="Seriennummer, Beleg, Bauteil …" value="' + esc(suche) + '">' +
@@ -3018,6 +3266,19 @@
   }
 
   function nachZeichnen(huelle) {
+    /* Das Dateifeld fuer den Rechnungsscan. Es wird bei jedem
+       Neuaufbau ersetzt, also hier und nicht einmalig verdrahtet. */
+    var rechnung = huelle.querySelector('#ge_rechnungdatei');
+    if (rechnung) {
+      rechnung.addEventListener('change', function () {
+        var d = this.files && this.files[0];
+        /* Zurücksetzen, damit dieselbe Datei noch einmal gewählt
+           werden kann – sonst feuert change beim zweiten Mal nicht. */
+        this.value = '';
+        scanStarten(d);
+      });
+    }
+
     /* Auf- und Zuklappen merken, ohne neu zu zeichnen. */
     var bloecke = huelle.querySelectorAll('details.block');
     for (var bi = 0; bi < bloecke.length; bi++) {
@@ -3171,6 +3432,22 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
 
+    if (e.target.closest('[data-rechnung-waehlen]')) {
+      var feld = document.getElementById('ge_rechnungdatei');
+      if (feld) feld.click();
+      return;
+    }
+    var posten = e.target.closest('[data-rechnung-posten]');
+    if (posten) {
+      scan.gewaehlt = Number(posten.getAttribute('data-rechnung-posten')) || 0;
+      /* Von vorn aufbauen: sonst bliebe der Name des zuerst
+         gewählten Geräts stehen. */
+      scanGeraet = null;
+      scanAnwenden();
+      zeichnen();
+      return;
+    }
+
     var erledigt = e.target.closest('[data-erledigt]');
     if (erledigt) {
       alleSchliessen(null);
@@ -3303,13 +3580,20 @@
       loeschFrage = null; geraetMeldung = null; zeichnen(); return;
     }
     if (e.target.closest('[data-ge-neu]')) {
-      alleSchliessen(null); bearbeiteGeraet = 'neu'; geraetMeldung = null; zeichnen(); return;
+      alleSchliessen(null); bearbeiteGeraet = 'neu'; geraetMeldung = null;
+      scan = null; scanGeraet = null;
+      zeichnen(); return;
     }
     if (e.target.closest('[data-ge-speichern]')) { alleSchliessen(null); geraetSpeichern(); return; }
     if (e.target.closest('[data-ge-abbrechen]')) {
       alleSchliessen(null);
       if (!geraete.length) { window.location.href = 'index.html'; return; }
       bearbeiteGeraet = null;
+      /* Die abgelegte Datei bleibt zunächst liegen; sie verschwindet
+         beim nächsten Aufräumen des Belegspeichers, weil kein Gerät
+         sie nennt. */
+      scan = null;
+      scanGeraet = null;
       geraetMeldung = { art: 'hinweis', text: 'Abgebrochen, nichts geändert.' };
       zeichnen(); return;
     }
@@ -3454,9 +3738,19 @@
       bearbeiteGeraet = 'neu';
     }
     var vorgabe = I.erkenne((window.navigator && window.navigator.language) || '');
+    /* Was der Server kann, sagt der Server. Scheitert die Frage –
+       offline, altes Abbild –, bleibt der Scan einfach aus. */
+    var koennen = (window.fetch
+      ? window.fetch('api/faehigkeiten').then(function (a) { return a.json(); })
+      : Promise.resolve(null)
+    ).then(function (f) {
+      kiDa = !!(f && f.ki && (f.kiZwecke || []).indexOf('rechnung') !== -1);
+    }, function () { kiDa = false; });
+
     return Promise.all([
       window.App.einstellungLesen('ansicht', 'alles'),
-      window.App.einstellungLesen('sprache', vorgabe)
+      window.App.einstellungLesen('sprache', vorgabe),
+      koennen
     ]).then(function (beides) {
       ansicht = (beides[0] === 'einfach') ? 'einfach' : 'alles';
       I.setze(beides[1]);

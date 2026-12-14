@@ -123,7 +123,7 @@ function migriere(daten) {
  * 3. Speicher
  * ================================================================ */
 
-function erzeuge(backend, praefix) {
+function erzeugeSpeicher(backend, praefix) {
   var vorgabe = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
   var gewaehlt = backend || vorgabe;
   var echt = istBenutzbar(gewaehlt);
@@ -418,7 +418,7 @@ var Speicher = {
   speicherImRam: speicherImRam,
   istBenutzbar: istBenutzbar,
   migriere: migriere,
-  erzeuge: erzeuge,
+  erzeuge: erzeugeSpeicher,
   zusammenfuehren: zusammenfuehren,
   haushaltZusammenfuehren: haushaltZusammenfuehren
 };
