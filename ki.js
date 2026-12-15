@@ -118,6 +118,26 @@ function zaehler(jetzt) {
   return { pruefe: pruefe, erstatten: erstatten, stand: stand };
 }
 
+/**
+ * Kommt die Anfrage von der eigenen Seite?
+ *
+ * Ein Browser schickt bei einer Anfrage von einer fremden Seite den
+ * Origin-Kopf mit. Steht dort etwas anderes als der eigene Host,
+ * will jemand anderes dieses Kontingent verbrauchen. Ohne
+ * Origin-Kopf – etwa von curl oder aus dem WebView – wird
+ * durchgelassen: dort gibt es keinen fremden Absender, den man
+ * aussperren könnte.
+ */
+function eigenerUrsprung(anfrage) {
+  var kopf = (anfrage && anfrage.headers) || {};
+  var ursprung = kopf.origin;
+  if (!ursprung || ursprung === 'null') return true;
+  var host = kopf['x-forwarded-host'] || kopf.host;
+  if (!host) return true;
+  var ohneSchema = String(ursprung).replace(/^https?:\/\//i, '');
+  return ohneSchema.toLowerCase() === String(host).toLowerCase();
+}
+
 /** Absenderkennung: hinter einem Proxy steht die echte Adresse vorn. */
 function absenderVon(anfrage) {
   var kopf = (anfrage && anfrage.headers) || {};
@@ -446,6 +466,12 @@ function erzeuge(optionen) {
       });
     }
 
+    if (!eigenerUrsprung(anfrage)) {
+      return antwortJson(antwort, 403, {
+        fehler: 'Diese Anfrage kommt nicht von der App.', code: 'FREMD'
+      });
+    }
+
     var absender = absenderVon(anfrage);
     var erlaubt = grenze.pruefe(absender, 6, einst.tagesLimit);
     if (!erlaubt.erlaubt) {
@@ -505,6 +531,7 @@ module.exports = {
   einstellungen: einstellungen,
   zaehler: zaehler,
   absenderVon: absenderVon,
+  eigenerUrsprung: eigenerUrsprung,
   leseKoerper: leseKoerper,
   pruefeKoerper: pruefeKoerper,
   pruefeAnmeldung: pruefeAnmeldung,

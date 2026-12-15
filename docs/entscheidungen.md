@@ -419,3 +419,45 @@ in jedem Feld** und sieht das Ergebnis an. Geprüft wird, was
 herauskommt, nicht wie es geschrieben wurde. Dazu eine Gegenprobe,
 dass überhaupt gezeichnet wurde: ohne sie hätte eine Fehlerseite den
 Test bestanden, denn in ihr steht keine Nutzlast.
+
+## Zweite Verteidigungslinie: Content-Security-Policy
+
+**Der Code jeder Seite liegt in einer eigenen Datei.** Er stand
+früher als `<script>` im HTML. Ausgelagert ist er, weil
+`script-src 'self'` sonst nicht ginge: mit `'unsafe-inline'` liefe
+eingeschleustes `<script>` genauso wie der eigene Code, und die
+ganze Zeile wäre Zierde. Das ging ohne Umbau, weil die Seiten keine
+Inline-Eventhandler benutzen – `onclick=` kommt in keinem der
+Markup-Strings vor, alles läuft über `addEventListener`.
+
+**Gemessen, nicht angenommen.** Mit Policy: eingeschleustes
+Inline-Script läuft nicht, ein `onerror`-Handler läuft nicht, der
+Browser meldet vier Blockaden. Ohne Policy – auf einer Kopie
+geprüft – laufen beide durch. Alle drei Seiten zeichnen unter der
+Policy ohne einen einzigen Verstoß.
+
+**`connect-src` ist die eigentliche Fessel.** Selbst wenn ein
+Angreifer Code zur Ausführung brächte, dürfte der die Daten
+nirgendwohin schicken: erlaubt sind nur der eigene Server und
+Google für Anmeldung und Drive.
+
+**`style-src` erlaubt Inline-CSS.** Die Fristbalken setzen ihre
+Breite als `style`-Attribut. Inline-CSS kann keinen Code ausführen;
+das ist die kleinere Lockerung, und sie hier zu schließen hieße,
+Hunderte berechneter Breiten über Klassen abzubilden.
+
+**Die Regel steht zweimal: als Kopfzeile und als `<meta>`.** Im
+Android-WebView lädt die App ohne Server, dort kommt keine Kopfzeile
+an. `frame-ancestors` fehlt im Meta-Tag, weil es dort wirkungslos
+ist – dafür sorgt der Server.
+
+**HSTS nur in der Cloud.** Lokal würde es den Entwicklungsserver
+unerreichbar machen, sobald der Browser es sich gemerkt hat. Erkannt
+wird das an `K_REVISION`, das Cloud Run selbst setzt.
+
+**`/api/ki` prüft den Ursprung.** Schickt ein Browser eine Anfrage
+von einer fremden Seite, steht das im `Origin`-Kopf. Ohne diesen
+Kopf – curl, WebView – wird durchgelassen: dort gibt es keinen
+fremden Absender, den man aussperren könnte. Das ist keine
+Authentifizierung, sondern verhindert, dass eine fremde Seite im
+Browser deiner Nutzer dein Kontingent verbraucht.

@@ -3,7 +3,13 @@
 /* Prüft: leerer Start, Gerät anlegen, Beispieldaten, alles löschen */
 const fs=require('fs');
 const P=require('path').join(__dirname,'..','public')+'/';
-function seitenSkript(h){return [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length)[0];}
+function seitenSkript(seite) {
+  /* Der Code der Seite liegt seit der Content-Security-Policy in
+     einer eigenen Datei und nicht mehr als <script> im HTML. */
+  const nach = { 'index.html': 'seite-uebersicht.js',
+                 'geraeteakte.html': 'seite-geraeteakte.js' };
+  return fs.readFileSync(P + 'js/' + nach[seite], 'utf8');
+}
 function bau(lager, suche){
   const knoten=[];
   /* Ein Element gibt es nur, wenn seine Kennung im gezeichneten HTML
@@ -26,7 +32,7 @@ function bau(lager, suche){
   const win={localStorage:{getItem:k=>k in lager?lager[k]:null,setItem:(k,v)=>{lager[k]=String(v);},removeItem:k=>{delete lager[k];}},
     location:{search:suche||'',reload(){},href:''},setTimeout,clearTimeout,prompt:()=>null};
   win.document={readyState:'complete',getElementById:mach,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}};
-  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser']
+  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser','belegleser']
    .forEach(m=>new Function('window','module','document',fs.readFileSync(P+'js/'+m+'.js','utf8'))(win,{exports:{}},win.document));
   return {win,mach};
 }
@@ -38,7 +44,7 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   /* Leerer erster Start */
   const lager={};
   const a=bau(lager);
-  new Function('window','document',seitenSkript(fs.readFileSync(P+'index.html','utf8')))(a.win,a.win.document);
+  new Function('window','document',seitenSkript('index.html'))(a.win,a.win.document);
   await new Promise(r=>setTimeout(r,80));
   const leer=a.mach('huelle').innerHTML;
   p('kein Demobestand', /Laptop Dell/.test(leer), false);
@@ -59,7 +65,7 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
 
   /* Zweiter Start mit Bestand */
   const b=bau(lager);
-  new Function('window','document',seitenSkript(fs.readFileSync(P+'index.html','utf8')))(b.win,b.win.document);
+  new Function('window','document',seitenSkript('index.html'))(b.win,b.win.document);
   await new Promise(r=>setTimeout(r,80));
   const voll=b.mach('huelle').innerHTML;
   p('Geräte sichtbar', /Laptop Dell XPS 15/.test(voll), true);
@@ -87,7 +93,7 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   /* Geräteakte ohne Gerät */
   const lager2={};
   const c=bau(lager2,'?neu=1');
-  new Function('window','document',seitenSkript(fs.readFileSync(P+'geraeteakte.html','utf8')))(c.win,c.win.document);
+  new Function('window','document',seitenSkript('geraeteakte.html'))(c.win,c.win.document);
   await new Promise(r=>setTimeout(r,80));
   const akte=c.mach('huelle').innerHTML;
   p('Formular statt leerer Akte', /Neues Gerät/.test(akte), true);

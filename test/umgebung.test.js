@@ -69,8 +69,12 @@ dateien.forEach(datei => {
    läuft nur im Browser; die Tests reichen ihr ein Fenster herein.
    Die Liste ist mit Absicht kurz – jedes weitere Modul darauf wäre
    eines, das sich nicht einzeln prüfen lässt. */
-const NUR_BROWSER = ['app.js'];
-p('nur ein Modul ohne Node-Lauf', NUR_BROWSER.length, 1);
+const NUR_BROWSER = ['app.js', 'client-id.js',
+  'seite-uebersicht.js', 'seite-geraeteakte.js', 'seite-recht.js'];
+/* Die seite-*.js sind der Code je Seite – ausgelagert, damit die
+   Seiten ohne 'unsafe-inline' auskommen. Sie laufen nur im Browser;
+   die Tests reichen ihnen ein Fenster herein. */
+p('Liste der Nur-Browser-Dateien bleibt überschaubar', NUR_BROWSER.length, 5);
 
 dateien.filter(d => NUR_BROWSER.indexOf(d) === -1).forEach(datei => {
   let geladen = null;
@@ -78,9 +82,12 @@ dateien.filter(d => NUR_BROWSER.indexOf(d) === -1).forEach(datei => {
   p(datei + ': lädt unter Node', typeof geladen, 'object');
 });
 
+/* Was hier steht, muss auch wirklich Browsercode sein – sonst wäre
+   es nur eine Datei, die sich der Prüfung entzieht. */
 NUR_BROWSER.forEach(datei => {
   const quelle = fs.readFileSync(path.join(JS, datei), 'utf8');
-  p(datei + ': setzt einen Namen am Fenster', /window\.\w+\s*=/.test(quelle), true);
+  p(datei + ': braucht ein Fenster', /\bwindow\b/.test(quelle), true);
+  p(datei + ': exportiert nichts für Node', /module\.exports/.test(quelle), false);
 });
 
 /* ---------- 4. Was die Seiten laden, gibt es auch ---------- */
@@ -100,10 +107,24 @@ seiten.forEach(seite => {
 /* Die Seiten prüfen beim Start, ob ihre Module da sind. Diese Prüfung
    muss jedes Modul nennen, das sie wirklich braucht – sonst scheitert
    die Seite später an einer Stelle, die nichts damit zu tun hat. */
-['index.html', 'geraeteakte.html'].forEach(seite => {
-  const inhalt = fs.readFileSync(path.join(SEITEN, seite), 'utf8');
+const SEITENCODE = { 'index.html': 'seite-uebersicht.js',
+                     'geraeteakte.html': 'seite-geraeteakte.js' };
+Object.keys(SEITENCODE).forEach(seite => {
+  const inhalt = fs.readFileSync(path.join(JS, SEITENCODE[seite]), 'utf8');
   const geprueft = [...inhalt.matchAll(/typeof window\.(\w+) === 'undefined'/g)].map(t => t[1]);
   p(seite + ': prüft mehrere Module beim Start', geprueft.length >= 4, true);
+});
+
+/* ---------- 6. Kein Script im HTML ---------- */
+
+/* Eine strenge Content-Security-Policy wirkt nur, wenn keine Seite
+   Inline-Script braucht: mit erlaubtem 'unsafe-inline' könnte
+   eingeschleustes Markup ebenso gut laufen wie der eigene Code. */
+seiten.forEach(seite => {
+  const inhalt = fs.readFileSync(path.join(SEITEN, seite), 'utf8');
+  p(seite + ': kein Inline-Script', /<script(?![^>]*\ssrc=)/i.test(inhalt), false);
+  p(seite + ': keine Inline-Eventhandler',
+    /\son(?:click|change|input|load|error|submit|mouseover)\s*=/i.test(inhalt), false);
 });
 
 /* ---------- 5. Keine Spuren aus der Entwicklung ---------- */

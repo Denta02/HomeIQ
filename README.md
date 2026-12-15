@@ -22,6 +22,10 @@ public/         Alles, was der Browser und das WebView bekommen
                 Rahmen aller Seiten
     belegleser.js  Rechnungen deuten: Auftrag ans Modell, Preise und
                 Daten aus Text, Werte fürs Formular
+    seite-*.js  der Code je Seite. Ausgelagert, damit die Seiten
+                ohne Inline-Script auskommen – erst dadurch wirkt
+                die Content-Security-Policy
+    client-id.js  die öffentliche OAuth-Client-ID
   css/homeiq.css  Farben, Schriften und gemeinsame Bausteine aller Seiten
   img/          Zeichen als SVG, dazu die PNG-Größen für Launcher,
                 Reiter, iOS und Store (erzeugt, aber eingecheckt)

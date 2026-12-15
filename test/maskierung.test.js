@@ -65,9 +65,12 @@ const BESTAND = { schemaVersion: 2, geaendert: '2026-12-01T00:00:00Z', objekte: 
 
 /* ---------- Dieselbe Attrappe wie in den anderen Seitentests ---------- */
 
-function seitenSkript(html) {
-  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map(m => m[1]).sort((a, b) => b.length - a.length)[0];
+function seitenSkript(seite) {
+  /* Der Code der Seite liegt seit der Content-Security-Policy in
+     einer eigenen Datei und nicht mehr als <script> im HTML. */
+  const nach = { 'index.html': 'seite-uebersicht.js',
+                 'geraeteakte.html': 'seite-geraeteakte.js' };
+  return fs.readFileSync(P + 'js/' + nach[seite], 'utf8');
 }
 
 function bau(seite, suche) {
@@ -108,7 +111,7 @@ function bau(seite, suche) {
       fs.readFileSync(P + 'js/' + m + '.js', 'utf8'))(win, { exports: {} }, win.document));
 
   new Function('window', 'document',
-    seitenSkript(fs.readFileSync(P + seite, 'utf8')))(win, win.document);
+    seitenSkript(seite))(win, win.document);
   return { win, mach };
 }
 

@@ -74,6 +74,64 @@ function hole(port, pfad) {
   p('ungültige Adresse', kaputt.status, 400);
 
   await new Promise((r) => server.close(r));
-  console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
+  /* ---------- Schutzkopfzeilen ---------- */
+
+const S = require('../server.js');
+
+/* Die Policy wirkt nur ohne 'unsafe-inline' bei script-src. Mit
+   erlaubtem Inline-Script liefe eingeschleustes <script> genauso
+   wie der eigene Code – die Zeile waere dann Zierde. */
+p('kein unsafe-inline fuer Script',
+  /script-src[^;]*unsafe-inline/.test(S.CSP), false);
+p('kein unsafe-eval', S.CSP.indexOf('unsafe-eval'), -1);
+p('Vorgabe ist self', S.CSP.indexOf("default-src 'self'") !== -1, true);
+p('keine Plugins', S.CSP.indexOf("object-src 'none'") !== -1, true);
+p('Basis-Adresse gesperrt', S.CSP.indexOf("base-uri 'none'") !== -1, true);
+p('kein Rahmen von aussen', S.CSP.indexOf("frame-ancestors 'none'") !== -1, true);
+p('Formulare senden nirgendwohin', S.CSP.indexOf("form-action 'none'") !== -1, true);
+
+/* Wohin die Seite ueberhaupt senden darf: eingeschleustes Script
+   koennte die Daten sonst irgendwohin schicken. */
+const verbindung = /connect-src ([^;]+)/.exec(S.CSP)[1];
+p('connect-src nennt nur Eigenes und Google',
+  verbindung.split(' ').every(q => q === "'self'" || /^https:\/\/[\w.]+google(apis)?\.com$/.test(q)), true);
+p('connect-src erlaubt kein *', verbindung.indexOf('*'), -1);
+
+['X-Content-Type-Options','Referrer-Policy','X-Frame-Options','Permissions-Policy',
+ 'Cross-Origin-Opener-Policy','Cross-Origin-Resource-Policy'].forEach(k => {
+  p('Kopfzeile ' + k, typeof S.SCHUTZ[k], 'string');
+});
+p('Kamera und Mikrofon abgeschaltet',
+  /camera=\(\)/.test(S.SCHUTZ['Permissions-Policy']) &&
+  /microphone=\(\)/.test(S.SCHUTZ['Permissions-Policy']), true);
+
+/* HSTS nur dort, wo wirklich HTTPS ausgeliefert wird – lokal wuerde
+   es den Entwicklungsserver unerreichbar machen. */
+const vorher = process.env.K_REVISION;
+delete process.env.K_REVISION;
+p('lokal kein HSTS', S.mitSchutz({})['Strict-Transport-Security'], undefined);
+process.env.K_REVISION = 'test-1';
+p('in der Cloud mit HSTS',
+  typeof S.mitSchutz({})['Strict-Transport-Security'], 'string');
+if (vorher === undefined) delete process.env.K_REVISION; else process.env.K_REVISION = vorher;
+
+p('eigene Kopfzeilen gewinnen',
+  S.mitSchutz({ 'Content-Type': 'text/plain' })['Content-Type'], 'text/plain');
+
+/* ---------- Ursprung der Anfrage ---------- */
+
+const KI = require('../ki.js');
+p('ohne Origin durchgelassen', KI.eigenerUrsprung({ headers: { host: 'a.de' } }), true);
+p('eigener Origin durchgelassen',
+  KI.eigenerUrsprung({ headers: { origin: 'https://a.de', host: 'a.de' } }), true);
+p('fremder Origin abgewiesen',
+  KI.eigenerUrsprung({ headers: { origin: 'https://boese.de', host: 'a.de' } }), false);
+p('Origin null durchgelassen',
+  KI.eigenerUrsprung({ headers: { origin: 'null', host: 'a.de' } }), true);
+p('Proxy-Host zaehlt',
+  KI.eigenerUrsprung({ headers: { origin: 'https://a.de', host: 'intern:8080',
+    'x-forwarded-host': 'a.de' } }), true);
+
+console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
   process.exit(fehler ? 1 : 0);
 })();

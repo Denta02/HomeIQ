@@ -1,0 +1,414 @@
+/**
+ * HomeIQ – Übersicht
+ * ------------------------------------------------------------------
+ * Der Code dieser Seite. Er stand früher als <script> in der HTML-
+ * Datei; ausgelagert ist er, damit die Seite ohne 'unsafe-inline'
+ * auskommt. Erst dadurch wirkt die Content-Security-Policy: mit
+ * erlaubtem Inline-Script könnte eingeschleustes Markup ebenso gut
+ * laufen wie dieses hier.
+ */
+
+(function () {
+  'use strict';
+
+  if (typeof window.Fristen === 'undefined' || typeof window.Objekt === 'undefined' ||
+      typeof window.Speicher === 'undefined' || typeof window.App === 'undefined' ||
+      typeof window.I18N === 'undefined' || typeof window.Menue === 'undefined') {
+    document.getElementById('ladefehler').hidden = false;
+    return;
+  }
+  var F = window.Fristen, BR = window.Brennstoff, OB = window.Objekt;
+  var I = window.I18N;
+  /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
+     darum darf die Funktion hier allein stehen. */
+  var T = I.t;
+  var menue = null;
+
+  var objekt = null;
+  var stichtagStand = null;
+  var alleOffen = false;
+  var alleFrage = false;
+  var meldung = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* Im Deutschen 01.03.2027, auf Englisch 2027-03-01. Das
+     amerikanische 03/01/2027 waere fuer die Haelfte der Leser der
+     erste Maerz und fuer die andere der dritte Januar. */
+  function datum(iso) {
+    if (!F.istGueltigesDatum(iso)) return '–';
+    var t = F.parseISO(iso);
+    var tt = String(t.tag).padStart(2, '0'), mm = String(t.monat).padStart(2, '0');
+    return I.aktuell() === 'en' ? t.jahr + '-' + mm + '-' + tt : tt + '.' + mm + '.' + t.jahr;
+  }
+
+  /* Tausendertrennung für große Zahlen – 2226 liest sich schlechter
+     als 2 226, und genau diese Zahlen stehen groß auf der Seite. */
+  function zahl(n) {
+    /* Im Deutschen ein schmales Leerzeichen, auf Englisch das Komma –
+       "2,237" ist dort die vertraute Schreibweise. */
+    var trenner = I.aktuell() === 'en' ? ',' : '\u2009';
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, trenner);
+  }
+
+  function restText(status, tage) {
+    if (tage === null || tage === undefined) return '';
+    if (status === 'abgelaufen') return T('zeit.seitTagen', { n: zahl(Math.abs(tage)) });
+    if (status === 'laeuft_heute_ab') return T('zeit.heute');
+    if (tage < 45) return T('zeit.inTagen', { n: tage });
+    if (tage < 400) return T('zeit.inMonaten', { n: Math.round(tage / 30.4) });
+    var jahre = (tage / 365).toFixed(1);
+    return T('zeit.inJahren', { n: I.aktuell() === 'en' ? jahre : jahre.replace('.', ',') });
+  }
+
+  /**
+   * Handlungsbedarf ist nicht dasselbe wie abgelaufen.
+   *
+   * Eine überfällige Wartung ist eine Aufgabe: man kann sie erledigen.
+   * Eine abgelaufene Gewährleistung ist dagegen nur vorbei – daran
+   * lässt sich nichts tun. Beides in einen Topf zu werfen, lässt bei
+   * acht Geräten eine Zahl wie "6 überfällig" entstehen, von denen
+   * vier gar nichts verlangen.
+   */
+  function handlung(e) {
+    if (e.status === 'bald' || e.status === 'laeuft_heute_ab') return true;
+    return e.art === 'aufgabe' && e.status === 'abgelaufen';
+  }
+
+  function vorbei(e) {
+    return e.art === 'anspruch' && e.status === 'abgelaufen';
+  }
+
+  function stufe(e) {
+    if (vorbei(e)) return 'alt';
+    if (e.status === 'abgelaufen') return 'warn';
+    if (e.status === 'bald' || e.status === 'laeuft_heute_ab') return 'bald';
+    if (e.status === 'unbekannt') return 'unklar';
+    return '';
+  }
+
+  /* ---------- Brennpunkt ---------- */
+
+  function brennpunkt(liste) {
+    var offen = liste.filter(handlung);
+    if (!offen.length) {
+      return '<div class="brennpunkt ruhe">' +
+        '<span class="lage">' + esc(T('uebersicht.ruhe.lage')) + '</span>' +
+        '<h1>' + esc(T('uebersicht.ruhe.titel')) + '</h1>' +
+        '<p class="wo">' + esc(T('uebersicht.ruhe.text')) + '</p>' +
+        '</div>';
+    }
+    var e = offen[0];
+    var art = e.status === 'abgelaufen' ? '' : ' bald';
+    return '<div class="brennpunkt' + art + '">' +
+      '<span class="lage">' + esc(T(e.status === 'abgelaufen'
+          ? 'uebersicht.lage.ueberfaellig' : 'uebersicht.lage.faellig',
+          { rest: restText(e.status, e.restTage) })) + '</span>' +
+      '<h1>' + esc(e.titel) + '</h1>' +
+      '<p class="wo">' + esc(e.geraetName) +
+        (e.gegenueber ? ' · ' + esc(e.gegenueber) : '') + '</p>' +
+      '<div class="tun"><a class="knopf" href="geraeteakte.html?g=' +
+        encodeURIComponent(e.geraetId) + '">' + esc(T('knopf.zumGeraet')) + '</a></div>' +
+      '</div>';
+  }
+
+  function bilanz(liste) {
+    if (!liste.length) return '';
+    var zuTun = liste.filter(function (e) {
+      return e.art === 'aufgabe' && e.status === 'abgelaufen';
+    }).length;
+    var bald = liste.filter(function (e) {
+      return e.status === 'bald' || e.status === 'laeuft_heute_ab';
+    }).length;
+    var alt = liste.filter(vorbei).length;
+
+    return '<div class="bilanz">' +
+      '<div class="warn"><b>' + zuTun + '</b><span>' + esc(T('uebersicht.bilanz.zuErledigen')) + '</span></div>' +
+      '<div class="bald"><b>' + bald + '</b><span>' + esc(T('uebersicht.bilanz.demnaechst')) + '</span></div>' +
+      '<div class="alt"><b>' + alt + '</b><span>' + esc(T('uebersicht.bilanz.abgelaufen')) + '</span></div>' +
+      '</div>';
+  }
+
+  /* ---------- Geräte ---------- */
+
+  function geraeteListe(liste) {
+    return '<ul class="geraete">' + objekt.geraete.map(function (g) {
+      var eigene = OB.fuerGeraet(liste, g.id);
+      var z = OB.zusammenfassung(eigene);
+
+      /* Rechts oben eine Kennzahl, die dieses Gerät beschreibt:
+         Verbrauch bei der Heizung, sonst die erste Nummer. */
+      var kennzahl = '';
+      if (g.lieferungen && g.lieferungen.length && BR) {
+        var sp = BR.verbrauchSpanne(g.lieferungen, F.istGueltigesDatum, F.tageZwischen);
+        if (sp.belastbar) {
+          kennzahl = T('uebersicht.proJahr', {
+            menge: BR.mengeText(Math.round(sp.proJahrHundertstel), g.lieferungen[0].einheit) });
+        }
+      }
+      if (!kennzahl) {
+        var n = ((g.identitaet && g.identitaet.nummern) || [])
+          .filter(function (x) { return x && x.wert; })[0];
+        if (n) kennzahl = n.wert;
+      }
+
+      /* Der Balken zeigt den dringendsten Punkt dieses Geräts. */
+      var dran = eigene.filter(handlung)[0] ||
+        eigene.filter(function (e) { return e.datum && !vorbei(e); })
+              .sort(function (a, b) { return a.datum < b.datum ? -1 : 1; })[0] ||
+        eigene.filter(function (e) { return e.datum; })
+              .sort(function (a, b) { return a.datum < b.datum ? -1 : 1; })[0];
+
+      var balken = '';
+      if (dran) {
+        var anteil = OB.anteilVerbraucht(dran, stichtagStand, F);
+        balken = '<div class="frist ' + stufe(dran) + '">' +
+          '<div class="text"><span>' + esc(dran.titel) + '</span>' +
+          '<b>' + esc(vorbei(dran) ? T('zeit.abgelaufen')
+            : (restText(dran.status, dran.restTage) || T('zeit.unklar'))) + '</b></div>' +
+          '<div class="schiene"><i style="width:' +
+            (anteil === null ? 0 : Math.round(anteil * 100)) + '%"></i></div></div>';
+      } else {
+        balken = '<div class="frist"><div class="text">' +
+          '<span>' + esc(T('uebersicht.nochNichts')) + '</span><b>—</b></div>' +
+          '<div class="schiene"><i style="width:0%"></i></div></div>';
+      }
+
+      return '<li><a href="geraeteakte.html?g=' + encodeURIComponent(g.id) + '">' +
+        '<div class="zeile1"><span class="name">' + esc(g.name) + '</span>' +
+        (kennzahl ? '<span class="kennzahl">' + esc(kennzahl) + '</span>' : '') + '</div>' +
+        (g.standort ? '<div class="raum">' + esc(g.standort) + '</div>' : '') +
+        balken +
+        '</a></li>';
+    }).join('') + '</ul>' + alleLoeschen();
+  }
+
+  /* Zerstörendes gehört ans Ende, nicht neben das Plus. */
+  function alleLoeschen() {
+    var n = objekt.geraete.length;
+    if (!n) return '';
+    if (!alleFrage) {
+      return '<div class="listenfuss">' +
+        '<button type="button" class="weg" id="alleFrage">' +
+        esc(T('uebersicht.alleLoeschen')) + '</button></div>';
+    }
+    return '<div class="listenfuss offen">' +
+      '<p class="frage">' + esc(T('uebersicht.alleLoeschen.frage', { n: n })) + '</p>' +
+      '<button type="button" class="knopf gefahr" id="alleJa">' +
+        esc(T('uebersicht.alleLoeschen.ja', { n: n })) + '</button> ' +
+      '<button type="button" class="knopf zart" id="alleNein">' +
+        esc(T('knopf.abbrechen')) + '</button></div>';
+  }
+
+  function leererAnfang() {
+    return '<div class="anfang">' +
+      '<h2>' + esc(T('uebersicht.leer.titel')) + '</h2>' +
+      '<p>' + esc(T('uebersicht.leer.text')) + '</p>' +
+      '<a class="plus" href="geraeteakte.html?neu=1"><span class="zeichen">+</span>' +
+        esc(T('knopf.geraetAnlegen')) + '</a>' +
+      '</div>';
+  }
+
+  /* ---------- Agenda ---------- */
+
+  function agenda(liste) {
+    if (!liste.length) return '';
+    var offen = liste.filter(handlung);
+    var rest = liste.filter(function (e) { return !handlung(e); });
+
+    var zeile = function (e) {
+      return '<li class="' + stufe(e) + '">' +
+        '<span class="led"></span>' +
+        '<span><div class="sache">' + esc(e.titel) + '</div>' +
+        '<div class="quelle">' + esc(e.geraetName) +
+          (e.zusatz ? ' · ' + esc(e.zusatz) : '') + '</div></span>' +
+        '<span class="wann">' + (e.datum ? datum(e.datum) : T('zeit.unklar')) +
+        '<small>' + esc(restText(e.status, e.restTage)) + '</small></span></li>';
+    };
+
+    return '<section style="margin-top:36px">' +
+      '<div class="abschnitt"><h2>' + esc(T(offen.length
+        ? 'uebersicht.agenda.offen' : 'uebersicht.agenda.anstehend')) + '</h2></div>' +
+      '<ul class="agenda">' + (offen.length ? offen : rest).map(zeile).join('') + '</ul>' +
+      (offen.length && rest.length
+        ? '<details class="mehr" id="mehr"' + (alleOffen ? ' open' : '') + '><summary>' +
+          esc(T(alleOffen ? 'uebersicht.mehr.zu' : 'uebersicht.mehr.auf')) + '</summary>' +
+          '<ul class="agenda">' + rest.map(zeile).join('') + '</ul></details>'
+        : '') +
+      '</section>';
+  }
+
+  /* ---------- Kopf und Fuß ---------- */
+
+  function kopfzeile() {
+    var sp = window.App.zustand.speicher;
+    var sy = window.App.zustand.sync;
+    var dauerhaft = sp ? sp.zustand().dauerhaft : false;
+    var an = sy ? sy.istAktiv() : false;
+    var verbunden = sy && sy.zustand().drive !== 'aus';
+
+    return window.Menue.kopfHtml(T, false) +
+      '<div class="kopf">' +
+      '<span class="led' + (dauerhaft ? '' : ' warn') + '"></span>' +
+      '<button type="button" class="ort" id="haushalte" aria-haspopup="dialog" aria-label="' +
+        esc(T('kopf.haushaltWechseln')) + '">' +
+        esc(objekt.name || T('kopf.zuhause')) +
+        '<i class="ortpfeil" aria-hidden="true">▾</i></button>' +
+      '<button type="button" class="ortplus" id="haushaltNeu" aria-label="' +
+        esc(T('kopf.haushaltNeu')) + '">+</button>' +
+      '<span class="rest">' + esc(window.App.lageText()) +
+        (verbunden
+          ? ' · <button type="button" id="abgleich">' +
+            esc(T(an ? 'kopf.abgleichAus' : 'kopf.abgleichAn')) + '</button>'
+          : '') +
+      '</span></div>';
+  }
+
+  /* ---------- Aufbau ---------- */
+
+  function zeichnen() {
+    var feld = document.getElementById('stichtag');
+    if (feld && F.istGueltigesDatum(feld.value)) stichtagStand = feld.value;
+    if (!stichtagStand) stichtagStand = F.heute();
+
+    var liste = OB.alleFristen(objekt, stichtagStand, F);
+    var leer = !objekt.geraete.length;
+
+    var html =
+      kopfzeile() +
+      (meldung ? '<p class="meldung hinweis">' + esc(meldung) + '</p>' : '') +
+      (leer ? '' : brennpunkt(liste) + bilanz(liste)) +
+
+      (leer
+        ? leererAnfang()
+        : '<div class="abschnitt"><h2>' +
+            esc(T('uebersicht.geraete', { n: objekt.geraete.length })) + '</h2>' +
+          '<a class="plus" href="geraeteakte.html?neu=1"><span class="zeichen">+</span>' +
+            esc(T('knopf.geraet')) + '</a></div>' +
+          geraeteListe(liste) + agenda(liste)) +
+
+      (leer ? ''
+        : '<div class="stichtag"><label for="stichtag">' + esc(T('uebersicht.stichtag')) + '</label>' +
+          '<input type="date" id="stichtag" value="' + esc(stichtagStand) + '"></div>') +
+
+      '<p class="fussnote">' + esc(T('fuss.haftung')) + '</p>';
+
+    document.getElementById('huelle').innerHTML = html;
+    verdrahten();
+  }
+
+  function verdrahten() {
+    var auf = document.getElementById('menueAuf');
+    if (auf) auf.addEventListener('click', function () { menue.oeffnen(); });
+
+    var st = document.getElementById('stichtag');
+    if (st) st.addEventListener('change', zeichnen);
+
+    var mehr = document.getElementById('mehr');
+    if (mehr) mehr.addEventListener('toggle', function () { alleOffen = mehr.open; });
+
+    var af = document.getElementById('alleFrage');
+    if (af) af.addEventListener('click', function () { alleFrage = true; zeichnen(); });
+    var an = document.getElementById('alleNein');
+    if (an) an.addEventListener('click', function () { alleFrage = false; zeichnen(); });
+    var aj = document.getElementById('alleJa');
+    if (aj) aj.addEventListener('click', function () {
+      var n = objekt.geraete.length;
+      /* Nur die Geräte, nicht das Zuhause selbst. */
+      objekt.geraete = [];
+      alleFrage = false;
+      meldung = T('uebersicht.alleLoeschen.fertig', { n: n });
+      window.App.speichern();
+      zeichnen();
+    });
+
+    var hh = document.getElementById('haushalte');
+    if (hh) hh.addEventListener('click', function () { menue.haushalteOeffnen(); });
+
+    var hn = document.getElementById('haushaltNeu');
+    if (hn) hn.addEventListener('click', function () { menue.fuehreAus('haushaltAnlegen'); });
+
+    var abg = document.getElementById('abgleich');
+    if (abg) abg.addEventListener('click', function () {
+      var sy = window.App.zustand.sync;
+      if (sy.istAktiv()) {
+        meldung = sy.warnungAbschalten();
+        sy.abschalten().then(zeichnen);
+      } else {
+        sy.einschalten().then(function (r) {
+          meldung = r.fehler ? r.fehler
+            : (r.entscheidungNoetig
+              ? 'Beide Seiten haben sich geändert. Die Auswahl triffst du in der Geräteakte.'
+              : 'Abgleich eingeschaltet. ' + (r.begruendung || ''));
+          zeichnen();
+        });
+      }
+      zeichnen();
+    });
+  }
+
+  /* Das Menue wird einmal gebaut und bleibt. Es haengt am Dokument,
+     nicht an der Huelle – sonst waere es nach jedem Neuzeichnen weg. */
+  function menueBauen() {
+    menue = window.Menue.erzeuge({
+      app: window.App,
+      i18n: I,
+      aufMeldung: function (text, art) {
+        meldung = text;
+        if (art === 'fehler') meldung = text;
+        zeichnen();
+      },
+      aufNeuLaden: function () { window.location.reload(); },
+      aufSprache: function () { zeichnen(); },
+      /* Nach einem Wechsel zeigt App.zustand.objekt auf einen anderen
+         Haushalt. Die Seite muss den Verweis nachziehen, sonst
+         zeichnet sie weiter den alten. */
+      aufHaushalt: function () {
+        objekt = window.App.zustand.objekt;
+        if (!Array.isArray(objekt.geraete)) objekt.geraete = [];
+        alleFrage = false;
+        zeichnen();
+      },
+      aufKontoLoeschen: function () {
+        if (!window.confirm(T('uebersicht.alleLoeschen.frage', { n: objekt.geraete.length }))) return;
+        window.App.zuruecksetzen().then(function () { window.location.reload(); });
+      }
+    });
+  }
+
+  function starten() {
+    window.App.starten().then(function (zu) {
+      if (!zu.objekt) {
+        document.getElementById('huelle').innerHTML =
+          '<div class="fehlerkasten"><h2>Kein Datenstand</h2>' +
+          '<p>Es konnte nichts geladen werden. Lade die Seite neu.</p></div>';
+        return;
+      }
+      objekt = zu.objekt;
+      if (!Array.isArray(objekt.geraete)) objekt.geraete = [];
+
+      /* Gespeicherte Sprache vor dem ersten Zeichnen setzen, sonst
+         blitzt kurz die falsche auf. Ist noch keine gewaehlt, zaehlt
+         die des Browsers. */
+      var vorgabe = I.erkenne((window.navigator && window.navigator.language) || '');
+      return window.App.einstellungLesen('sprache', vorgabe).then(function (code) {
+        I.setze(code);
+        menueBauen();
+        zeichnen();
+      });
+    }).catch(function (e) {
+      document.getElementById('huelle').innerHTML =
+        '<div class="fehlerkasten"><h2>Start fehlgeschlagen</h2><p>' + esc(e.message) + '</p></div>';
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', starten);
+  } else {
+    starten();
+  }
+})();
