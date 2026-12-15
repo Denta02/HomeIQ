@@ -461,3 +461,22 @@ Kopf – curl, WebView – wird durchgelassen: dort gibt es keinen
 fremden Absender, den man aussperren könnte. Das ist keine
 Authentifizierung, sondern verhindert, dass eine fremde Seite im
 Browser deiner Nutzer dein Kontingent verbraucht.
+
+## Was ins Abbild gehört
+
+**Der Dockerfile kopiert einzelne Dateien, nicht den Ordner.** Das
+hält das Abbild klein und hält aus Versehen nichts Vertrauliches
+darin. Der Preis: eine vergessene Zeile fällt beim Bauen nicht auf.
+Das Abbild entsteht, der Container stürzt erst beim Start ab, und
+Cloud Run meldet nur, dass die Überarbeitung nicht bereit wurde.
+
+Genau das ist mit `ki.js` passiert. Der Build nach dem Merge schlug
+fehl, obwohl alle 1431 Tests grün waren – weil kein Test etwas über
+den Inhalt des Abbilds wusste.
+
+**`test/abbild.test.js` baut den Inhalt nach und startet den Server
+darin.** Kein Docker nötig, dieselbe Frage beantwortet: Er liest die
+COPY-Zeilen, legt genau diese Dateien in einen leeren Ordner, startet
+`node server.js` und fragt die Gesundheitsprüfung, die Startseite und
+ein ausgelagertes Seitenskript ab. Gegengeprüft: ohne `COPY ki.js`
+fällt der Test mit derselben Meldung, die Cloud Run gezeigt hat.

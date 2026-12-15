@@ -5,8 +5,14 @@ FROM node:20-slim
 
 # Nicht als root laufen lassen.
 WORKDIR /app
+# Jede Datei, die der Server zur Laufzeit braucht, muss hier stehen.
+# Eine vergessene Zeile fällt nicht beim Bauen auf, sondern erst,
+# wenn Cloud Run die neue Überarbeitung startet und sie nie bereit
+# wird. test/abbild.test.js baut den Inhalt dieses Abbilds nach und
+# startet den Server darin.
 COPY package.json ./
 COPY server.js ./
+COPY ki.js ./
 COPY public ./public
 
 ENV NODE_ENV=production
