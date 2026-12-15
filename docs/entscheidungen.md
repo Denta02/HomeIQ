@@ -357,3 +357,16 @@ also genau dann kaputt, wenn die Ausweichlösung hätte retten sollen.
 
 `test/umgebung.test.js` prüft das jetzt mechanisch, zusammen mit
 allem anderen, was nur im Browser schiefgehen kann.
+
+**Die Anmeldung fragt `openid email` mit ab.** Mit `drive.file` allein
+nennt Google beim Prüfen eines Tokens keine Adresse – eine
+Anmeldepflicht am KI-Endpunkt wäre damit nicht umsetzbar. Geprüft
+wird nach dem Dialog trotzdem nur `drive.file`: das ist das Recht mit
+eigenem Häkchen, das sich abwählen lässt. Würde gegen den ganzen
+Scope-String geprüft, schlüge die Anmeldung fehl, obwohl Drive
+erlaubt wurde.
+
+**Die Anmeldepflicht wird vorher gesagt, nicht hinterher.** Verlangt
+der Server ein Konto, steht an der Stelle des Scan-Knopfes der
+Anmeldeknopf – niemand soll erst eine Rechnung fotografieren und dann
+erfahren, dass es so nicht geht.

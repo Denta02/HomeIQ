@@ -148,9 +148,32 @@ Arbeitsspeicher; startet Cloud Run mehrere, zählt jede für sich und
 das Limit wirkt entsprechend lockerer.
 
 Wer die Adresse weitergibt, sollte vorher `KI_LOGIN=an` setzen.
-Dafür fehlt der Anmeldung derzeit noch das Recht `openid email`: der
-Drive-Zugriff allein nennt keine E-Mail-Adresse. Bis das ergänzt ist,
-ist das Tageslimit die einzige Bremse.
+
+### Anmeldepflicht einschalten
+
+Die Anmeldung fragt seit dieser Fassung `openid email` mit ab – ohne
+das nennt Google beim Prüfen des Tokens keine Adresse, und der Server
+könnte es keinem Konto zuordnen. Zum Einschalten:
+
+1. In der Cloud Console beim OAuth-Zustimmungsbildschirm die Rechte
+   `openid` und `.../auth/userinfo.email` zur Liste hinzufügen.
+   Beide sind von Google als unkritisch eingestuft: keine
+   Überprüfung, kein CASA-Assessment.
+2. Am Cloud-Run-Dienst setzen:
+   ```
+   KI_LOGIN=an
+   HOMEIQ_CLIENT_ID=<dieselbe Client-ID wie in den HTML-Seiten>
+   KI_KONTEN=deine@adresse.de        # leer = jedes Google-Konto
+   ```
+3. Die App zeigt den Scan-Knopf dann nur angemeldeten Nutzern; wer
+   nicht angemeldet ist, bekommt an derselben Stelle den
+   Anmeldeknopf.
+
+**Für bestehende Nutzer:** Wer sich vor dieser Fassung angemeldet
+hat, besitzt ein Token ohne `email`. Es funktioniert für Drive
+weiter, taugt aber nicht als Nachweis. Der Server antwortet dann mit
+`code: "ANMELDUNG"`, und die App bietet an derselben Stelle „Mit
+Google anmelden" an – einmal neu anmelden genügt.
 
 ### Prüfen, ob es läuft
 

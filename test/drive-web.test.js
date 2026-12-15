@@ -228,6 +228,37 @@ function bau(gisOpt, driveOpt) {
   }
 }
 
+/* ---------- Rechte der Anmeldung ---------- */
+
+/* Ohne "email" nennt Google beim Prüfen des Tokens keine Adresse,
+   und eine Anmeldepflicht am KI-Endpunkt waere nicht umsetzbar. */
+p('Scope enthaelt drive.file', DW.SCOPE.indexOf('drive.file') !== -1, true);
+p('Scope enthaelt openid', DW.SCOPE.indexOf('openid') !== -1, true);
+p('Scope enthaelt email', /(^|\s)email(\s|$)/.test(DW.SCOPE), true);
+p('Pflichtrecht ist drive.file', DW.PFLICHT_SCOPE, 'https://www.googleapis.com/auth/drive.file');
+
+/* Geprüft wird nur das Recht mit eigenem Häkchen. Gegen den ganzen
+   Scope-String geprüft, schlüge die Anmeldung fehl, obwohl Drive
+   erlaubt wurde. */
+{
+  const geprueft = [];
+  const gis = { accounts: { oauth2: {
+    initTokenClient: (e) => ({ requestAccessToken: () => e.callback({ access_token: 'tok' }) }),
+    hasGrantedAllScopes: (antwort, scope) => { geprueft.push(scope); return true; }
+  } } };
+  const d = DW.erzeuge({ clientId: 'cid', google: gis,
+    fetchFn: () => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) }),
+    sitzung: null });
+  await d.anmelden().then(() => {}, () => {});
+  p('nur drive.file geprueft', geprueft, ['https://www.googleapis.com/auth/drive.file']);
+  p('nach der Anmeldung ein Token', d.tokenLesen(), 'tok');
+  await d.abmelden();
+  p('nach dem Abmelden keins', d.tokenLesen(), null);
+}
+
+p('ohne Anmeldung kein Token',
+  DW.erzeuge({ clientId: 'cid', google: null, sitzung: null }).tokenLesen(), null);
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();

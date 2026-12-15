@@ -781,7 +781,8 @@
   /* Rechnungsscan. `kiDa` kommt vom Server – ein Knopf, der nur eine
      Fehlermeldung bringt, gehört nicht auf die Seite. */
   var kiDa = false;
-  var scan = null;        // { lauf, fehler, gelesen, datei, gewaehlt }
+  var kiLogin = false;    // verlangt der Server ein angemeldetes Konto?
+  var scan = null;        // { lauf, fehler, anmelden, gelesen, datei, gewaehlt }
   var scanGeraet = null;  // Formularstand mit den gelesenen Werten
   var HS = window.Hersteller;
   var SH = window.Selbsthilfe;
@@ -1048,8 +1049,21 @@
     if (scan && scan.fehler) {
       return '<div class="scanblock">' + kopf + datei +
         '<p class="meldung fehler">' + esc(scan.fehler) + '</p>' +
-        '<button type="button" class="knopf zart" data-rechnung-waehlen="1">' +
-        'Noch einmal versuchen</button></div>';
+        (scan.anmelden
+          ? '<button type="button" class="knopf" data-rechnung-anmelden="1">' +
+            'Mit Google anmelden</button>'
+          : '<button type="button" class="knopf zart" data-rechnung-waehlen="1">' +
+            'Noch einmal versuchen</button>') + '</div>';
+    }
+
+    /* Verlangt der Server ein Konto, wird das vorher gesagt – nicht
+       erst, nachdem jemand die Rechnung fotografiert hat. */
+    if (kiLogin && !istAngemeldet()) {
+      return '<div class="scanblock">' + kopf + datei +
+        '<p class="scanlage">Rechnungen liest HomeIQ nur für angemeldete Konten. ' +
+        'Die Anmeldung ist dieselbe wie für den Drive-Abgleich.</p>' +
+        '<button type="button" class="knopf" data-rechnung-anmelden="1">' +
+        'Mit Google anmelden</button></div>';
     }
 
     if (scan && scan.gelesen) {
@@ -1138,6 +1152,40 @@
     scanGeraet = g;
   }
 
+  function driveAdapter() {
+    return (window.App.zustand && window.App.zustand.drive) || null;
+  }
+
+  /** Das Token für den eigenen Server, oder null. */
+  function anmeldeToken() {
+    var d = driveAdapter();
+    return d && d.tokenLesen ? d.tokenLesen() : null;
+  }
+
+  function istAngemeldet() {
+    var d = driveAdapter();
+    if (!d || !d.status) return false;
+    try { return !!d.status().angemeldet; } catch (e) { return false; }
+  }
+
+  /** Meldet an und versucht danach gleich weiter. */
+  function scanAnmelden() {
+    var d = driveAdapter();
+    if (!d || !d.anmelden) {
+      scan = { fehler: 'Auf diesem Gerät ist keine Anmeldung eingerichtet.' };
+      zeichnen(); return;
+    }
+    scan = { lauf: true, gewaehlt: 0 };
+    zeichnen();
+    Promise.resolve(d.anmelden()).then(function () {
+      scan = null;
+      zeichnen();
+    }, function (e) {
+      scan = { fehler: (e && e.message) || 'Die Anmeldung wurde abgebrochen.' };
+      zeichnen();
+    });
+  }
+
   /** Datei → data:-URL, damit sie als ein Stück verschickt werden kann. */
   function alsDatenUrl(datei) {
     return new Promise(function (aufloesen, ablehnen) {
@@ -1176,9 +1224,13 @@
         scan.datei = { id: dokId, name: datei.name, mime: datei.type, groesse: datei.size };
       }
       var baustein = HS.promptBaustein ? '' : '';
+      var kopfzeilen = { 'Content-Type': 'application/json' };
+      var tok = anmeldeToken();
+      if (tok) kopfzeilen['x-id-token'] = tok;
+
       return window.fetch('api/ki', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: kopfzeilen,
         body: JSON.stringify(BL.anfrage(beides[1], baustein))
       });
     }).then(function (a) {
@@ -1189,6 +1241,9 @@
         scan.lauf = false;
         scan.fehler = (r.daten && r.daten.fehler) ||
           'Der Server konnte die Rechnung nicht lesen.';
+        /* Auch ein abgelaufenes oder zu altes Token landet hier. Dann
+           hilft nur eine neue Anmeldung, nicht ein neuer Versuch. */
+        scan.anmelden = !!(r.daten && r.daten.code === 'ANMELDUNG');
         zeichnen(); return;
       }
       var gelesen = BL.deuteAntwort(r.daten.text);
@@ -3432,6 +3487,10 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
 
+    if (e.target.closest('[data-rechnung-anmelden]')) {
+      scanAnmelden();
+      return;
+    }
     if (e.target.closest('[data-rechnung-waehlen]')) {
       var feld = document.getElementById('ge_rechnungdatei');
       if (feld) feld.click();
@@ -3745,7 +3804,8 @@
       : Promise.resolve(null)
     ).then(function (f) {
       kiDa = !!(f && f.ki && (f.kiZwecke || []).indexOf('rechnung') !== -1);
-    }, function () { kiDa = false; });
+      kiLogin = !!(f && f.kiLogin);
+    }, function () { kiDa = false; kiLogin = false; });
 
     return Promise.all([
       window.App.einstellungLesen('ansicht', 'alles'),

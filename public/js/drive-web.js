@@ -25,7 +25,21 @@
 
 'use strict';
 
-var SCOPE = 'https://www.googleapis.com/auth/drive.file';
+/**
+ * Rechte, die beim Anmelden erfragt werden.
+ *
+ * `drive.file` ist das, wofür die Anmeldung da ist: die eigene Datei
+ * im Drive des Nutzers. `openid email` kommt hinzu, damit der Server
+ * das Token einem Konto zuordnen kann – ohne das nennt Google beim
+ * Prüfen keine Adresse, und eine Anmeldepflicht am KI-Endpunkt wäre
+ * nicht umsetzbar.
+ *
+ * Geprüft wird nach dem Dialog nur `drive.file`: das ist das Recht
+ * mit eigenem Häkchen, das man abwählen kann. Die beiden anderen
+ * gehören zur Anmeldung selbst.
+ */
+var PFLICHT_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+var SCOPE = 'openid email ' + PFLICHT_SCOPE;
 var DATEINAME = 'homeiq_daten.json';
 
 function erzeugeDriveWeb(optionen) {
@@ -90,7 +104,7 @@ function erzeugeDriveWeb(optionen) {
              und ohne diese Prüfung scheitert erst der nächste
              Aufruf, mit einer Fehlermeldung, die niemand versteht. */
           var alleErteilt = gis.accounts.oauth2.hasGrantedAllScopes
-            ? gis.accounts.oauth2.hasGrantedAllScopes(antwort, scope)
+            ? gis.accounts.oauth2.hasGrantedAllScopes(antwort, PFLICHT_SCOPE)
             : true;
           if (!alleErteilt) {
             ablehnen(new Error('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.'));
@@ -143,6 +157,18 @@ function erzeugeDriveWeb(optionen) {
       try { gis.accounts.oauth2.revoke(alt, function () {}); } catch (e) { /* egal */ }
     }
     return Promise.resolve(true);
+  }
+
+  /**
+   * Das Zugriffstoken für Aufrufe an den eigenen Server.
+   *
+   * Es verlässt die App nur in Richtung `/api/ki`, wo der Server es
+   * bei Google prüft und daraus die Kontoadresse erfährt. An fremde
+   * Adressen geht es nie.
+   */
+  function tokenLesen() {
+    if (!token) token = merkeLesen('homeiq_token');
+    return token || null;
   }
 
   function status() {
@@ -303,6 +329,7 @@ function erzeugeDriveWeb(optionen) {
     sichern: sichern,
     stand: stand,
     status: status,
+    tokenLesen: tokenLesen,
     anmelden: anmelden,
     abmelden: abmelden,
     vorhanden: vorhanden,
@@ -311,7 +338,10 @@ function erzeugeDriveWeb(optionen) {
   };
 }
 
-var DriveWeb = { SCOPE: SCOPE, DATEINAME: DATEINAME, erzeuge: erzeugeDriveWeb };
+var DriveWeb = {
+  SCOPE: SCOPE, PFLICHT_SCOPE: PFLICHT_SCOPE, DATEINAME: DATEINAME,
+  erzeuge: erzeugeDriveWeb
+};
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DriveWeb;
 if (typeof window !== 'undefined') window.DriveWeb = DriveWeb;
