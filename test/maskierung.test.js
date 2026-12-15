@@ -106,7 +106,7 @@ function bau(seite, suche) {
     body: { appendChild() {} } };
 
   ['fristen', 'hersteller', 'selbsthilfe', 'intervalle', 'brennstoff', 'objekt', 'speicher',
-   'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue', 'belegleser']
+   'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue', 'belegleser', 'typenschild']
     .forEach(m => new Function('window', 'module', 'document',
       fs.readFileSync(P + 'js/' + m + '.js', 'utf8'))(win, { exports: {} }, win.document));
 

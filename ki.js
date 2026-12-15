@@ -56,7 +56,7 @@ function einstellungen(umgebung) {
 var MAX_KOERPER_BYTES = 14 * 1024 * 1024;   /* 8 MB Datei werden als base64 rund 11 MB */
 var MAX_WARTEN_MS = 45000;
 var MAX_TOKENS = 8192;
-var ERLAUBTE_ZWECKE = ['rechnung'];
+var ERLAUBTE_ZWECKE = ['rechnung', 'typenschild'];
 var ERLAUBTE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
 
 /* ================================================================

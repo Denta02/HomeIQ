@@ -47,6 +47,38 @@
   .scanposten.an b { color: var(--akzent-s); }
   .scanposten.an small { color: var(--tinte-leise); }
 
+  /* ---------- Typenschild: Felder links, Foto rechts ---------- */
+
+  .schildzeile { display: flex; gap: 14px; align-items: flex-start; }
+  /* Die Felder geben Platz ab, das Kästchen behält seine Breite.
+     min-width:0 ist nötig, sonst weigert sich ein Flex-Kind mit
+     Eingabefeldern darin zu schrumpfen. */
+  .schildfelder { flex: 1 1 auto; min-width: 0; }
+
+  .schildfoto {
+    flex: 0 0 190px; align-self: stretch;
+    background: var(--papier); border: 1px dashed var(--linie-fein);
+    border-radius: 12px; padding: 14px; text-align: center;
+  }
+  .schildfoto .scanlage { margin-bottom: 10px; }
+  .schildfoto .meldung { text-align: left; }
+  .schildbild { width: 30px; height: 30px; color: var(--stumm); margin-bottom: 8px; }
+  .schildfoto.gelesen { text-align: left; border-style: solid; border-color: var(--gruen-t); }
+  .schildliste {
+    list-style: none; margin: 0 0 10px; padding: 0;
+    font-family: var(--schmal); font-size: 12.5px; color: var(--tinte-leise);
+  }
+  .schildliste li { padding: 2px 0; border-bottom: 1px solid var(--linie-fein); }
+  .schildliste li:last-child { border-bottom: 0; }
+
+  /* Auf dem Telefon ist für zwei Spalten kein Platz. Das Foto
+     rutscht dann unter die Felder, wo es die Reihenfolge nicht
+     durcheinanderbringt. */
+  @media (max-width: 560px) {
+    .schildzeile { flex-direction: column; }
+    .schildfoto { flex: 1 1 auto; width: 100%; }
+  }
+
   /* ---------- Typenschild ---------- */
 
   .schild {
@@ -756,6 +788,7 @@
 <script src="js/client-id.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/belegleser.js"></script>
+<script src="js/typenschild.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>

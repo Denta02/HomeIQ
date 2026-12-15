@@ -480,3 +480,48 @@ COPY-Zeilen, legt genau diese Dateien in einen leeren Ordner, startet
 `node server.js` und fragt die Gesundheitsprüfung, die Startseite und
 ein ausgelagertes Seitenskript ab. Gegengeprüft: ohne `COPY ki.js`
 fällt der Test mit derselben Meldung, die Cloud Run gezeigt hat.
+
+## Typenschild fotografieren
+
+**Der Auftrag ans Modell kommt aus `hersteller.js`.** Dort steht seit
+Langem je Marke, welche Nummernarten auf dem Schild zu erwarten sind
+– bei Bosch E-Nr. und FD, bei Dell der Service-Tag – und dort steht
+auch "Rate nicht". Diese Tabelle gab es vor dem ersten Modellaufruf;
+sie war genau dafür gedacht.
+
+**Das Modell darf Nummern lesen, aber nicht bestimmen, was sie
+bedeuten.** Nennt es eine Art, die diese Marke gar nicht führt, wird
+daraus `unbekannt` mit der Beschriftung vom Schild. Lieber ein Feld,
+das man selbst einordnet, als eine Nummer unter falscher Überschrift
+– eine falsch zugeordnete FD-Nummer führt zum falschen Ersatzteil.
+
+**Was im Formular steht, gewinnt.** Wer den Hersteller selbst
+eingetippt hat, hat ihn vermutlich richtig eingetippt. Das Foto füllt
+nur, was leer ist; die Nummern ersetzen die gleichnamigen und lassen
+von Hand eingetragene stehen.
+
+**Das Kästchen steht neben den Feldern, nicht darüber.** Die Nummern
+vom Schild abzutippen ist die lästigste Stelle beim Anlegen, und das
+Foto ist der Weg daran vorbei. Wer die Felder sieht, soll im selben
+Blick sehen, dass es auch anders geht. Unter 560 px rutscht es
+darunter – für zwei Spalten ist dort kein Platz.
+
+**Im Bericht stehen die Feldnamen, nicht die Schlüssel:** "E-Nr."
+statt `e_nr`. Wer das Schild in der Hand hält, soll vergleichen
+können, ohne zu übersetzen.
+
+## Datum auf der Rechnung
+
+**Der Auftrag nennt die Beschriftungen beim Namen.** "Rechnungsdatum",
+"Belegdatum", "Bon vom", und: steht nur ein einziges Datum auf dem
+Beleg, ist das das Belegdatum. Ohne diese Hinweise ließ das Modell
+das Feld oft leer – und ohne Übergabedatum rechnet die App keine
+einzige Frist.
+
+**Vertragsschluss bleibt leer, wenn er mit der Übergabe zusammenfällt.**
+Er zählt nur dort, wo er abweicht – etwa bei Lieferung Wochen nach
+der Bestellung. Sonst stünde zweimal dasselbe im Formular.
+
+**Ein fehlendes Datum wird ausdrücklich gemeldet**, nicht nur unter
+"nicht gefunden" aufgezählt. Es ist der einzige Wert, ohne den die
+App gar nichts rechnen kann.

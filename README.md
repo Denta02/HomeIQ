@@ -22,6 +22,8 @@ public/         Alles, was der Browser und das WebView bekommen
                 Rahmen aller Seiten
     belegleser.js  Rechnungen deuten: Auftrag ans Modell, Preise und
                 Daten aus Text, Werte fürs Formular
+    typenschild.js  Typenschilder deuten; der Auftrag kommt aus
+                hersteller.js, die Zuordnung wird dort geprüft
     seite-*.js  der Code je Seite. Ausgelagert, damit die Seiten
                 ohne Inline-Script auskommen – erst dadurch wirkt
                 die Content-Security-Policy

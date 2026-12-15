@@ -71,7 +71,7 @@ function prompt(herstellerBaustein) {
     '    }',
     '  ],',
     '  "verkaeufer": "Firma auf dem Kopf der Rechnung oder null",',
-    '  "kaufdatumText": "Rechnungs- oder Bondatum, genau wie gedruckt, oder null",',
+    '  "kaufdatumText": "Datum des Belegs, genau wie gedruckt, oder null",',
     '  "lieferdatumText": "Liefer- oder Übergabedatum, falls getrennt genannt, sonst null",',
     '  "gesamtText": "Rechnungsendbetrag brutto, genau wie gedruckt, oder null",',
     '  "kaufart": "neu, gebraucht_haendler, gebraucht_privat oder null",',
@@ -94,7 +94,19 @@ function prompt(herstellerBaustein) {
     '  nennt. Die gesetzliche Gewährleistung ist keine Garantie und',
     '  gehört nicht hierher.',
     '- Ist die Rechnung an einer Stelle unleserlich, lass das Feld null',
-    '  und nenne es in "unsicher".'
+    '  und nenne es in "unsicher".',
+    '',
+    'Zum Datum:',
+    '- Das Belegdatum steht meist im Kopf und ist beschriftet mit',
+    '  "Rechnungsdatum", "Belegdatum", "Datum", "Kaufdatum", "Bon vom",',
+    '  "Rechnung vom" oder steht neben der Rechnungsnummer. Auf einem',
+    '  Kassenbon steht es oft unten, zusammen mit der Uhrzeit.',
+    '- Steht nur ein einziges Datum auf dem Beleg, ist das das',
+    '  Belegdatum. Trag es in "kaufdatumText" ein.',
+    '- "lieferdatumText" nur, wenn ein Liefer- oder Übergabetag',
+    '  ausdrücklich getrennt genannt ist. Ein Leistungszeitraum, ein',
+    '  Zahlungsziel oder ein Garantieende ist kein Lieferdatum.',
+    '- Gib das Datum mit der Jahreszahl zurück, so wie es gedruckt ist.'
   ];
   if (herstellerBaustein) {
     zeilen.push('', 'Zu den Nummern:', herstellerBaustein);
@@ -302,8 +314,13 @@ function deuteAntwort(roh) {
     return { ok: false, fehler: 'Die Antwort war kein JSON.', positionen: [], unsicher: [] };
   }
 
-  var unsicher = (Array.isArray(d.unsicher) ? d.unsicher : [])
-    .slice(0, 20).map(text).filter(Boolean);
+  /* Zwei Quellen: was das Modell selbst gemeldet hat, und was sich
+     hier nicht deuten ließ. Die eigenen Befunde stehen vorn – sie
+     sind die verlässlicheren – und begrenzt wird erst am Ende,
+     sonst sprengt ein später angehängter Hinweis die Grenze. */
+  var vomModell = (Array.isArray(d.unsicher) ? d.unsicher : [])
+    .map(text).filter(Boolean);
+  var unsicher = [];
 
   var positionen = (Array.isArray(d.positionen) ? d.positionen : [])
     .slice(0, 40)
@@ -318,8 +335,24 @@ function deuteAntwort(roh) {
 
   var kaufdatum = isoDatum(d.lieferdatumText) || isoDatum(d.kaufdatumText);
   var vertrag = isoDatum(d.kaufdatumText);
-  if (text(d.kaufdatumText) && !vertrag) unsicher.push('Datum "' + text(d.kaufdatumText) + '"');
-  /* Liegen Vertrag und Übergabe am selben Tag, genügt das eine Feld. */
+
+  /* Ein Datumstext, der sich nicht deuten ließ, und ein Beleg ganz
+     ohne Datum sind zwei verschiedene Lagen. Beide gehören gemeldet,
+     denn ohne Übergabedatum rechnet die App keine einzige Frist. */
+  if (text(d.kaufdatumText) && !vertrag) {
+    unsicher.push('Datum "' + text(d.kaufdatumText) + '" nicht gedeutet');
+  }
+  if (text(d.lieferdatumText) && !isoDatum(d.lieferdatumText)) {
+    unsicher.push('Lieferdatum "' + text(d.lieferdatumText) + '" nicht gedeutet');
+  }
+  if (!kaufdatum) {
+    unsicher.push('Kein Datum auf dem Beleg erkannt – ohne Übergabedatum ' +
+      'läuft keine Frist');
+  }
+
+  /* Liegen Vertrag und Übergabe am selben Tag, genügt das eine Feld.
+     Der Vertragsschluss zählt nur dort, wo er von der Übergabe
+     abweicht; sonst stünde zweimal dasselbe im Formular. */
   if (vertrag && vertrag === kaufdatum) vertrag = '';
 
   var gesamt = preisCent(d.gesamtText);
@@ -339,7 +372,9 @@ function deuteAntwort(roh) {
     kaufart: KAUFARTEN.indexOf(text(d.kaufart)) !== -1 ? text(d.kaufart) : '',
     garantieMonate: monate,
     garantieText: text(d.garantieText),
-    unsicher: unsicher.filter(function (x, i, a) { return a.indexOf(x) === i; })
+    unsicher: unsicher.concat(vomModell)
+      .filter(function (x, i, a) { return a.indexOf(x) === i; })
+      .slice(0, 20)
   };
 }
 
