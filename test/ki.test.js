@@ -21,6 +21,17 @@ function wirft(n, fn) {
 p('Vorgabe ist aus', KI.einstellungen({}).an, false);
 p('an schaltet ein', KI.einstellungen({ KI_AN: 'AN' }).an, true);
 p('Vorgabemodell', KI.einstellungen({}).modell, 'gemini-3.1-flash-lite');
+
+/* Die flash-lite-Modelle gibt es nur global und in den Multiregionen
+   us/eu. Eine Einzelregion als Vorgabe fuehrt zu Vertex HTTP 404
+   "Publisher model not found" – genau das ist beim ersten Ausrollen
+   passiert. */
+p('Vorgaberegion traegt das Vorgabemodell',
+  ['eu', 'us', 'global'].indexOf(KI.einstellungen({}).region) !== -1, true);
+p('Einzelregion bleibt moeglich',
+  KI.einstellungen({ KI_REGION: 'europe-west3' }).region, 'europe-west3');
+p('eu wird zur Multiregion-Adresse',
+  KI.vertexAdresse('pr', 'eu', 'm').indexOf('https://aiplatform.eu.rep.googleapis.com/'), 0);
 p('Modell aus der Umgebung', KI.einstellungen({ KI_MODELL: 'x' }).modell, 'x');
 p('Vorgabe-Tageslimit', KI.einstellungen({}).tagesLimit, 200);
 p('Unsinniges Limit faellt auf die Vorgabe',

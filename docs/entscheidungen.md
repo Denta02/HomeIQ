@@ -480,3 +480,11 @@ COPY-Zeilen, legt genau diese Dateien in einen leeren Ordner, startet
 `node server.js` und fragt die Gesundheitsprüfung, die Startseite und
 ein ausgelagertes Seitenskript ab. Gegengeprüft: ohne `COPY ki.js`
 fällt der Test mit derselben Meldung, die Cloud Run gezeigt hat.
+
+**Die Vorgaberegion ist `eu`, nicht `europe-west1`.** Die
+flash-lite-Modelle werden nur global und in den Multiregionen
+`us`/`eu` ausgeliefert. Eine Einzelregion als Vorgabe führt zu
+`Vertex HTTP 404: Publisher model not found` – was aussieht wie ein
+falscher Modellname oder eine fehlende Berechtigung, aber keines von
+beidem ist. `eu` hält die Verarbeitung dabei in der EU, was zur
+Datenschutzseite passt.
