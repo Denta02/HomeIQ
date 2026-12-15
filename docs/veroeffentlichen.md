@@ -111,3 +111,76 @@ käme daneben.
 npm start       # http://localhost:8080
 npm test
 ```
+
+## Rechnungen lesen (Gemini über Vertex AI)
+
+Der Endpunkt `/api/ki` liest Rechnungen. Er ist **standardmäßig aus**
+und wird allein über Umgebungsvariablen gesteuert – ein- und
+ausschalten geht ohne neues Abbild.
+
+### Einmalig in der Cloud Console
+
+1. In diesem Projekt die **Vertex AI API** aktivieren.
+2. Dem Dienstkonto, unter dem der Cloud-Run-Dienst läuft, die Rolle
+   **Vertex AI User** (`roles/aiplatform.user`) geben. Einen Schlüssel
+   gibt es nicht: der Dienst holt sich sein Zugriffstoken beim
+   Metadatenserver und spricht als er selbst mit Vertex.
+
+### Variablen am Cloud-Run-Dienst
+
+```
+KI_AN=an                      # ohne das bleibt /api/ki aus (503)
+KI_MODELL=gemini-3.1-flash-lite
+KI_REGION=europe-west1        # oder eu, global, …
+KI_THINKING=                  # leer, low oder high
+KI_TAGESLIMIT=200             # Anfragen pro Tag, über alle Nutzer
+KI_LOGIN=                     # "an" verlangt ein Google-Konto
+KI_KONTEN=                    # Komma-getrennte Liste erlaubter E-Mails
+HOMEIQ_CLIENT_ID=             # nötig, sobald KI_LOGIN=an
+```
+
+### Was das Tageslimit ist und was nicht
+
+Es begrenzt den Schaden, es verhindert ihn nicht. Solange `KI_LOGIN`
+aus ist, kann jeder, der die Adresse kennt, den Endpunkt benutzen –
+bis das Tageslimit greift. Gezählt wird je Instanz im
+Arbeitsspeicher; startet Cloud Run mehrere, zählt jede für sich und
+das Limit wirkt entsprechend lockerer.
+
+Wer die Adresse weitergibt, sollte vorher `KI_LOGIN=an` setzen.
+
+### Anmeldepflicht einschalten
+
+Die Anmeldung fragt seit dieser Fassung `openid email` mit ab – ohne
+das nennt Google beim Prüfen des Tokens keine Adresse, und der Server
+könnte es keinem Konto zuordnen. Zum Einschalten:
+
+1. In der Cloud Console beim OAuth-Zustimmungsbildschirm die Rechte
+   `openid` und `.../auth/userinfo.email` zur Liste hinzufügen.
+   Beide sind von Google als unkritisch eingestuft: keine
+   Überprüfung, kein CASA-Assessment.
+2. Am Cloud-Run-Dienst setzen:
+   ```
+   KI_LOGIN=an
+   HOMEIQ_CLIENT_ID=<dieselbe Client-ID wie in den HTML-Seiten>
+   KI_KONTEN=deine@adresse.de        # leer = jedes Google-Konto
+   ```
+3. Die App zeigt den Scan-Knopf dann nur angemeldeten Nutzern; wer
+   nicht angemeldet ist, bekommt an derselben Stelle den
+   Anmeldeknopf.
+
+**Für bestehende Nutzer:** Wer sich vor dieser Fassung angemeldet
+hat, besitzt ein Token ohne `email`. Es funktioniert für Drive
+weiter, taugt aber nicht als Nachweis. Der Server antwortet dann mit
+`code: "ANMELDUNG"`, und die App bietet an derselben Stelle „Mit
+Google anmelden" an – einmal neu anmelden genügt.
+
+### Prüfen, ob es läuft
+
+```
+curl https://<dienst>/api/faehigkeiten
+# {"ki":true,"kiZwecke":["rechnung"],"kiLogin":false,...}
+```
+
+Meldet `ki: false`, ist `KI_AN` nicht gesetzt. Die App zeigt den
+Scan-Knopf dann gar nicht erst an.

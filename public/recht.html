@@ -2,6 +2,11 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Dieselbe Regel wie in server.js. Hier noch einmal, weil die
+     App im Android-WebView ohne Server lädt und dort keine
+     Kopfzeile ankommt. frame-ancestors fehlt: das wirkt nur
+     als Kopfzeile, dafür sorgt der Server. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; connect-src 'self' https://oauth2.googleapis.com https://www.googleapis.com https://accounts.google.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rechtliches – HomeIQ</title>
 <link rel="stylesheet" href="css/homeiq.css">
@@ -118,18 +123,6 @@
 
 <script src="js/i18n.js"></script>
 <script src="js/menue.js"></script>
-<script>
-(function () {
-  'use strict';
-  /* Diese Seite braucht keine Daten – nur Marke und Menüknopf. Das
-     Menü selbst öffnet die Übersicht, damit hier nichts an einem
-     halben Zustand hängt. */
-  if (!window.Menue || !window.I18N) return;
-  var kopf = document.getElementById('kopf');
-  if (kopf) kopf.innerHTML = window.Menue.kopfHtml(window.I18N.t, true);
-  var auf = document.getElementById('menueAuf');
-  if (auf) auf.addEventListener('click', function () { window.location.href = 'index.html'; });
-})();
-</script>
+<script src="js/seite-recht.js"></script>
 </body>
 </html>

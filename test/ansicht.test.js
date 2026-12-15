@@ -34,18 +34,20 @@ function bau(lager) {
   const win={localStorage:{getItem:k=>k in lager?lager[k]:null,setItem:(k,v)=>{lager[k]=String(v);},removeItem:k=>{delete lager[k];}},
     location:{search:'',reload(){}},setTimeout,clearTimeout};
   win.document={readyState:'complete',getElementById:mach,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}};
-  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue']
+  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser']
     .forEach(m=>new Function('window','module','document',fs.readFileSync(P+'js/'+m+'.js','utf8'))(win,{exports:{}},win.document));
-  const html=fs.readFileSync(P+'geraeteakte.html','utf8');
-  new Function('window','document',seitenSkript(html))(win,win.document);
+  new Function('window','document',seitenSkript('geraeteakte.html'))(win,win.document);
   return {win, mach};
 }
 
 /* Die Seite enthält mehrere Inline-Blöcke (Client-ID, dann der
    App-Code). Gesucht ist der längste, nicht der erste. */
-function seitenSkript(html) {
-  const treffer = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  return treffer.sort((a, b) => b.length - a.length)[0];
+function seitenSkript(seite) {
+  /* Der Code der Seite liegt seit der Content-Security-Policy in
+     einer eigenen Datei und nicht mehr als <script> im HTML. */
+  const nach = { 'index.html': 'seite-uebersicht.js',
+                 'geraeteakte.html': 'seite-geraeteakte.js' };
+  return fs.readFileSync(P + 'js/' + nach[seite], 'utf8');
 }
 
 let ok=0,fehler=0;

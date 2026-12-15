@@ -12,7 +12,7 @@
  * Der Aufbau ist zweigeteilt:
  *
  *   gruppen(lage, t)   reine Funktion, liefert die Einträge als Daten
- *   erzeuge(...)       hängt daraus ein Fenster ins Dokument
+ *   erzeugeMenue(...)       hängt daraus ein Fenster ins Dokument
  *
  * Nur der zweite Teil braucht ein Dokument. Der erste lässt sich
  * prüfen, ohne eine Seite zu bauen – und genau dort entscheidet
@@ -381,7 +381,7 @@ function fenster(dok) {
   return { zeige: zeige, schliessen: schliessen, istOffen: istOffen };
 }
 
-function erzeuge(einst) {
+function erzeugeMenue(einst) {
   var o = einst || {};
   var dok = o.dokument || (typeof document !== 'undefined' ? document : null);
   var app = o.app;
@@ -573,7 +573,7 @@ var Menue = {
   blattHtml: blattHtml,
   haushalteHtml: haushalteHtml,
   haushaltMarkup: haushaltMarkup,
-  erzeuge: erzeuge
+  erzeuge: erzeugeMenue
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Menue;

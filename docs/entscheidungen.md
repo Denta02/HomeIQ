@@ -296,3 +296,168 @@ erscheint "Diesen Haushalt löschen" deshalb erst ab zwei.
 **Das Plus sitzt neben dem Namen, nicht in der Knopfreihe.** Es gehört
 zum Haushalt. Sichtbar sind 26 px; ein unsichtbares `::after` macht
 daraus ein Ziel von 38 px, ohne den Kopf auseinanderzuziehen.
+
+## Rechnungen lesen
+
+**Der Schlüssel fehlt, weil es keinen gibt.** Auf Cloud Run holt der
+Dienst sein Zugriffstoken beim Metadatenserver und spricht als sein
+eigenes Dienstkonto mit Vertex. Dadurch braucht `server.js` keine
+einzige Abhängigkeit – das Projekt bleibt ohne Build-Schritt – und es
+existiert kein Geheimnis, das irgendwo liegen und auslaufen könnte.
+VehicleIQ nimmt `google-auth-library`; hier genügt ein HTTP-Aufruf.
+
+**Das Modell rechnet nicht.** Es gibt zurück, was auf der Rechnung
+steht – "1.899,00 €", "15.08.2026" –, und `belegleser.js` rechnet
+daraus Cent und ISO-Datum. Ein Modell, das selbst `189900` bilden
+soll, verrechnet sich irgendwann um eine Null, und das fällt niemandem
+auf. Umgekehrt ist ein Parser prüfbar: 48 der Tests tun nichts
+anderes.
+
+**Zweideutiges bleibt leer.** `1,9` könnte 1,90 oder 19 sein,
+`08/15/2026` ist je nach Land der 15. August oder der 8. Mai. Beides
+wird verweigert und als unsicher gemeldet, statt geraten. Ein falsches
+Kaufdatum verschiebt jede Frist am Gerät.
+
+**Bei mehreren Geräten auf einer Rechnung wird gefragt.** Der teuerste
+Posten ist nicht zwangsläufig der gemeinte. Die Auswahl steht über dem
+Formular und baut es bei jedem Wechsel neu auf.
+
+**Die Datei wird vor dem Lesen abgelegt.** Scheitert das Modell, ist
+der Beleg trotzdem da – von beidem ist er das Wertvollere.
+
+**Nichts wird gespeichert, bevor der Mensch speichert.** Das Ergebnis
+füllt das Formular, mehr nicht. Darüber steht, was übernommen wurde,
+was nicht gefunden wurde und was nachzusehen ist.
+
+**Der Knopf erscheint nur, wenn der Server es kann.** Die Seite fragt
+beim Start `/api/faehigkeiten`. Ein Knopf, der nur eine Fehlermeldung
+bringt, gehört nicht auf die Seite.
+
+**Der Endpunkt nimmt nur data:-URLs.** Eine freie Adresse im Bildfeld
+wäre ein Weg, diesen Server beliebige Seiten abrufen zu lassen –
+einschließlich des Metadatenservers, der die Zugriffstoken ausgibt.
+
+## Globale Namen
+
+**Jedes Modul trägt seinen Modulnamen in der Fabrik.** Im Browser
+liegen alle Skripte im selben globalen Raum; zwei Dateien mit
+derselben Bezeichnung auf oberster Ebene überschreiben einander
+lautlos, zuletzt geladen gewinnt. Unter Node passiert das nicht, weil
+jede Datei ihren eigenen Bereich hat – deshalb konnte kein Test es
+sehen.
+
+Gefunden wurde es beim Einbau des Rechnungsscans: `belegleser.js` und
+`selbsthilfe.js` hatten beide ein `KATEGORIEN`, und das Lesen brach
+mit "KATEGORIEN.join is not a function" ab. Die Suche danach förderte
+einen zweiten, schlimmeren Fall zutage: `belege.js` und `speicher.js`
+hatten beide ein `speicherImRam`, und beide riefen es zur Laufzeit
+auf. Fällt IndexedDB aus, hätte der Belegspeicher die Ausweichlösung
+aus `speicher.js` bekommen – mit einer völlig anderen Schnittstelle,
+also genau dann kaputt, wenn die Ausweichlösung hätte retten sollen.
+
+`test/umgebung.test.js` prüft das jetzt mechanisch, zusammen mit
+allem anderen, was nur im Browser schiefgehen kann.
+
+**Die Anmeldung fragt `openid email` mit ab.** Mit `drive.file` allein
+nennt Google beim Prüfen eines Tokens keine Adresse – eine
+Anmeldepflicht am KI-Endpunkt wäre damit nicht umsetzbar. Geprüft
+wird nach dem Dialog trotzdem nur `drive.file`: das ist das Recht mit
+eigenem Häkchen, das sich abwählen lässt. Würde gegen den ganzen
+Scope-String geprüft, schlüge die Anmeldung fehl, obwohl Drive
+erlaubt wurde.
+
+**Die Anmeldepflicht wird vorher gesagt, nicht hinterher.** Verlangt
+der Server ein Konto, steht an der Stelle des Scan-Knopfes der
+Anmeldeknopf – niemand soll erst eine Rechnung fotografieren und dann
+erfahren, dass es so nicht geht.
+
+## Eingaben absichern
+
+**Maskiert wird beim Anzeigen, nicht beim Speichern.** Die Daten
+kommen aus mehreren Richtungen: getippt, aus einer Rechnung gelesen,
+über den Drive-Abgleich von einem anderen Gerät. Wer am Eingang
+säubert, sichert nur einen Eingang. Deshalb geht alles, was in die
+Seite geschrieben wird, durch `esc()`, und die Daten bleiben
+unverändert, wie sie sind.
+
+**`esc()` kennt das Schema einer Adresse nicht.** Es maskiert spitze
+Klammern und Anführungszeichen – `javascript:…` übersteht es
+unbeschadet und wird zu einem Link, der beim Klick Code ausführt.
+Genau dieser Fall lag vor: `adresseOrdnen()` wies ihn beim direkten
+Bearbeiten ab, aber das große Geräteformular schrieb das Feld
+ungeprüft weg, und angezeigt wurde es ohnehin roh. Jetzt prüft
+`sichereAdresse()` unmittelbar vor dem Anzeigen, und das Formular
+prüft wie der Direkteintrag. Steht dort etwas anderes als http(s),
+erscheint der Wert als Text statt als Link – verschweigen wäre
+schlechter, dann wunderte man sich, wo der Verweis hin ist.
+
+**Das Modell darf nur Text liefern, keine Entscheidungen.** Kategorie
+und Kaufart kommen aus einer festen Liste; was nicht darin steht,
+wird verworfen. Preise und Daten rechnet `belegleser.js`, nicht das
+Modell. Eine Rechnung, in die jemand Anweisungen für das Modell
+hineingeschrieben hat, kann damit höchstens erreichen, dass in einem
+Textfeld etwas Falsches steht – und das sieht man, bevor man
+speichert.
+
+**Der Preis wird abgelehnt, wenn nicht nur eine Zahl dasteht.** Alle
+anderen Zeichen wegzuwerfen war bequem und falsch: aus
+"ca. 1.899,00 EUR (UVP 2.199,00)" wurde ein Betrag von
+1.899.002.199,00 €, und aus einer Zeile mit eingeschmuggeltem Text
+irgendeine Zahl. Beides sah im Formular aus wie ein gelesener Preis.
+
+**Felder aus der Antwort sind auf 300 Zeichen begrenzt**, Positionen
+auf 40, Nummern auf 12. Kein Angriff auf die Seite, aber sonst füllt
+eine entgleiste Antwort den lokalen Speicher.
+
+**Auf dem Server gibt es keine Shell.** Kein `child_process`, kein
+`eval`, kein `new Function`; die Antwort des Modells wird mit
+`JSON.parse` gelesen. Es gibt keinen Weg von einer Eingabe zu einem
+Kommando, weil es keine Stelle gibt, die Kommandos ausführt.
+
+**`test/maskierung.test.js` zeichnet beide Seiten mit Angriffszeichen
+in jedem Feld** und sieht das Ergebnis an. Geprüft wird, was
+herauskommt, nicht wie es geschrieben wurde. Dazu eine Gegenprobe,
+dass überhaupt gezeichnet wurde: ohne sie hätte eine Fehlerseite den
+Test bestanden, denn in ihr steht keine Nutzlast.
+
+## Zweite Verteidigungslinie: Content-Security-Policy
+
+**Der Code jeder Seite liegt in einer eigenen Datei.** Er stand
+früher als `<script>` im HTML. Ausgelagert ist er, weil
+`script-src 'self'` sonst nicht ginge: mit `'unsafe-inline'` liefe
+eingeschleustes `<script>` genauso wie der eigene Code, und die
+ganze Zeile wäre Zierde. Das ging ohne Umbau, weil die Seiten keine
+Inline-Eventhandler benutzen – `onclick=` kommt in keinem der
+Markup-Strings vor, alles läuft über `addEventListener`.
+
+**Gemessen, nicht angenommen.** Mit Policy: eingeschleustes
+Inline-Script läuft nicht, ein `onerror`-Handler läuft nicht, der
+Browser meldet vier Blockaden. Ohne Policy – auf einer Kopie
+geprüft – laufen beide durch. Alle drei Seiten zeichnen unter der
+Policy ohne einen einzigen Verstoß.
+
+**`connect-src` ist die eigentliche Fessel.** Selbst wenn ein
+Angreifer Code zur Ausführung brächte, dürfte der die Daten
+nirgendwohin schicken: erlaubt sind nur der eigene Server und
+Google für Anmeldung und Drive.
+
+**`style-src` erlaubt Inline-CSS.** Die Fristbalken setzen ihre
+Breite als `style`-Attribut. Inline-CSS kann keinen Code ausführen;
+das ist die kleinere Lockerung, und sie hier zu schließen hieße,
+Hunderte berechneter Breiten über Klassen abzubilden.
+
+**Die Regel steht zweimal: als Kopfzeile und als `<meta>`.** Im
+Android-WebView lädt die App ohne Server, dort kommt keine Kopfzeile
+an. `frame-ancestors` fehlt im Meta-Tag, weil es dort wirkungslos
+ist – dafür sorgt der Server.
+
+**HSTS nur in der Cloud.** Lokal würde es den Entwicklungsserver
+unerreichbar machen, sobald der Browser es sich gemerkt hat. Erkannt
+wird das an `K_REVISION`, das Cloud Run selbst setzt.
+
+**`/api/ki` prüft den Ursprung.** Schickt ein Browser eine Anfrage
+von einer fremden Seite, steht das im `Origin`-Kopf. Ohne diesen
+Kopf – curl, WebView – wird durchgelassen: dort gibt es keinen
+fremden Absender, den man aussperren könnte. Das ist keine
+Authentifizierung, sondern verhindert, dass eine fremde Seite im
+Browser deiner Nutzer dein Kontingent verbraucht.

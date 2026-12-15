@@ -18,7 +18,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+const KI = require('./ki.js');
+
 const WURZEL = path.join(__dirname, 'public');
+const ki = KI.erzeuge();
 const PORT = Number(process.env.PORT) || 8080;
 
 const TYPEN = {
@@ -36,12 +39,90 @@ const TYPEN = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+/* ================================================================
+ * Schutzkopfzeilen
+ * ================================================================ */
+
+/**
+ * Was die Seite laden und tun darf.
+ *
+ * Das ist die zweite Verteidigungslinie. Die erste ist, dass alles
+ * maskiert wird, was in die Seite geschrieben wird. Hält die einmal
+ * nicht, sorgt diese Zeile dafür, dass eingeschleustes Script gar
+ * nicht erst läuft: `script-src 'self'` erlaubt nur Dateien von
+ * diesem Server, kein Inline-Script und kein eval.
+ *
+ * Deshalb liegt der Code jeder Seite in einer eigenen Datei. Mit
+ * 'unsafe-inline' wäre die ganze Zeile wirkungslos – dann liefe
+ * eingeschleustes <script> genauso wie das eigene.
+ *
+ * Im Einzelnen:
+ *   default-src 'self'   alles andere nur von hier
+ *   script-src           dazu Google Identity Services für die
+ *                        Drive-Anmeldung
+ *   connect-src          wohin die Seite Anfragen schicken darf:
+ *                        der eigene Server, Google für Anmeldung
+ *                        und Drive. Sonst nichts – ein
+ *                        eingeschleustes Script könnte die Daten
+ *                        nirgendwohin senden
+ *   img-src data: blob:  die gescannte Rechnung wird als data:-URL
+ *                        angezeigt, Belege aus IndexedDB als blob:
+ *   style-src unsafe-inline  die Fristbalken setzen ihre Breite als
+ *                        style-Attribut. Inline-CSS kann keinen Code
+ *                        ausführen; das ist die kleinere Lockerung
+ *   object-src 'none'    keine Plugins
+ *   base-uri 'none'      niemand kann die Basis-Adresse verbiegen
+ *                        und damit alle relativen Pfade umlenken
+ *   form-action 'none'   es gibt kein Formular, das absendet
+ *   frame-ancestors      niemand darf die App in einen Rahmen
+ *                        stecken und Klicks abfangen
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://accounts.google.com https://apis.google.com",
+  "connect-src 'self' https://oauth2.googleapis.com https://www.googleapis.com " +
+    "https://accounts.google.com",
+  "img-src 'self' data: blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "media-src 'self' blob:",
+  "frame-src https://accounts.google.com",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+const SCHUTZ = {
+  'Content-Security-Policy': CSP,
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  /* Für Browser, die frame-ancestors noch nicht kennen. */
+  'X-Frame-Options': 'DENY',
+  /* Die App braucht nichts davon. Was nicht erlaubt ist, kann auch
+     nicht versehentlich erfragt werden. */
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin'
+};
+
+function mitSchutz(kopf) {
+  const alle = Object.assign({}, SCHUTZ, kopf);
+  /* HSTS nur, wo wirklich über HTTPS ausgeliefert wird. Lokal würde
+     es den Entwicklungsserver unerreichbar machen, sobald der
+     Browser es sich einmal gemerkt hat. */
+  if (process.env.K_REVISION) {
+    alle['Strict-Transport-Security'] = 'max-age=15552000';
+  }
+  return alle;
+}
+
 function antwortJson(antwort, status, daten) {
   const text = JSON.stringify(daten);
-  antwort.writeHead(status, {
+  antwort.writeHead(status, mitSchutz({
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(text)
-  });
+  }));
   antwort.end(text);
 }
 
@@ -66,16 +147,19 @@ function gesundheit(antwort) {
  * danach, statt Endpunkte zu raten, die es nicht gibt.
  */
 function faehigkeiten(antwort) {
+  const k = ki.zustand();
   antwortJson(antwort, 200, {
-    ki: Boolean(process.env.GROQ_API_KEY),
-    pro: Boolean(process.env.FIRESTORE_AKTIV),
+    ki: k.an,
+    kiZwecke: k.zwecke,
+    kiLogin: k.login,
     version: process.env.K_REVISION || 'lokal'
   });
 }
 
 const ENDPUNKTE = {
   '/api/gesundheit': gesundheit,
-  '/api/faehigkeiten': faehigkeiten
+  '/api/faehigkeiten': faehigkeiten,
+  '/api/ki': (antwort, anfrage) => ki.bearbeite(antwort, anfrage)
 };
 
 /* ================================================================
@@ -87,26 +171,25 @@ function dateiAusliefern(pfad, antwort) {
      heraus. */
   const datei = path.resolve(WURZEL, '.' + pfad);
   if (!datei.startsWith(WURZEL)) {
-    antwort.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    antwort.writeHead(403, mitSchutz({ 'Content-Type': 'text/plain; charset=utf-8' }));
     antwort.end('Verboten');
     return;
   }
 
   fs.readFile(datei, (fehler, inhalt) => {
     if (fehler) {
-      antwort.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      antwort.writeHead(404, mitSchutz({ 'Content-Type': 'text/plain; charset=utf-8' }));
       antwort.end('Nicht gefunden: ' + pfad);
       return;
     }
     const endung = path.extname(datei).toLowerCase();
     const istSeite = endung === '.html' || endung === '.js';
-    antwort.writeHead(200, {
+    antwort.writeHead(200, mitSchutz({
       'Content-Type': TYPEN[endung] || 'application/octet-stream',
       /* Seiten und Module nicht zwischenspeichern, sonst sehen
          Nutzer nach einem Deploy noch den alten Stand. */
-      'Cache-Control': istSeite ? 'no-cache, must-revalidate' : 'public, max-age=31536000',
-      'X-Content-Type-Options': 'nosniff'
-    });
+      'Cache-Control': istSeite ? 'no-cache, must-revalidate' : 'public, max-age=31536000'
+    }));
     antwort.end(inhalt);
   });
 }
@@ -120,7 +203,7 @@ const server = http.createServer((anfrage, antwort) => {
   try {
     pfad = decodeURIComponent((anfrage.url || '/').split('?')[0]);
   } catch (e) {
-    antwort.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    antwort.writeHead(400, mitSchutz({ 'Content-Type': 'text/plain; charset=utf-8' }));
     antwort.end('Ungültige Adresse');
     return;
   }
@@ -148,4 +231,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, WURZEL };
+module.exports = { server, WURZEL, CSP, SCHUTZ, mitSchutz };

@@ -25,18 +25,45 @@
 
 'use strict';
 
-var SCOPE = 'https://www.googleapis.com/auth/drive.file';
+/**
+ * Rechte, die beim Anmelden erfragt werden.
+ *
+ * `drive.file` ist das, wofür die Anmeldung da ist: die eigene Datei
+ * im Drive des Nutzers. `openid email` kommt hinzu, damit der Server
+ * das Token einem Konto zuordnen kann – ohne das nennt Google beim
+ * Prüfen keine Adresse, und eine Anmeldepflicht am KI-Endpunkt wäre
+ * nicht umsetzbar.
+ *
+ * Geprüft wird nach dem Dialog nur `drive.file`: das ist das Recht
+ * mit eigenem Häkchen, das man abwählen kann. Die beiden anderen
+ * gehören zur Anmeldung selbst.
+ */
+var PFLICHT_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+var SCOPE = 'openid email ' + PFLICHT_SCOPE;
 var DATEINAME = 'homeiq_daten.json';
 
-function erzeuge(optionen) {
+function erzeugeDriveWeb(optionen) {
   var o = optionen || {};
   var clientId = o.clientId || '';
   var scope = o.scope || SCOPE;
   var dateiname = o.dateiname || DATEINAME;
 
-  var gis = o.google !== undefined
-    ? o.google
-    : (typeof window !== 'undefined' ? window.google : null);
+  /**
+   * Google Identity Services wird mit `async` geladen und ist beim
+   * Start der App oft noch nicht da. Deshalb wird `window.google`
+   * bei jedem Zugriff frisch gelesen statt einmal festgehalten –
+   * sonst bliebe der Adapter für die ganze Sitzung "nicht
+   * verfügbar", nur weil das Skript ein paar Millisekunden später
+   * fertig war.
+   *
+   * Ein hereingereichtes `google` gewinnt, auch wenn es null ist:
+   * so lässt sich im Test das Fehlen nachstellen.
+   */
+  var gisFest = o.google;
+  function gisHolen() {
+    if (gisFest !== undefined) return gisFest;
+    return (typeof window !== 'undefined') ? window.google : null;
+  }
   var hole = o.fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
   var jetzt = o.jetzt || function () { return Date.now(); };
 
@@ -59,7 +86,8 @@ function erzeuge(optionen) {
   var konto = null;
 
   function vorhanden() {
-    return !!(clientId && gis && gis.accounts && gis.accounts.oauth2 && hole);
+    var g = gisHolen();
+    return !!(clientId && g && g.accounts && g.accounts.oauth2 && hole);
   }
 
   /* ---------- Anmeldung ---------- */
@@ -78,7 +106,7 @@ function erzeuge(optionen) {
     }
 
     return new Promise(function (aufloesen, ablehnen) {
-      var klient = gis.accounts.oauth2.initTokenClient({
+      var klient = gisHolen().accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: scope,
         prompt: still ? 'none' : (erzwingeAuswahl ? 'select_account' : ''),
@@ -89,8 +117,8 @@ function erzeuge(optionen) {
              weglassen. Dann ist das Token gültig, aber wertlos –
              und ohne diese Prüfung scheitert erst der nächste
              Aufruf, mit einer Fehlermeldung, die niemand versteht. */
-          var alleErteilt = gis.accounts.oauth2.hasGrantedAllScopes
-            ? gis.accounts.oauth2.hasGrantedAllScopes(antwort, scope)
+          var alleErteilt = gisHolen().accounts.oauth2.hasGrantedAllScopes
+            ? gisHolen().accounts.oauth2.hasGrantedAllScopes(antwort, PFLICHT_SCOPE)
             : true;
           if (!alleErteilt) {
             ablehnen(new Error('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.'));
@@ -139,10 +167,23 @@ function erzeuge(optionen) {
     konto = null;
     merkeLoeschen('homeiq_token');
     merkeLoeschen('homeiq_konto');
-    if (alt && gis && gis.accounts && gis.accounts.oauth2 && gis.accounts.oauth2.revoke) {
-      try { gis.accounts.oauth2.revoke(alt, function () {}); } catch (e) { /* egal */ }
+    var g = gisHolen();
+    if (alt && g && g.accounts && g.accounts.oauth2 && g.accounts.oauth2.revoke) {
+      try { g.accounts.oauth2.revoke(alt, function () {}); } catch (e) { /* egal */ }
     }
     return Promise.resolve(true);
+  }
+
+  /**
+   * Das Zugriffstoken für Aufrufe an den eigenen Server.
+   *
+   * Es verlässt die App nur in Richtung `/api/ki`, wo der Server es
+   * bei Google prüft und daraus die Kontoadresse erfährt. An fremde
+   * Adressen geht es nie.
+   */
+  function tokenLesen() {
+    if (!token) token = merkeLesen('homeiq_token');
+    return token || null;
   }
 
   function status() {
@@ -303,6 +344,7 @@ function erzeuge(optionen) {
     sichern: sichern,
     stand: stand,
     status: status,
+    tokenLesen: tokenLesen,
     anmelden: anmelden,
     abmelden: abmelden,
     vorhanden: vorhanden,
@@ -311,7 +353,10 @@ function erzeuge(optionen) {
   };
 }
 
-var DriveWeb = { SCOPE: SCOPE, DATEINAME: DATEINAME, erzeuge: erzeuge };
+var DriveWeb = {
+  SCOPE: SCOPE, PFLICHT_SCOPE: PFLICHT_SCOPE, DATEINAME: DATEINAME,
+  erzeuge: erzeugeDriveWeb
+};
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DriveWeb;
 if (typeof window !== 'undefined') window.DriveWeb = DriveWeb;

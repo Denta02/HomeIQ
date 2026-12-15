@@ -189,8 +189,15 @@ p('kein unterer Rand am Body',
 /* ---------- 9. Marke ---------- */
 
 seiten.forEach(s => {
+  /* Der Seitencode liegt seit der Content-Security-Policy neben der
+     Seite, also wird dort mitgesucht. */
+  const codeDatei = { 'index.html': 'seite-uebersicht.js',
+                      'geraeteakte.html': 'seite-geraeteakte.js',
+                      'recht.html': 'seite-recht.js' }[s.name];
+  const code = codeDatei && fs.existsSync(path.join(P, 'js', codeDatei))
+    ? fs.readFileSync(path.join(P, 'js', codeDatei), 'utf8') : '';
   p(s.name + ': Marke im Kopf',
-    /Menue\.kopfHtml|schalenkopf/.test(s.inhalt), true);
+    /Menue\.kopfHtml|schalenkopf/.test(s.inhalt + code), true);
   p(s.name + ': Symbol eingebunden',
     /<link rel="icon" href="img\/logo\.svg"/.test(s.inhalt), true);
 });

@@ -17,8 +17,12 @@ let ok = 0, fehler = 0;
 const p = (n, i, s) => { if (JSON.stringify(i) === JSON.stringify(s)) ok++;
   else { fehler++; console.log('FEHLER: ' + n + '\n  ist:  ' + JSON.stringify(i) + '\n  soll: ' + JSON.stringify(s)); } };
 
-function seitenSkript(h) {
-  return [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).sort((a, b) => b.length - a.length)[0];
+function seitenSkript(seite) {
+  /* Der Code der Seite liegt seit der Content-Security-Policy in
+     einer eigenen Datei und nicht mehr als <script> im HTML. */
+  const nach = { 'index.html': 'seite-uebersicht.js',
+                 'geraeteakte.html': 'seite-geraeteakte.js' };
+  return fs.readFileSync(P + 'js/' + nach[seite], 'utf8');
 }
 
 function bau(modus, anpassen) {
@@ -61,12 +65,12 @@ function bau(modus, anpassen) {
     addEventListener(art, fn) { (horcher[art] = horcher[art] || []).push(fn); } };
 
   ['fristen', 'hersteller', 'selbsthilfe', 'intervalle', 'brennstoff', 'objekt',
-   'speicher', 'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue']
+   'speicher', 'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue', 'belegleser']
     .forEach(m => new Function('window', 'module', 'document',
       fs.readFileSync(P + 'js/' + m + '.js', 'utf8'))(win, { exports: {} }, win.document));
 
   new Function('window', 'document',
-    seitenSkript(fs.readFileSync(P + 'geraeteakte.html', 'utf8')))(win, win.document);
+    seitenSkript('geraeteakte.html'))(win, win.document);
 
   /* Klick auf ein Element, das bestimmte data-Attribute trägt.
      `weitere` bildet die zusätzlichen Attribute nach, etwa data-id –

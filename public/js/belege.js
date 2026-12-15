@@ -32,7 +32,12 @@ var LAGER = 'dateien';
    als ein verlorener. */
 var WARNUNG_AB_BYTES = 8 * 1024 * 1024;
 
-function speicherImRam() {
+/* Jede Datei liegt im Browser im selben globalen Raum. Zwei Module
+   mit derselben Bezeichnung auf oberster Ebene überschreiben
+   einander, und zwar still – zuletzt geladen gewinnt. Deshalb trägt
+   jede Fabrik hier ihren Modulnamen. Der Test "umgebung" wacht
+   darüber. */
+function belegeImRam() {
   var daten = {};
   return {
     _art: 'ram',
@@ -109,7 +114,7 @@ function speicherInIdb(db) {
  * Baut den Belegspeicher auf. Liefert ein Promise, weil IndexedDB
  * asynchron geöffnet wird.
  */
-function erzeuge(optionen) {
+function erzeugeBelege(optionen) {
   var o = optionen || {};
   var idb = o.indexedDB !== undefined
     ? o.indexedDB
@@ -232,22 +237,22 @@ function erzeuge(optionen) {
   }
 
   if (!idb) {
-    return Promise.resolve(mitSpeicher(speicherImRam(), false));
+    return Promise.resolve(mitSpeicher(belegeImRam(), false));
   }
 
   return datenbankOeffnen(idb)
     .then(function (db) { return mitSpeicher(speicherInIdb(db), true); })
     .catch(function (e) {
       letzterFehler = e.message;
-      return mitSpeicher(speicherImRam(), false);
+      return mitSpeicher(belegeImRam(), false);
     });
 }
 
 var Belege = {
   DB_NAME: DB_NAME,
   WARNUNG_AB_BYTES: WARNUNG_AB_BYTES,
-  speicherImRam: speicherImRam,
-  erzeuge: erzeuge
+  speicherImRam: belegeImRam,
+  erzeuge: erzeugeBelege
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Belege;
