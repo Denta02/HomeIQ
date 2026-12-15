@@ -48,9 +48,22 @@ function erzeugeDriveWeb(optionen) {
   var scope = o.scope || SCOPE;
   var dateiname = o.dateiname || DATEINAME;
 
-  var gis = o.google !== undefined
-    ? o.google
-    : (typeof window !== 'undefined' ? window.google : null);
+  /**
+   * Google Identity Services wird mit `async` geladen und ist beim
+   * Start der App oft noch nicht da. Deshalb wird `window.google`
+   * bei jedem Zugriff frisch gelesen statt einmal festgehalten –
+   * sonst bliebe der Adapter für die ganze Sitzung "nicht
+   * verfügbar", nur weil das Skript ein paar Millisekunden später
+   * fertig war.
+   *
+   * Ein hereingereichtes `google` gewinnt, auch wenn es null ist:
+   * so lässt sich im Test das Fehlen nachstellen.
+   */
+  var gisFest = o.google;
+  function gisHolen() {
+    if (gisFest !== undefined) return gisFest;
+    return (typeof window !== 'undefined') ? window.google : null;
+  }
   var hole = o.fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
   var jetzt = o.jetzt || function () { return Date.now(); };
 
@@ -73,7 +86,8 @@ function erzeugeDriveWeb(optionen) {
   var konto = null;
 
   function vorhanden() {
-    return !!(clientId && gis && gis.accounts && gis.accounts.oauth2 && hole);
+    var g = gisHolen();
+    return !!(clientId && g && g.accounts && g.accounts.oauth2 && hole);
   }
 
   /* ---------- Anmeldung ---------- */
@@ -92,7 +106,7 @@ function erzeugeDriveWeb(optionen) {
     }
 
     return new Promise(function (aufloesen, ablehnen) {
-      var klient = gis.accounts.oauth2.initTokenClient({
+      var klient = gisHolen().accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: scope,
         prompt: still ? 'none' : (erzwingeAuswahl ? 'select_account' : ''),
@@ -103,8 +117,8 @@ function erzeugeDriveWeb(optionen) {
              weglassen. Dann ist das Token gültig, aber wertlos –
              und ohne diese Prüfung scheitert erst der nächste
              Aufruf, mit einer Fehlermeldung, die niemand versteht. */
-          var alleErteilt = gis.accounts.oauth2.hasGrantedAllScopes
-            ? gis.accounts.oauth2.hasGrantedAllScopes(antwort, PFLICHT_SCOPE)
+          var alleErteilt = gisHolen().accounts.oauth2.hasGrantedAllScopes
+            ? gisHolen().accounts.oauth2.hasGrantedAllScopes(antwort, PFLICHT_SCOPE)
             : true;
           if (!alleErteilt) {
             ablehnen(new Error('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.'));
@@ -153,8 +167,9 @@ function erzeugeDriveWeb(optionen) {
     konto = null;
     merkeLoeschen('homeiq_token');
     merkeLoeschen('homeiq_konto');
-    if (alt && gis && gis.accounts && gis.accounts.oauth2 && gis.accounts.oauth2.revoke) {
-      try { gis.accounts.oauth2.revoke(alt, function () {}); } catch (e) { /* egal */ }
+    var g = gisHolen();
+    if (alt && g && g.accounts && g.accounts.oauth2 && g.accounts.oauth2.revoke) {
+      try { g.accounts.oauth2.revoke(alt, function () {}); } catch (e) { /* egal */ }
     }
     return Promise.resolve(true);
   }

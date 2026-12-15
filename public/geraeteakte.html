@@ -747,6 +747,12 @@
 
 <!-- Client-ID der Cloud Console eintragen, dann läuft der
      Drive-Abgleich auch im Browser. Leer = nur lokal. -->
+<!-- Google Identity Services für die Drive-Anmeldung. Wird nur
+     gebraucht, wenn in js/client-id.js eine Client-ID steht;
+     ohne sie bleibt der Abgleich lokal und dieses Skript
+     ungenutzt. async: die Seite wartet nicht darauf, und
+     drive-web.js liest window.google bei jedem Zugriff frisch. -->
+<script src="https://accounts.google.com/gsi/client" async></script>
 <script src="js/client-id.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/belegleser.js"></script>

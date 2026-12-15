@@ -96,6 +96,12 @@ const seiten = fs.readdirSync(SEITEN).filter(n => n.endsWith('.html'));
 seiten.forEach(seite => {
   const inhalt = fs.readFileSync(path.join(SEITEN, seite), 'utf8');
   const quellen = [...inhalt.matchAll(/<script src="js\/([\w.-]+)"><\/script>/g)].map(t => t[1]);
+
+  /* Fremde Skripte nur von Google, und nur die Anmeldung. Jede
+     weitere Adresse hier wäre Code von außen in der eigenen Seite. */
+  const fremd = [...inhalt.matchAll(/<script src="(https?:\/\/[^"]+)"/g)].map(t => t[1]);
+  p(seite + ': fremde Skripte nur von Google',
+    fremd.filter(u => u !== 'https://accounts.google.com/gsi/client'), []);
   const fehlend = quellen.filter(q => dateien.indexOf(q) === -1);
   p(seite + ': lädt nur vorhandene Module', fehlend, []);
 
