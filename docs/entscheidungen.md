@@ -370,3 +370,52 @@ erlaubt wurde.
 der Server ein Konto, steht an der Stelle des Scan-Knopfes der
 Anmeldeknopf – niemand soll erst eine Rechnung fotografieren und dann
 erfahren, dass es so nicht geht.
+
+## Eingaben absichern
+
+**Maskiert wird beim Anzeigen, nicht beim Speichern.** Die Daten
+kommen aus mehreren Richtungen: getippt, aus einer Rechnung gelesen,
+über den Drive-Abgleich von einem anderen Gerät. Wer am Eingang
+säubert, sichert nur einen Eingang. Deshalb geht alles, was in die
+Seite geschrieben wird, durch `esc()`, und die Daten bleiben
+unverändert, wie sie sind.
+
+**`esc()` kennt das Schema einer Adresse nicht.** Es maskiert spitze
+Klammern und Anführungszeichen – `javascript:…` übersteht es
+unbeschadet und wird zu einem Link, der beim Klick Code ausführt.
+Genau dieser Fall lag vor: `adresseOrdnen()` wies ihn beim direkten
+Bearbeiten ab, aber das große Geräteformular schrieb das Feld
+ungeprüft weg, und angezeigt wurde es ohnehin roh. Jetzt prüft
+`sichereAdresse()` unmittelbar vor dem Anzeigen, und das Formular
+prüft wie der Direkteintrag. Steht dort etwas anderes als http(s),
+erscheint der Wert als Text statt als Link – verschweigen wäre
+schlechter, dann wunderte man sich, wo der Verweis hin ist.
+
+**Das Modell darf nur Text liefern, keine Entscheidungen.** Kategorie
+und Kaufart kommen aus einer festen Liste; was nicht darin steht,
+wird verworfen. Preise und Daten rechnet `belegleser.js`, nicht das
+Modell. Eine Rechnung, in die jemand Anweisungen für das Modell
+hineingeschrieben hat, kann damit höchstens erreichen, dass in einem
+Textfeld etwas Falsches steht – und das sieht man, bevor man
+speichert.
+
+**Der Preis wird abgelehnt, wenn nicht nur eine Zahl dasteht.** Alle
+anderen Zeichen wegzuwerfen war bequem und falsch: aus
+"ca. 1.899,00 EUR (UVP 2.199,00)" wurde ein Betrag von
+1.899.002.199,00 €, und aus einer Zeile mit eingeschmuggeltem Text
+irgendeine Zahl. Beides sah im Formular aus wie ein gelesener Preis.
+
+**Felder aus der Antwort sind auf 300 Zeichen begrenzt**, Positionen
+auf 40, Nummern auf 12. Kein Angriff auf die Seite, aber sonst füllt
+eine entgleiste Antwort den lokalen Speicher.
+
+**Auf dem Server gibt es keine Shell.** Kein `child_process`, kein
+`eval`, kein `new Function`; die Antwort des Modells wird mit
+`JSON.parse` gelesen. Es gibt keinen Weg von einer Eingabe zu einem
+Kommando, weil es keine Stelle gibt, die Kommandos ausführt.
+
+**`test/maskierung.test.js` zeichnet beide Seiten mit Angriffszeichen
+in jedem Feld** und sieht das Ergebnis an. Geprüft wird, was
+herauskommt, nicht wie es geschrieben wurde. Dazu eine Gegenprobe,
+dass überhaupt gezeichnet wurde: ohne sie hätte eine Fehlerseite den
+Test bestanden, denn in ihr steht keine Nutzlast.

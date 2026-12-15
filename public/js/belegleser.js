@@ -127,6 +127,10 @@ function anfrage(datenUrl, herstellerBaustein) {
  * 2. Zahlen und Daten aus Text
  * ================================================================ */
 
+/* Ein Betrag und sonst nichts: mit Tausendertrennung oder ohne,
+   mit hoechstens vier Nachkommastellen. */
+var BETRAG_RE = /^-?(?:\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,4})?|\d+(?:[.,]\d{1,4})?)$/;
+
 /**
  * Preis in Cent aus dem gedruckten Text.
  *
@@ -135,13 +139,23 @@ function anfrage(datenUrl, herstellerBaustein) {
  * dem letzten Trennzeichen – stehen danach genau zwei Ziffern, ist es
  * das Komma. Sonst ist es ein Tausenderpunkt.
  *
+ * Was nach dem Abziehen der Währung nicht nur noch eine Zahl ist,
+ * wird abgelehnt. Einfach alle anderen Zeichen wegzuwerfen wäre
+ * bequem und falsch: aus "ca. 1.899,00 (UVP 2.199,00)" würde sonst
+ * ein Betrag von 1.891.899,00 Euro, und aus einer Zeile, in die
+ * jemand Text geschmuggelt hat, irgendeine Zahl. Beides sähe im
+ * Formular aus wie ein gelesener Preis.
+ *
  * Liefert null, wenn sich nichts Eindeutiges ergibt. Lieber ein
  * leeres Feld als ein falscher Betrag.
  */
 function preisCent(text) {
   if (text === null || text === undefined) return null;
-  var s = String(text).replace(/\s| | /g, '');
-  s = s.replace(/[^\d.,-]/g, '');
+  var s = String(text).replace(/[\u00A0\u202F]/g, ' ').trim();
+  s = s.replace(/\b(?:EUR|USD|CHF|GBP|eur|usd|chf|gbp)\b/g, '');
+  s = s.replace(/[\u20AC$\u00A3]/g, '').trim();
+  if (!BETRAG_RE.test(s)) return null;
+  s = s.replace(/\s/g, '');
   if (!s || !/\d/.test(s)) return null;
 
   var negativ = /^-/.test(s);
@@ -229,10 +243,17 @@ function pruefeDatum(jahr, monat, tag) {
  * 3. Die Antwort deuten
  * ================================================================ */
 
+/* Was aus der Antwort kommt, landet im Formular und später im
+   Speicher. Ein Feld von einem Megabyte ist kein Angriff auf die
+   Seite, würde aber den lokalen Speicher zumüllen. 300 Zeichen sind
+   mehr, als auf einer Rechnungszeile steht. */
+var MAX_FELD = 300;
+
 function text(x) {
   if (x === null || x === undefined) return '';
   var s = String(x).trim();
-  return (s === 'null' || s === 'undefined') ? '' : s;
+  if (s === 'null' || s === 'undefined') return '';
+  return s.length > MAX_FELD ? s.slice(0, MAX_FELD) : s;
 }
 
 /** Schneidet JSON aus einer Antwort, die noch Text drumherum hat. */
@@ -259,6 +280,7 @@ function position(roh) {
     preisCent: preisCent(p.preisText),
     menge: Number.isFinite(p.menge) && p.menge > 0 ? Math.floor(p.menge) : 1,
     nummern: nummern
+      .slice(0, 12)
       .map(function (n) { return { art: text(n && n.art) || 'seriennummer', wert: text(n && n.wert) }; })
       .filter(function (n) { return n.wert; })
   };
@@ -281,9 +303,10 @@ function deuteAntwort(roh) {
   }
 
   var unsicher = (Array.isArray(d.unsicher) ? d.unsicher : [])
-    .map(text).filter(Boolean);
+    .slice(0, 20).map(text).filter(Boolean);
 
   var positionen = (Array.isArray(d.positionen) ? d.positionen : [])
+    .slice(0, 40)
     .map(position)
     .filter(function (p) { return p.bezeichnung || p.hersteller || p.modell; });
 
@@ -387,6 +410,7 @@ function bericht(gelesen, felder) {
 var Belegleser = {
   ZWECK: ZWECK,
   MAX_BYTES: MAX_BYTES,
+  MAX_FELD: MAX_FELD,
   ERLAUBTE_TYPEN: ERLAUBTE_TYPEN,
   KATEGORIEN: GERAETE_KATEGORIEN,
   KAUFARTEN: KAUFARTEN,

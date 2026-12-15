@@ -1354,7 +1354,9 @@
         preisCent: preis === null ? (vorlage.kauf ? vorlage.kauf.preisCent : 0) : preis,
         belegDokumentId: vorlage.kauf ? vorlage.kauf.belegDokumentId : null
       },
-      handbuch: { url: wertVon('ge_handbuch'),
+      /* Dasselbe Prüfen wie beim direkten Bearbeiten: sonst käme
+         über dieses Feld herein, was dort abgewiesen wird. */
+      handbuch: { url: adresseOrdnen(wertVon('ge_handbuch')).url || '',
                   quelle: (vorlage.handbuch && vorlage.handbuch.quelle) || '',
                   dokumentId: (vorlage.handbuch && vorlage.handbuch.dokumentId) || null },
       /* Angehängtes wird unverändert übernommen. */
@@ -2757,6 +2759,26 @@
    * sich Schadcode ausführen ließe, werden abgewiesen: der Verweis
    * landet später in einem anklickbaren Link.
    */
+  /**
+   * Was als href in die Seite darf.
+   *
+   * `esc()` maskiert spitze Klammern und Anführungszeichen, aber
+   * nicht das Schema: `javascript:…` übersteht es unbeschadet und
+   * wird zu einem Link, der beim Klick Code ausführt.
+   *
+   * `adresseOrdnen()` weist so etwas beim Eingeben ab – aber eine
+   * Adresse kann auch anders hereinkommen: über den Drive-Abgleich
+   * von einem anderen Gerät, aus einem älteren Stand oder aus einer
+   * Datei, die jemand selbst geschrieben hat. Darum wird hier noch
+   * einmal geprüft, unmittelbar vor dem Anzeigen. Eine Prüfung am
+   * Eingang allein schützt nur den Eingang.
+   */
+  function sichereAdresse(eingabe) {
+    var t = String(eingabe == null ? '' : eingabe).trim();
+    if (!t) return '';
+    return /^https?:\/\//i.test(t) ? t : '';
+  }
+
   function adresseOrdnen(eingabe) {
     var t = String(eingabe == null ? '' : eingabe).trim();
     if (!t) return { url: '' };
@@ -3010,9 +3032,16 @@
       teile.push('<button type="button" class="handbuchoeffnen" data-beleg-oeffnen="' +
         esc(doku.id) + '">' + esc(doku.dateiname || 'Datei') + ' öffnen</button>');
     }
-    if (url) {
-      teile.push('<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
+    var sicher = sichereAdresse(url);
+    if (sicher) {
+      teile.push('<a href="' + esc(sicher) + '" target="_blank" rel="noopener noreferrer">' +
         'beim Hersteller</a>');
+    } else if (url) {
+      /* Die Adresse ist da, taugt aber nicht als Link. Verschweigen
+         wäre schlechter: dann wunderte man sich, wo der Verweis hin
+         ist. */
+      teile.push('<span class="zusatz">Hinterlegter Verweis ist keine ' +
+        'Internetadresse: ' + esc(url) + '</span>');
     }
     teile.push(direkt('handbuch', (doku || url) ? 'Verweis ändern' : ''));
 

@@ -20,6 +20,17 @@ p('leer bleibt null', B.preisCent(''), null);
 p('Text ohne Zahl', B.preisCent('kostenlos'), null);
 p('Null Euro', B.preisCent('0,00'), 0);
 
+/* Was nicht nur eine Zahl ist, wird abgelehnt. Alle anderen Zeichen
+   wegzuwerfen wäre bequem und falsch: aus den Ziffern im Fremdtext
+   entstünde ein Betrag, der im Formular aussieht wie gelesen. */
+p('Text um die Zahl herum wird abgelehnt', B.preisCent('ca. 1.899,00 EUR (UVP 2.199,00)'), null);
+p('eingeschmuggelter Text wird abgelehnt',
+  B.preisCent('<img src=x onerror="a=1"> 1.899,00'), null);
+p('zwei Betraege werden abgelehnt', B.preisCent('1.899,00 / 2.199,00'), null);
+p('Zahl mit Einheit wird abgelehnt', B.preisCent('1899 Stück'), null);
+p('englische Tausendertrennung geht', B.preisCent('1,234,567'), 123456700);
+p('grosser Betrag geht', B.preisCent('12.345.678,90'), 1234567890);
+
 /* Eine Nachkommastelle ist zweideutig: 1,9 könnte 1,90 oder 19 sein,
    je nachdem ob da ein Komma oder ein abgeschnittener Punkt steht. */
 p('eine Nachkommastelle wird verweigert', B.preisCent('1,9'), null);
@@ -164,6 +175,33 @@ p('zwei Positionen angeboten', mehrere.positionen.length, 2);
 p('zweite waehlbar', B.nachFormular(mehrere, 1).ge_name, 'Trockner');
 p('Index daneben stuerzt nicht', B.nachFormular(mehrere, 99).ge_name, '');
 p('ohne Ergebnis leer', B.nachFormular(null, 0), {});
+
+/* ---------- Grenzen gegen aufgeblaehte Antworten ---------- */
+
+/* Eine Antwort mit riesigen Feldern ist kein Angriff auf die Seite,
+   wuerde aber den lokalen Speicher zumuellen. */
+const riesig = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: 'x'.repeat(5000), hersteller: 'y'.repeat(5000),
+                 nummern: Array.from({length: 50}, (_, i) => ({ art: 'n', wert: 'w' + i })) }],
+  verkaeufer: 'z'.repeat(5000),
+  unsicher: Array.from({length: 100}, (_, i) => 'u' + i)
+}));
+p('Feld gekuerzt', riesig.positionen[0].bezeichnung.length, B.MAX_FELD);
+p('Verkaeufer gekuerzt', riesig.verkaeufer.length, B.MAX_FELD);
+p('Nummern begrenzt', riesig.positionen[0].nummern.length, 12);
+p('Unsicher-Liste begrenzt', riesig.unsicher.length <= 20, true);
+p('viele Positionen begrenzt',
+  B.deuteAntwort(JSON.stringify({ positionen:
+    Array.from({length: 200}, (_, i) => ({ bezeichnung: 'G' + i })) })).positionen.length, 40);
+
+/* Was in den Feldern steht, bleibt Text – maskiert wird beim
+   Anzeigen, nicht beim Lesen. Hier wird nur geprueft, dass der Wert
+   unveraendert durchkommt und nicht etwa teilweise verschwindet. */
+const spitz = B.deuteAntwort(JSON.stringify({
+  positionen: [{ bezeichnung: '<img src=x onerror="a=1">Waschmaschine' }] }));
+p('spitze Klammern bleiben Text',
+  spitz.positionen[0].bezeichnung.indexOf('<img src=x') , 0);
+p('Preis daneben bleibt leer', spitz.positionen[0].preisCent, null);
 
 /* ---------- Dateitypen ---------- */
 
