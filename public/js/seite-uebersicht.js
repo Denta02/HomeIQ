@@ -18,6 +18,10 @@
     return;
   }
   var F = window.Fristen, BR = window.Brennstoff, OB = window.Objekt;
+
+  /* Unter so vielen Geräten findet man ohne Suche schneller. */
+  var SUCHE_AB = 6;
+  var suchText = '';
   var I = window.I18N;
   /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
      darum darf die Funktion hier allein stehen. */
@@ -135,8 +139,25 @@
 
   /* ---------- Geräte ---------- */
 
+  /**
+   * Die sichtbaren Geräte – gefiltert, wenn im Suchfeld etwas steht.
+   *
+   * Nur die Liste wird gefiltert. Brennpunkt, Bilanz und Agenda
+   * zeigen weiter den ganzen Haushalt: Eine Frist, die abläuft,
+   * läuft auch dann ab, wenn man gerade nach etwas anderem sucht.
+   */
+  function sichtbareGeraete() {
+    return OB.suche(objekt.geraete, suchText);
+  }
+
   function geraeteListe(liste) {
-    return '<ul class="geraete">' + objekt.geraete.map(function (g) {
+    var treffer = sichtbareGeraete();
+    if (!treffer.length) {
+      return '<p class="suchleer">' + esc(T('uebersicht.suche.nichts')) +
+        ' <button type="button" class="verweis" id="sucheLeeren">' +
+        esc(T('uebersicht.suche.leeren')) + '</button></p>';
+    }
+    return '<ul class="geraete">' + treffer.map(function (g) {
       var eigene = OB.fuerGeraet(liste, g.id);
       var z = OB.zusammenfassung(eigene);
 
@@ -187,10 +208,40 @@
     }).join('') + '</ul>' + alleLoeschen();
   }
 
+  /** Die Überschrift zählt mit, sobald gefiltert wird. */
+  function geraeteKopf() {
+    var alle = objekt.geraete.length;
+    var treffer = sichtbareGeraete().length;
+    return esc(suchText
+      ? T('uebersicht.geraete.gefunden', { treffer: treffer, n: alle })
+      : T('uebersicht.geraete', { n: alle }));
+  }
+
+  /**
+   * Das Suchfeld, links vom Plus.
+   *
+   * Bei einem oder zwei Geräten gibt es nichts zu suchen; das Feld
+   * erscheint erst, wenn die Liste lang genug wird, um unübersichtlich
+   * zu sein. Es bleibt sichtbar, solange etwas darin steht – sonst
+   * verschwände es unter der Hand, sobald die Suche alles wegfiltert.
+   */
+  function suchFeld() {
+    if (objekt.geraete.length < SUCHE_AB && !suchText) return '';
+    return '<input type="search" id="geraetSuche" class="suchfeld" ' +
+      'autocomplete="off" spellcheck="false" ' +
+      'placeholder="' + esc(T('uebersicht.suche')) + '" ' +
+      'aria-label="' + esc(T('uebersicht.suche')) + '" ' +
+      'value="' + esc(suchText) + '">';
+  }
+
   /* Zerstörendes gehört ans Ende, nicht neben das Plus. */
   function alleLoeschen() {
     var n = objekt.geraete.length;
     if (!n) return '';
+    /* Unter einer gefilterten Liste stünde ein Knopf, der "alle 12
+       löschen" sagt, während drei Geräte dastehen. Solange gesucht
+       wird, gibt es ihn nicht. */
+    if (suchText) return '';
     if (!alleFrage) {
       return '<div class="listenfuss">' +
         '<button type="button" class="weg" id="alleFrage">' +
@@ -285,11 +336,11 @@
 
       (leer
         ? leererAnfang()
-        : '<div class="abschnitt"><h2>' +
-            esc(T('uebersicht.geraete', { n: objekt.geraete.length })) + '</h2>' +
+        : '<div class="abschnitt"><h2 id="geraeteKopf">' + geraeteKopf() + '</h2>' +
+          '<div class="abschnittrechts">' + suchFeld() +
           '<a class="plus" href="geraeteakte.html?neu=1"><span class="zeichen">+</span>' +
-            esc(T('knopf.geraet')) + '</a></div>' +
-          geraeteListe(liste) + agenda(liste)) +
+            esc(T('knopf.geraet')) + '</a></div></div>' +
+          '<div id="geraeteliste">' + geraeteListe(liste) + '</div>' + agenda(liste)) +
 
       (leer ? ''
         : '<div class="stichtag"><label for="stichtag">' + esc(T('uebersicht.stichtag')) + '</label>' +
@@ -301,15 +352,30 @@
     verdrahten();
   }
 
-  function verdrahten() {
-    var auf = document.getElementById('menueAuf');
-    if (auf) auf.addEventListener('click', function () { menue.oeffnen(); });
+  /**
+   * Zeichnet Liste und Überschrift neu, sonst nichts.
+   *
+   * Der Rest der Seite bleibt stehen, vor allem das Suchfeld selbst
+   * samt Schreibmarke – wer tippt, soll weitertippen können.
+   */
+  function listeAuffrischen() {
+    var fristen = OB.alleFristen(objekt, stichtagStand, F);
+    var kasten = document.getElementById('geraeteliste');
+    if (kasten) kasten.innerHTML = geraeteListe(fristen);
+    var kopf = document.getElementById('geraeteKopf');
+    if (kopf) kopf.innerHTML = geraeteKopf();
+    verdrahteListe();
+  }
 
-    var st = document.getElementById('stichtag');
-    if (st) st.addEventListener('change', zeichnen);
-
-    var mehr = document.getElementById('mehr');
-    if (mehr) mehr.addEventListener('toggle', function () { alleOffen = mehr.open; });
+  /** Die Griffe, die in der Liste stecken und mit ihr neu entstehen. */
+  function verdrahteListe() {
+    var sl = document.getElementById('sucheLeeren');
+    if (sl) sl.addEventListener('click', function () {
+      suchText = '';
+      var feld = document.getElementById('geraetSuche');
+      if (feld) { feld.value = ''; feld.focus(); }
+      listeAuffrischen();
+    });
 
     var af = document.getElementById('alleFrage');
     if (af) af.addEventListener('click', function () { alleFrage = true; zeichnen(); });
@@ -325,6 +391,35 @@
       window.App.speichern();
       zeichnen();
     });
+  }
+
+  function verdrahten() {
+    var auf = document.getElementById('menueAuf');
+    if (auf) auf.addEventListener('click', function () { menue.oeffnen(); });
+
+    var st = document.getElementById('stichtag');
+    if (st) st.addEventListener('change', zeichnen);
+
+    var mehr = document.getElementById('mehr');
+    if (mehr) mehr.addEventListener('toggle', function () { alleOffen = mehr.open; });
+
+    verdrahteListe();
+
+    var su = document.getElementById('geraetSuche');
+    if (su) {
+      /* Nach jeder Eingabe, nicht erst beim Verlassen des Feldes.
+         Neu gezeichnet wird nur die Liste – zeichnen() würde das
+         Feld ersetzen und damit den Schreibplatz verlieren, mitten
+         im Wort. */
+      su.addEventListener('input', function () {
+        suchText = su.value;
+        listeAuffrischen();
+      });
+      su.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !su.value) return;
+        su.value = ''; suchText = ''; listeAuffrischen();
+      });
+    }
 
     var hh = document.getElementById('haushalte');
     if (hh) hh.addEventListener('click', function () { menue.haushalteOeffnen(); });

@@ -65,7 +65,16 @@ function einstellungen(umgebung) {
 var MAX_KOERPER_BYTES = 14 * 1024 * 1024;   /* 8 MB Datei werden als base64 rund 11 MB */
 var MAX_WARTEN_MS = 45000;
 var MAX_TOKENS = 8192;
-var ERLAUBTE_ZWECKE = ['rechnung', 'typenschild'];
+/* Oben geladen, nicht beim ersten Aufruf: Fehlt die Datei im
+   Abbild, soll der Dienst gar nicht erst starten. Ein Fehler, der
+   sich bis zur ersten Suche versteckt, fällt dem Menschen auf und
+   nicht dem Bau. */
+var HANDBUCH = require('./public/js/handbuch.js');
+
+var ERLAUBTE_ZWECKE = ['rechnung', 'typenschild', 'handbuch'];
+
+/* Zwecke, die keine Datei mitschicken, sondern eine Frage stellen. */
+var TEXT_ZWECKE = ['handbuch'];
 var ERLAUBTE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
 
 /* ================================================================
@@ -213,6 +222,21 @@ function pruefeKoerper(roh) {
     return { ok: false, status: 400, fehler: 'Es wurde nichts zum Lesen geschickt.' };
   }
 
+  /* Die Handbuchsuche schickt eine Frage, keine Datei. Für sie gilt
+     die Dateiprüfung nicht – aber auch nichts Mitgeschicktes: Ein
+     Bild an dieser Stelle wäre ein Weg, die Prüfung zu umgehen. */
+  if (TEXT_ZWECKE.indexOf(String(body.zweck)) !== -1) {
+    var hatDatei = body.messages.some(function (m) {
+      return Array.isArray(m.content) && m.content.some(function (t) {
+        return t && t.type === 'image_url';
+      });
+    });
+    if (hatDatei) {
+      return { ok: false, status: 400, fehler: 'Zu diesem Zweck gehört keine Datei.' };
+    }
+    return { ok: true, body: body };
+  }
+
   var bilder = 0;
   for (var i = 0; i < body.messages.length; i++) {
     var inhalt = body.messages[i].content;
@@ -236,6 +260,160 @@ function pruefeKoerper(roh) {
   }
 
   return { ok: true, body: body };
+}
+
+/* ================================================================
+ * 3b. Fremde Adressen
+ * ================================================================ */
+
+/**
+ * Darf der Server diese Adresse abrufen?
+ *
+ * Diese Funktion ist der Grund, warum das Handbuch-Suchen überhaupt
+ * vertretbar ist. Der Dienst läuft auf Cloud Run, und dort liegt
+ * unter 169.254.169.254 der Metadatendienst, der auf Zuruf ein
+ * Zugriffstoken für das ganze Projekt herausgibt – genau das Token,
+ * mit dem wir Vertex aufrufen. Eine Adresse, die ein Modell
+ * vorschlägt oder auf die eine Weiterleitung zeigt, ist eine
+ * Adresse von außen. Sie darf nirgendwohin zeigen, wo etwas steht,
+ * das niemand von außen sehen soll.
+ *
+ * Darum eine Erlaubnisliste statt einer Verbotsliste: nur https,
+ * nur ein Name mit Punkt, keine Adresse aus einem der privaten
+ * Bereiche. Was nicht eindeutig draußen ist, gilt als drinnen.
+ */
+var VERBOTENE_NAMEN = [
+  'metadata.google.internal', 'metadata', 'localhost', 'localhost.localdomain'
+];
+
+function istPrivateAdresse(wirt) {
+  var h = String(wirt || '').toLowerCase().replace(/^\[|\]$/g, '');
+
+  /* IPv6: alles außer global routbar ist uns zu nah. */
+  if (h.indexOf(':') !== -1) {
+    if (h === '::1' || h === '::') return true;
+    if (/^f[cd]/.test(h)) return true;        // fc00::/7, eindeutig lokal
+    if (/^fe[89ab]/.test(h)) return true;     // fe80::/10, link-local
+    if (/^::ffff:/.test(h)) return istPrivateAdresse(h.replace(/^::ffff:/, ''));
+    return false;
+  }
+
+  var t = h.split('.');
+  if (t.length !== 4 || !t.every(function (x) { return /^\d{1,3}$/.test(x); })) return false;
+  var z = t.map(Number);
+  if (z.some(function (x) { return x > 255; })) return true;   // Unsinn: lieber nein
+
+  if (z[0] === 0 || z[0] === 10 || z[0] === 127) return true;
+  if (z[0] === 169 && z[1] === 254) return true;               // der Metadatendienst
+  if (z[0] === 172 && z[1] >= 16 && z[1] <= 31) return true;
+  if (z[0] === 192 && z[1] === 168) return true;
+  if (z[0] === 100 && z[1] >= 64 && z[1] <= 127) return true;  // Carrier-NAT
+  if (z[0] >= 224) return true;                                // Multicast, reserviert
+  return false;
+}
+
+function sichereZieladresse(roh) {
+  var adr;
+  try { adr = new URL(String(roh || '')); }
+  catch (e) { return null; }
+
+  if (adr.protocol !== 'https:') return null;
+  if (adr.username || adr.password) return null;
+  if (adr.port && adr.port !== '443') return null;
+
+  var wirt = adr.hostname.toLowerCase();
+  if (!wirt) return null;
+  if (VERBOTENE_NAMEN.indexOf(wirt) !== -1) return null;
+  /* Ein Name ohne Punkt ist ein Name aus dem eigenen Netz. */
+  if (wirt.indexOf('.') === -1 && wirt.indexOf(':') === -1) return null;
+  if (/\.(internal|local|localdomain|home|lan)$/.test(wirt)) return null;
+  if (istPrivateAdresse(wirt)) return null;
+
+  return adr.toString();
+}
+
+/* Wie oft einer Weiterleitung gefolgt wird, und wie lange insgesamt
+   auf eine fremde Seite gewartet wird. Beides knapp: Ein Handbuch,
+   das nach acht Sekunden noch nicht antwortet, hilft niemandem. */
+var MAX_SPRUENGE = 4;
+var ZIEL_FRIST_MS = 8000;
+
+/**
+ * Löst den Namen auf und prüft, wo er wirklich hinzeigt.
+ *
+ * Der Namensfilter allein genügt nicht: `handbuecher.example` darf
+ * laut Name, kann aber auf 169.254.169.254 zeigen. Zwischen dieser
+ * Prüfung und dem Verbindungsaufbau liegt ein Zeitfenster, in dem
+ * sich die Antwort des Namensdienstes ändern könnte – das lässt
+ * sich ohne eigenen Verbindungsaufbau nicht schließen. Was bleibt,
+ * trägt der Umstand, dass an diese Adressen nichts Vertrauliches
+ * geht: keine Anmeldedaten, keine Kekse, kein Metadaten-Kopf. Googles
+ * Metadatendienst antwortet ohne diesen Kopf grundsätzlich nicht.
+ */
+function zeigtNachDraussen(wirt, aufloesen) {
+  var dns = aufloesen || function (name) {
+    return require('dns').promises.lookup(name, { all: true });
+  };
+  return Promise.resolve()
+    .then(function () { return dns(wirt); })
+    .then(function (treffer) {
+      var liste = Array.isArray(treffer) ? treffer : [treffer];
+      if (!liste.length) return false;
+      return liste.every(function (t) {
+        return !istPrivateAdresse(t && t.address ? t.address : t);
+      });
+    })
+    .catch(function () { return false; });
+}
+
+/**
+ * Folgt einer Adresse und sagt, was dort liegt.
+ *
+ * Weiterleitungen werden Schritt für Schritt geprüft, nicht blind
+ * verfolgt: Die erste Adresse mag harmlos sein und die zweite nicht.
+ * Erst HEAD, weil das nichts herunterlädt; wer HEAD nicht kann,
+ * bekommt ein GET über das erste Byte.
+ */
+function verfolge(start, hole, aufloesen) {
+  var ruf = hole || function (u, o) { return fetch(u, o); };
+  var adresse = sichereZieladresse(start);
+  var gesprungen = 0;
+
+  function schritt(wie) {
+    if (!adresse) return Promise.resolve({ ok: false, grund: 'adresse' });
+    var wirt = new URL(adresse).hostname;
+    return zeigtNachDraussen(wirt, aufloesen).then(function (draussen) {
+      if (!draussen) return { ok: false, grund: 'intern' };
+      var abbruch = typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(ZIEL_FRIST_MS) : undefined;
+      return ruf(adresse, {
+        method: wie,
+        redirect: 'manual',
+        signal: abbruch,
+        headers: wie === 'GET' ? { Range: 'bytes=0-0' } : {}
+      }).then(function (a) {
+        var ort = a.headers && a.headers.get ? a.headers.get('location') : null;
+        if (a.status >= 300 && a.status < 400 && ort) {
+          if (gesprungen >= MAX_SPRUENGE) return { ok: false, grund: 'zu viele Weiterleitungen' };
+          gesprungen += 1;
+          adresse = sichereZieladresse(new URL(ort, adresse).toString());
+          return schritt('HEAD');
+        }
+        if ((a.status === 405 || a.status === 501) && wie === 'HEAD') return schritt('GET');
+        return {
+          ok: a.status >= 200 && a.status < 300,
+          status: a.status,
+          adresse: adresse,
+          typ: (a.headers && a.headers.get ? a.headers.get('content-type') : '') || '',
+          bytes: Number((a.headers && a.headers.get ? a.headers.get('content-length') : 0) || 0)
+        };
+      });
+    }).catch(function (e) {
+      return { ok: false, grund: e && e.name === 'TimeoutError' ? 'zeit' : 'nicht erreichbar' };
+    });
+  }
+
+  return schritt('HEAD');
 }
 
 /* ================================================================
@@ -389,7 +567,12 @@ function frageVertex(body, einst, werkzeug) {
   var meta = werkzeug.metadaten;
   var umgewandelt = nachGemini(body.messages);
 
-  var generationConfig = { maxOutputTokens: MAX_TOKENS, responseMimeType: 'application/json' };
+  /* Mit eingeschalteter Suche verträgt sich kein erzwungenes JSON:
+     Die Antwort ist Fließtext, und was zählt, steht ohnehin in den
+     Belegen daneben. */
+  var sucht = TEXT_ZWECKE.indexOf(String(body.zweck)) !== -1;
+  var generationConfig = { maxOutputTokens: MAX_TOKENS };
+  if (!sucht) generationConfig.responseMimeType = 'application/json';
   if (Number.isFinite(body.temperature)) {
     generationConfig.temperature = Math.min(Math.max(body.temperature, 0), 2);
   }
@@ -397,6 +580,7 @@ function frageVertex(body, einst, werkzeug) {
 
   var anfrage = { contents: umgewandelt.contents, generationConfig: generationConfig };
   if (umgewandelt.system.length) anfrage.systemInstruction = { parts: umgewandelt.system };
+  if (sucht) anfrage.tools = [{ googleSearch: {} }];
 
   return Promise.all([meta.projektId(), meta.zugriffToken()]).then(function (beides) {
     var url = vertexAdresse(beides[0], einst.region, einst.modell);
@@ -422,13 +606,57 @@ function frageVertex(body, einst, werkzeug) {
           var grund = (r.daten && r.daten.error && r.daten.error.message) || 'ohne Text';
           throw new Error('Vertex HTTP ' + r.status + ': ' + grund);
         }
-        return { text: antwortText(r.daten), modell: einst.modell };
+        if (!sucht) return { text: antwortText(r.daten), modell: einst.modell };
+        /* Bei der Suche darf der Text leer bleiben – es zählen die
+           Belege. Ein "nichts gefunden" ist eine Antwort. */
+        var text = '';
+        try { text = antwortText(r.daten); } catch (e) { text = ''; }
+        return pruefeFunde(r.daten, werkzeug).then(function (funde) {
+          return { text: text, funde: funde, modell: einst.modell };
+        });
       })
       .catch(function (e) {
         if (zeitgeber) clearTimeout(zeitgeber);
         throw e;
       });
   });
+}
+
+/**
+ * Macht aus Suchbelegen geprüfte Funde.
+ *
+ * Jeder Beleg ist eine Weiterleitung auf Googles Suchdienst, die
+ * nach kurzer Zeit verfällt – gespeichert wäre sie wertlos. Also
+ * wird ihr gefolgt, bis die echte Adresse dasteht, und die wird
+ * abgerufen: Antwortet sie? Ist es eine PDF oder eine Seite? Wie
+ * groß? Damit steht am Ende nicht, was das Modell vermutet, sondern
+ * was tatsächlich dort liegt.
+ *
+ * Alle Belege gleichzeitig, aber höchstens eine Handvoll: Die
+ * Wartezeit des Menschen ist die Wartezeit des langsamsten Servers,
+ * und mehr als ein paar Vorschläge liest ohnehin niemand.
+ */
+var MAX_BELEGE = 6;
+
+function pruefeFunde(roh, werkzeug) {
+  var HB = werkzeug.handbuch || HANDBUCH;
+  var kandidaten = HB.kandidatenAus(roh).slice(0, MAX_BELEGE);
+  if (!kandidaten.length) return Promise.resolve([]);
+
+  return Promise.all(kandidaten.map(function (k) {
+    return verfolge(k.adresse, werkzeug.hole, werkzeug.aufloesen)
+      .then(function (e) {
+        return {
+          ok: !!e.ok,
+          adresse: e.adresse || '',
+          typ: e.typ || '',
+          bytes: e.bytes || 0,
+          status: e.status || 0,
+          titel: k.titel,
+          grund: e.grund || ''
+        };
+      });
+  }));
 }
 
 /* ================================================================
@@ -537,6 +765,14 @@ module.exports = {
   MAX_KOERPER_BYTES: MAX_KOERPER_BYTES,
   ERLAUBTE_ZWECKE: ERLAUBTE_ZWECKE,
   ERLAUBTE_MIMES: ERLAUBTE_MIMES,
+  TEXT_ZWECKE: TEXT_ZWECKE,
+  istPrivateAdresse: istPrivateAdresse,
+  sichereZieladresse: sichereZieladresse,
+  zeigtNachDraussen: zeigtNachDraussen,
+  verfolge: verfolge,
+  pruefeFunde: pruefeFunde,
+  MAX_BELEGE: MAX_BELEGE,
+  MAX_SPRUENGE: MAX_SPRUENGE,
   einstellungen: einstellungen,
   zaehler: zaehler,
   absenderVon: absenderVon,

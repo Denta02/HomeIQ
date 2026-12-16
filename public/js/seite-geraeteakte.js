@@ -38,6 +38,7 @@
   var scanGeraet = null;  // Formularstand mit den gelesenen Werten
   var TS = window.Typenschild;
   var UE = window.Uebernahme;
+  var HB = window.Handbuch;
   var HS = window.Hersteller;
   var SH = window.Selbsthilfe;
   var IV = window.Intervalle;
@@ -568,6 +569,128 @@
     });
   }
 
+  /* ---------- Handbuch suchen ---------- */
+
+  /**
+   * Lässt die Anleitung zum Gerät suchen.
+   *
+   * Der Unterschied zu "einen Link erzeugen" liegt im Server: Dort
+   * wird mit eingeschalteter Websuche gefragt, und zurück kommen nur
+   * Adressen, die aus den Suchbelegen stammen, aufgelöst und
+   * tatsächlich abgerufen. Was hier ankommt, ist also nichts
+   * Vermutetes, sondern etwas, das antwortet – mit Art und Größe.
+   *
+   * Eingetragen wird trotzdem nichts von allein. Dass eine PDF
+   * existiert, heißt nicht, dass sie zu genau diesem Modell gehört.
+   */
+  function handbuchSuchen() {
+    var g = imFormular() ? scanZiel() : geraet;
+    var marke = (imFormular() ? wertVon('ge_hersteller') : '') ||
+      (g.identitaet && g.identitaet.hersteller) || '';
+    var modell = (imFormular() ? wertVon('ge_modell') : '') ||
+      (g.identitaet && g.identitaet.modell) || '';
+    var name = (imFormular() ? wertVon('ge_name') : '') || g.name || '';
+
+    if (!marke && !modell && !name) {
+      hbSuche = { fehler: 'Trag zuerst Hersteller und Modell ein – ' +
+        'ohne die ist nicht zu sagen, wonach gesucht werden soll.' };
+      zeichnen(); return;
+    }
+
+    hbSuche = { laeuft: true, marke: marke };
+    zeichnen();
+
+    kiSenden(null, {
+      zweck: 'handbuch',
+      messages: [{ role: 'user', content: HB.prompt({
+        hersteller: marke, modell: modell, name: name,
+        nummern: (g.identitaet && g.identitaet.nummern) || [] }) }]
+    }).then(function (a) {
+      if (!a.ok || !a.daten) {
+        hbSuche = { fehler: (a.daten && a.daten.fehler) ||
+          'Die Suche hat nicht geantwortet.', marke: marke };
+      } else {
+        var funde = HB.ordne(a.daten.funde || [], marke);
+        hbSuche = funde.length
+          ? { funde: funde, marke: marke, text: a.daten.text || '' }
+          : { leer: true, marke: marke, text: a.daten.text || '' };
+      }
+      zeichnen();
+    }).catch(function () {
+      hbSuche = { fehler: 'Die Suche hat nicht geantwortet.', marke: marke };
+      zeichnen();
+    });
+  }
+
+  /** Übernimmt einen Fund als Verweis – auf Klick, nicht von allein. */
+  function handbuchUebernehmen(adresse) {
+    var fund = (hbSuche && hbSuche.funde || []).filter(function (f) {
+      return f.adresse === adresse;
+    })[0];
+    if (!fund) return;
+
+    var marke = String((hbSuche && hbSuche.marke) || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    var quelle = marke.length >= 3 &&
+      HB.domain(fund.adresse).replace(/[^a-z0-9]/g, '').indexOf(marke) !== -1
+      ? 'hersteller' : 'netz';
+
+    if (imFormular()) {
+      var feld = document.getElementById('ge_handbuch');
+      if (feld) feld.value = fund.adresse;
+      var z = scanZiel();
+      if (!z.handbuch) z.handbuch = { url: '', quelle: '', dokumentId: null };
+      z.handbuch.url = fund.adresse;
+      z.handbuch.quelle = quelle;
+    } else {
+      if (!geraet.handbuch) geraet.handbuch = { url: '', quelle: '', dokumentId: null };
+      geraet.handbuch.url = fund.adresse;
+      geraet.handbuch.quelle = quelle;
+      geraet.geaendert = new Date().toISOString();
+      sichern();
+    }
+    hbSuche = null;
+    zeichnen();
+  }
+
+  /**
+   * Was die Suche gerade macht, und was sie gefunden hat.
+   *
+   * Jeder Fund nennt Domain, Art und Größe – damit man vor dem Klick
+   * sieht, ob das die Anleitung des Herstellers ist oder eine
+   * Sammelseite, und ob eine 40-MB-Datei wartet.
+   */
+  function handbuchSuche() {
+    if (!kiDa) return '';
+    if (!hbSuche) {
+      return '<button type="button" class="knopf zart" data-hb-suchen="1">' +
+        'Handbuch suchen</button>';
+    }
+    if (hbSuche.laeuft) {
+      return '<p class="scanlage">Suche die Anleitung …</p>';
+    }
+    if (hbSuche.fehler) {
+      return '<p class="meldung warnung">' + esc(hbSuche.fehler) + '</p>' +
+        '<button type="button" class="knopf zart" data-hb-suchen="1">Nochmal</button>';
+    }
+    if (hbSuche.leer) {
+      return '<p class="scanlage leise">Nichts Brauchbares gefunden.' +
+        (hbSuche.text ? ' ' + esc(HB.textOhneAdressen(hbSuche.text)) : '') + '</p>' +
+        '<button type="button" class="knopf zart" data-hb-suchen="1">Nochmal</button>';
+    }
+    return '<div class="hbfunde">' +
+      (HB.textOhneAdressen(hbSuche.text)
+        ? '<p class="scanlage leise">' + esc(HB.textOhneAdressen(hbSuche.text)) + '</p>' : '') +
+      '<ul>' + hbSuche.funde.map(function (f) {
+        return '<li><button type="button" data-hb-nehmen="' + esc(f.adresse) + '">' +
+          '<b>' + esc(HB.beschreibe(f)) + '</b>' +
+          '<small>' + esc(f.adresse) + '</small></button></li>';
+      }).join('') + '</ul>' +
+      '<p class="scanlage leise">Vor dem Übernehmen kurz ansehen, ob es ' +
+      'wirklich zu diesem Modell gehört.</p>' +
+      '<button type="button" class="knopf zart" data-hb-suchen="1">Nochmal suchen</button>' +
+      '</div>';
+  }
+
   /** Prüft Dateiart und Größe, bevor etwas verschickt wird. */
   function dateiTaugt(datei) {
     if (!BL.istUnterstuetzt(datei.type)) return 'Das ist weder ein Bild noch ein PDF.';
@@ -802,6 +925,7 @@
           g.kauf.preisCent ? (g.kauf.preisCent / 100).toFixed(2).replace('.', ',') : '', '0,00') +
         '<label class="feld weit"><span>Handbuch, Verweis</span><input type="text" id="ge_handbuch" value="' +
           esc((g.handbuch && g.handbuch.url) || '') + '" placeholder="https://..."></label>' +
+        '<div class="feld weit hbsuche">' + handbuchSuche() + '</div>' +
         '<label class="feld weit"><span>Notiz</span><input type="text" id="ge_notiz" value="' +
           esc(g.notiz || '') + '"></label>' +
       '</div>' +
@@ -1971,6 +2095,7 @@
   var abgleichFrage = null;   // Rückfrage beim Wiedereinschalten
   var abgleichMeldung = null;
   var belegFormular = null;   // null, 'rechnung' oder 'handbuch'
+  var hbSuche = null;         // null, {laeuft}, {funde}, {leer} oder {fehler}
   var belegMeldung = null;
   var loeschFrage = null;          // { art, id, aufgabeId }
 
@@ -2550,6 +2675,7 @@
         'Internetadresse: ' + esc(url) + '</span>');
     }
     teile.push(direkt('handbuch', (doku || url) ? 'Verweis ändern' : ''));
+    teile.push(handbuchSuche());
 
     if (!doku && belegFormular !== 'handbuch') {
       teile.push('<button type="button" class="handbuchplus" data-beleg-neu="handbuch">' +
@@ -3080,6 +3206,13 @@
     if (e.target.closest('[data-zuruecksetzen]')) {
       alleSchliessen(null);
       window.App.zuruecksetzen().then(function () { window.location.reload(); });
+      return;
+    }
+
+    if (e.target.closest('[data-hb-suchen]')) { handbuchSuchen(); return; }
+    var hbNehmen = e.target.closest('[data-hb-nehmen]');
+    if (hbNehmen) {
+      handbuchUebernehmen(hbNehmen.getAttribute('data-hb-nehmen'));
       return;
     }
 

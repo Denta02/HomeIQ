@@ -18,13 +18,20 @@ function bau(lager, suche){
      der Browser dort null liefert. */
   const statisch = ['huelle', 'ladefehler'];
   function mach(id){
-    const huelle = knoten.find(x=>x._id==='huelle');
+    /* Gesucht wird in allem, was gezeichnet wurde - nicht nur in der
+       Huelle. Seiten frischen einzelne Kaesten auf, ohne die Huelle
+       neu zu schreiben; ein Knopf darin ist genauso da. */
     const vorhanden = statisch.indexOf(id) !== -1 ||
-      (huelle && huelle.innerHTML.indexOf('id="'+id+'"') !== -1);
+      knoten.some(x => String(x.innerHTML).indexOf('id="'+id+'"') !== -1);
     if (!vorhanden) return null;
     let k=knoten.find(x=>x._id===id);
     if(!k){k={_id:id,innerHTML:'',textContent:'',value:'',checked:false,hidden:false,style:{},open:false,
-      className:'',addEventListener(){},setAttribute(){},getAttribute(){return null;},
+      className:'',_griffe:{},
+      /* Gemerkt, nicht verschluckt: Sonst liesse sich nicht pruefen,
+         ob die Seite auf eine Eingabe ueberhaupt reagiert. */
+      addEventListener(art,fn){(this._griffe[art]=this._griffe[art]||[]).push(fn);},
+      loese(art,e){(this._griffe[art]||[]).forEach(fn=>fn.call(this,e||{target:this}));},
+      setAttribute(){},getAttribute(){return null;},
       querySelectorAll(){return[];},querySelector(){return null;},focus(){},closest(){return null;},
       setSelectionRange(){},selectionStart:0,files:[],disabled:false};knoten.push(k);}
     return k;
@@ -32,7 +39,7 @@ function bau(lager, suche){
   const win={localStorage:{getItem:k=>k in lager?lager[k]:null,setItem:(k,v)=>{lager[k]=String(v);},removeItem:k=>{delete lager[k];}},
     location:{search:suche||'',reload(){},href:''},setTimeout,clearTimeout,prompt:()=>null};
   win.document={readyState:'complete',getElementById:mach,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}};
-  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser','typenschild','belegleser']
+  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser','typenschild','uebernahme']
    .forEach(m=>new Function('window','module','document',fs.readFileSync(P+'js/'+m+'.js','utf8'))(win,{exports:{}},win.document));
   return {win,mach};
 }
@@ -72,6 +79,8 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   p('Heizung sichtbar', /Ölheizung/.test(voll), true);
   p('Brennpunkt da', /class="brennpunkt/.test(voll), true);
   p('Plus neben Geräte', /class="plus"/.test(voll), true);
+  /* Bei zwei Geräten gibt es nichts zu suchen. */
+  p('kein Suchfeld bei kurzer Liste', /id="geraetSuche"/.test(voll), false);
   p('Gebäude nur als Zeile', /class="ort"/.test(voll), true);
   p('keine Ampel mehr', /class="ampel"/.test(voll), false);
   /* Der Verbrauch steht jetzt als Kennzahl rechts in der Gerätekarte. */
@@ -100,6 +109,70 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   p('keine Reiter bei null Geräten', /class="reiter/.test(akte), false);
   p('Rückweg zur Übersicht', /href="index\.html"/.test(akte), true);
 
-  console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
+  
+/* ---------- Suchfeld in der Übersicht ---------- */
+
+/* Es erscheint erst, wenn die Liste lang genug wird, um
+   unübersichtlich zu sein – und filtert dann nach dem Namen. */
+{
+  const Beispiel = require('./beispiel.js');
+  const lager = {};
+  const stand = { schemaVersion: 2, geaendert: '2026-12-16T00:00:00.000Z',
+    objekte: [JSON.parse(JSON.stringify(Beispiel.OBJEKT))] };
+  const vorlage = stand.objekte[0].geraete[0];
+  ['Waschmaschine Bosch', 'Spülmaschine Siemens', 'Xiaomi TV S Pro',
+    'Xiaomi Sound Play', 'APPLE iPhone 15'].forEach(function (n, i) {
+    const k = JSON.parse(JSON.stringify(vorlage));
+    k.id = 'such_' + i; k.name = n;
+    stand.objekte[0].geraete.push(k);
+  });
+  lager['homeiq:objekt'] = JSON.stringify(stand);
+  lager['homeiq:einstellungen'] = JSON.stringify({ ansicht: 'voll', schemaVersion: 2 });
+
+  const c = bau(lager);
+  new Function('window', 'document', seitenSkript('index.html'))(c.win, c.win.document);
+  await new Promise(r => setTimeout(r, 80));
+  const lang = c.mach('huelle').innerHTML;
+
+  p('Suchfeld bei langer Liste', /id="geraetSuche"/.test(lang), true);
+  p('Suchfeld ist ein Suchfeld', /type="search"/.test(lang), true);
+  p('Suchfeld links vom Plus',
+    lang.indexOf('id="geraetSuche"') < lang.indexOf('class="plus"'), true);
+  p('Liste hat einen eigenen Kasten', /id="geraeteliste"/.test(lang), true);
+  p('Kopf ist ansprechbar', /id="geraeteKopf"/.test(lang), true);
+  p('alle sieben da', (lang.match(/class="zeile1"/g) || []).length, 7);
+  p('Alle-löschen steht ungefiltert da', /id="alleFrage"/.test(lang), true);
+
+  /* Tippen: Es soll nach jeder Eingabe filtern, nicht erst beim
+     Verlassen des Feldes. */
+  const feld = c.mach('geraetSuche');
+  feld.value = 'xiaomi';
+  feld.loese('input');
+  const gefiltert = c.mach('geraeteliste').innerHTML;
+  p('nur die Treffer', (gefiltert.match(/class="zeile1"/g) || []).length, 2);
+  p('Xiaomi dabei', /Xiaomi TV S Pro/.test(gefiltert), true);
+  p('Bosch nicht', /Waschmaschine Bosch/.test(gefiltert), false);
+  p('Kopf zählt mit', /2 von 7|2 of 7/.test(c.mach('geraeteKopf').innerHTML), true);
+  /* Unter einer gefilterten Liste hätte "alle 7 löschen" nichts zu
+     suchen – daneben stehen drei. */
+  p('Alle-löschen weg beim Filtern', /id="alleFrage"/.test(gefiltert), false);
+
+  feld.value = 'olheiz';
+  feld.loese('input');
+  p('Umlaut ohne Umlaut', /Ölheizung/.test(c.mach('geraeteliste').innerHTML), true);
+
+  feld.value = 'zzz';
+  feld.loese('input');
+  const nichts = c.mach('geraeteliste').innerHTML;
+  p('kein Treffer: Hinweis', /class="suchleer"/.test(nichts), true);
+  p('kein Treffer: keine Liste', /class="geraete"/.test(nichts), false);
+  p('kein Treffer: Weg zurück', /id="sucheLeeren"/.test(nichts), true);
+
+  c.mach('sucheLeeren').loese('click');
+  p('zurückgesetzt zeigt alle',
+    (c.mach('geraeteliste').innerHTML.match(/class="zeile1"/g) || []).length, 7);
+}
+
+console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();
