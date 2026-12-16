@@ -306,6 +306,14 @@ einzige Abhängigkeit – das Projekt bleibt ohne Build-Schritt – und es
 existiert kein Geheimnis, das irgendwo liegen und auslaufen könnte.
 VehicleIQ nimmt `google-auth-library`; hier genügt ein HTTP-Aufruf.
 
+**Die Vorgaberegion ist `eu`, nicht `europe-west1`.** Die
+flash-lite-Modelle werden nur global und in den Multiregionen
+`us`/`eu` ausgeliefert. Eine Einzelregion als Vorgabe führt zu
+`Vertex HTTP 404: Publisher model not found` – was aussieht wie ein
+falscher Modellname oder eine fehlende Berechtigung, aber keines von
+beidem ist. `eu` hält die Verarbeitung dabei in der EU, was zur
+Datenschutzseite passt.
+
 **Das Modell rechnet nicht.** Es gibt zurück, was auf der Rechnung
 steht – "1.899,00 €", "15.08.2026" –, und `belegleser.js` rechnet
 daraus Cent und ISO-Datum. Ein Modell, das selbst `189900` bilden
@@ -518,9 +526,38 @@ Beleg, ist das das Belegdatum. Ohne diese Hinweise ließ das Modell
 das Feld oft leer – und ohne Übergabedatum rechnet die App keine
 einzige Frist.
 
+**Welches Datum in welches Feld geht, steht ausdrücklich da** – im
+Auftrag und in `docs/felder.md`. Übergabe ist das Lieferdatum, sonst
+das Belegdatum; Vertragsschluss ist das Bestelldatum, sonst das
+Belegdatum. Zahlungsdatum, Zahlungsziel, Leistungszeitraum und
+Garantieende sind ausgeschlossen. Ohne diese Liste landete das
+nächstbeste Datum im Formular, und auf vielen Belegen ist das
+nächstbeste das Zahlungsdatum.
+
+**Zwei Datumsfelder, weil zwei Fristen daran hängen.** Die
+Gewährleistung läuft ab Übergabe (§ 438 Abs. 2 BGB), die
+Zwölf-Monats-Verlängerung nach Nacherfüllung dagegen ab
+Vertragsschluss (§ 475e Abs. 5 BGB). Ein gemeinsames Feld würde eine
+der beiden Fristen falsch rechnen.
+
 **Vertragsschluss bleibt leer, wenn er mit der Übergabe zusammenfällt.**
 Er zählt nur dort, wo er abweicht – etwa bei Lieferung Wochen nach
 der Bestellung. Sonst stünde zweimal dasselbe im Formular.
+
+**Bei `06/12/2026` entscheidet das Modell, der Parser prüft nach.**
+Ob das der 6. Dezember oder der 12. Juni ist, sagt nicht die Zahl,
+sondern die Herkunft des Belegs – Sprache, Währung, Anschrift. Das
+sieht das Modell, der Parser nicht. Also löst der Parser, was aus den
+Zahlen allein entscheidbar ist (`15/08/2026` – 15 ist kein Monat),
+und überlässt den Rest dem Modell. Dessen Lesart wird gegen den Druck
+geprüft: Tag, Monat und Jahr müssen als Zahlen auf dem Beleg
+vorkommen, sonst wird sie verworfen. So kann das Modell deuten, aber
+nichts erfinden.
+
+**Ein gedeutetes Datum wird gefüllt und gemeldet.** "06/12/2026 als
+6. Dezember 2026 gelesen – bitte prüfen". Die Frist läuft los, und
+wer es besser weiß, sieht sofort, wo nachzusehen ist. Das Feld leer
+zu lassen wäre die schlechtere Hälfte: kein Datum heißt keine Frist.
 
 **Ein fehlendes Datum wird ausdrücklich gemeldet**, nicht nur unter
 "nicht gefunden" aufgezählt. Es ist der einzige Wert, ohne den die

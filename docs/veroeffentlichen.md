@@ -131,7 +131,7 @@ ausschalten geht ohne neues Abbild.
 ```
 KI_AN=an                      # ohne das bleibt /api/ki aus (503)
 KI_MODELL=gemini-3.1-flash-lite
-KI_REGION=europe-west1        # oder eu, global, …
+KI_REGION=eu                  # EU-Multiregion. NICHT europe-west1
 KI_THINKING=                  # leer, low oder high
 KI_TAGESLIMIT=200             # Anfragen pro Tag, über alle Nutzer
 KI_LOGIN=                     # "an" verlangt ein Google-Konto
@@ -174,6 +174,28 @@ hat, besitzt ein Token ohne `email`. Es funktioniert für Drive
 weiter, taugt aber nicht als Nachweis. Der Server antwortet dann mit
 `code: "ANMELDUNG"`, und die App bietet an derselben Stelle „Mit
 Google anmelden" an – einmal neu anmelden genügt.
+
+### Die Region muss zum Modell passen
+
+Das ist die Stelle, an der es beim ersten Mal hakt. Die
+flash-lite-Modelle werden **nur global und in den Multiregionen
+`us` und `eu`** ausgeliefert, in keiner Einzelregion. Steht in
+`KI_REGION` etwas wie `europe-west1`, antwortet Vertex mit:
+
+```
+Vertex HTTP 404: Publisher model
+`projects/…/locations/europe-west1/publishers/google/models/gemini-3.1-flash-lite`
+was not found or your project does not have access to it.
+```
+
+Das heißt nicht, dass die Rolle fehlt oder der Name falsch ist – nur,
+dass dieses Modell dort nicht steht.
+
+- `KI_REGION=eu` hält die Verarbeitung in der EU. Das passt zur
+  Datenschutzseite und ist die Vorgabe.
+- `KI_REGION=global` geht auch, verteilt die Anfragen aber weltweit.
+- Eine Einzelregion nur, wenn das gewählte Modell dort wirklich
+  angeboten wird.
 
 ### Prüfen, ob es läuft
 
