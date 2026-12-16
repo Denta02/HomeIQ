@@ -120,6 +120,18 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
      abtippen müssen. Die Kästchen stehen am gespeicherten Gerät,
      nicht in einem eigenen Bearbeiten-Modus – den gibt es dort
      bewusst nicht. */
+  /* Die Reiterzeile mit allen Geräten ist weg: Sie wiederholte die
+     Übersicht, nur schmaler und abgeschnitten, und schob bei vielen
+     Geräten die Akte selbst aus dem Bild. Der Weg zurück bleibt. */
+  p('voll: keine Geraeteleiste', /class="wahl"/.test(voll), false);
+  p('einfach: keine Geraeteleiste', /class="wahl"/.test(einfach), false);
+  p('voll: kein toter Reiter-Griff', /data-geraet=/.test(voll), false);
+  p('voll: Weg zurueck steht da', /class="zurueck"/.test(voll), true);
+  p('einfach: Weg zurueck steht da', /class="zurueck"/.test(einfach), true);
+  p('zurueck fuehrt zur Uebersicht', /href="index\.html"/.test(voll), true);
+  /* Die Ansichtswahl benutzt dieselbe Knopfklasse und bleibt. */
+  p('Ansichtswahl unberuehrt', /class="ansichtwahl"/.test(voll), true);
+
   p('voll: Kaesten zum Nachtragen', /class="nachtrag"/.test(voll), true);
   p('voll: Schild fotografieren', /Schild fotografieren/.test(voll), true);
   p('voll: Rechnung scannen', /Rechnung scannen/.test(voll), true);
