@@ -71,8 +71,12 @@ function prompt(herstellerBaustein) {
     '    }',
     '  ],',
     '  "verkaeufer": "Firma auf dem Kopf der Rechnung oder null",',
-    '  "kaufdatumText": "Rechnungs- oder Bondatum, genau wie gedruckt, oder null",',
-    '  "lieferdatumText": "Liefer- oder Übergabedatum, falls getrennt genannt, sonst null",',
+    '  "kaufdatumText": "Rechnungs- oder Belegdatum, genau wie gedruckt, oder null",',
+    '  "kaufdatumIso": "dasselbe Datum als YYYY-MM-DD, oder null",',
+    '  "bestelldatumText": "Bestelldatum, genau wie gedruckt, oder null",',
+    '  "bestelldatumIso": "dasselbe Datum als YYYY-MM-DD, oder null",',
+    '  "lieferdatumText": "Liefer- oder Versanddatum, genau wie gedruckt, oder null",',
+    '  "lieferdatumIso": "dasselbe Datum als YYYY-MM-DD, oder null",',
     '  "gesamtText": "Rechnungsendbetrag brutto, genau wie gedruckt, oder null",',
     '  "kaufart": "neu, gebraucht_haendler, gebraucht_privat oder null",',
     '  "garantieMonate": 24,',
@@ -94,7 +98,36 @@ function prompt(herstellerBaustein) {
     '  nennt. Die gesetzliche Gewährleistung ist keine Garantie und',
     '  gehört nicht hierher.',
     '- Ist die Rechnung an einer Stelle unleserlich, lass das Feld null',
-    '  und nenne es in "unsicher".'
+    '  und nenne es in "unsicher".',
+    '',
+    'Welches Datum wohin:',
+    '',
+    '  Beschriftung auf dem Beleg              Feld',
+    '  --------------------------------------  -----------------',
+    '  Rechnungsdatum, Belegdatum, Datum,      kaufdatumText',
+    '  Kaufdatum, Bon vom, Rechnung vom',
+    '  Bestelldatum, Bestellung vom,           bestelldatumText',
+    '  Auftragsdatum, Order date',
+    '  Lieferdatum, Liefertermin, geliefert    lieferdatumText',
+    '  am, Versanddatum, Übergabe',
+    '',
+    '- Zahlungsdatum, Zahlungsziel, Fälligkeit, Leistungszeitraum,',
+    '  Garantieende und Druckdatum gehören in KEINES dieser Felder.',
+    '  Lass sie weg.',
+    '- Steht nur ein einziges Datum auf dem Beleg, ist es das',
+    '  Belegdatum: "kaufdatumText".',
+    '- Auf einem Kassenbon steht es oft unten, neben der Uhrzeit.',
+    '',
+    'Zur Schreibweise der Daten:',
+    '- Gib jedes Datum zweimal zurück: einmal als Text, genau wie',
+    '  gedruckt, und einmal als YYYY-MM-DD im zugehörigen Iso-Feld.',
+    '- Steht dort etwas wie 06/12/2026, entscheide anhand des Belegs,',
+    '  welche Zahl der Tag ist: Sprache, Währung, Anschrift und',
+    '  Absender sagen es. Ein deutscher oder europäischer Beleg',
+    '  schreibt Tag/Monat/Jahr, ein US-Beleg Monat/Tag/Jahr. Trag das',
+    '  Ergebnis ins Iso-Feld ein.',
+    '- Bist du dir bei der Reihenfolge nicht sicher, lass das',
+    '  Iso-Feld null und nenne das Datum in "unsicher".'
   ];
   if (herstellerBaustein) {
     zeilen.push('', 'Zu den Nummern:', herstellerBaustein);
@@ -224,7 +257,64 @@ function isoDatum(text) {
     var monat = MONATE[m[2].toLowerCase()];
     if (monat) return pruefeDatum(+m[3], monat, +m[1]);
   }
+
+  /* Schrägstriche: 15/08/2026 ist eindeutig, weil 15 kein Monat sein
+     kann. 06/12/2026 ist es nicht – das kann der 6. Dezember oder
+     der 12. Juni sein, und das entscheidet nicht die Zahl, sondern
+     das Land des Absenders. Dafür gibt es `mehrdeutig()`. */
+  m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+  if (m) {
+    var a = +m[1], b = +m[2];
+    if (a > 12 && b <= 12) return pruefeDatum(+m[3], b, a);
+    if (b > 12 && a <= 12) return pruefeDatum(+m[3], a, b);
+  }
   return null;
+}
+
+/**
+ * Steht da ein Datum, das sich nicht aus sich heraus deuten lässt?
+ *
+ * Nur bei Schrägstrichen und nur, wenn beide Zahlen als Monat
+ * durchgingen. Punkte sind deutsche Schreibweise und damit
+ * tagesführend; ein ISO-Datum ist ohnehin eindeutig.
+ */
+function mehrdeutig(text) {
+  var s = String(text === null || text === undefined ? '' : text);
+  var m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+  return !!(m && +m[1] <= 12 && +m[2] <= 12);
+}
+
+/**
+ * Nimmt das Datum, das das Modell gedeutet hat, und prüft es gegen
+ * das, was gedruckt steht.
+ *
+ * Die Aufteilung ist Absicht: Ob "06/12/2026" der 6. Dezember ist,
+ * entscheidet die Sprache und die Herkunft des Belegs – das sieht
+ * das Modell, der Parser hier nicht. Ob daraus ein gültiges Datum
+ * wird und ob die Zahlen überhaupt auf dem Beleg stehen, entscheidet
+ * der Parser – das kann das Modell nicht zuverlässig.
+ *
+ * Rückgabe: { wert, gedeutet } – `gedeutet` heißt: ohne das Modell
+ * wäre hier nichts herausgekommen, bitte nachsehen.
+ */
+function datumAus(roherText, modellIso) {
+  var ausText = isoDatum(roherText);
+  var ausModell = isoDatum(modellIso);
+  var text = String(roherText === null || roherText === undefined ? '' : roherText);
+
+  if (ausText) return { wert: ausText, gedeutet: false };
+  if (!ausModell) return { wert: '', gedeutet: false };
+
+  /* Das Modell darf deuten, aber nicht erfinden: Tag, Monat und Jahr
+     müssen als Zahlen auf dem Beleg vorkommen. */
+  if (text) {
+    var teile = ausModell.split('-');
+    var zahlen = (text.match(/\d+/g) || []).map(function (z) { return String(Number(z)); });
+    var dabei = [String(Number(teile[0])), String(Number(teile[1])), String(Number(teile[2]))]
+      .every(function (z) { return zahlen.indexOf(z) !== -1; });
+    if (!dabei) return { wert: '', gedeutet: false };
+  }
+  return { wert: ausModell, gedeutet: true };
 }
 
 function pruefeDatum(jahr, monat, tag) {
@@ -302,8 +392,13 @@ function deuteAntwort(roh) {
     return { ok: false, fehler: 'Die Antwort war kein JSON.', positionen: [], unsicher: [] };
   }
 
-  var unsicher = (Array.isArray(d.unsicher) ? d.unsicher : [])
-    .slice(0, 20).map(text).filter(Boolean);
+  /* Zwei Quellen: was das Modell selbst gemeldet hat, und was sich
+     hier nicht deuten ließ. Die eigenen Befunde stehen vorn – sie
+     sind die verlässlicheren – und begrenzt wird erst am Ende,
+     sonst sprengt ein später angehängter Hinweis die Grenze. */
+  var vomModell = (Array.isArray(d.unsicher) ? d.unsicher : [])
+    .map(text).filter(Boolean);
+  var unsicher = [];
 
   var positionen = (Array.isArray(d.positionen) ? d.positionen : [])
     .slice(0, 40)
@@ -316,10 +411,44 @@ function deuteAntwort(roh) {
     if (p.preisText && p.preisCent === null) unsicher.push('Preis "' + p.preisText + '"');
   });
 
-  var kaufdatum = isoDatum(d.lieferdatumText) || isoDatum(d.kaufdatumText);
-  var vertrag = isoDatum(d.kaufdatumText);
-  if (text(d.kaufdatumText) && !vertrag) unsicher.push('Datum "' + text(d.kaufdatumText) + '"');
-  /* Liegen Vertrag und Übergabe am selben Tag, genügt das eine Feld. */
+  /* Drei Daten vom Beleg, zwei Felder im Formular:
+       Übergabe        die Lieferung, sonst das Belegdatum
+       Vertragsschluss die Bestellung, sonst das Belegdatum
+     Die Gewährleistung läuft ab Übergabe (§ 438 Abs. 2 BGB), die
+     Zwölf-Monats-Verlängerung hängt dagegen am Vertragsdatum
+     (§ 475e Abs. 5 BGB). Deshalb sind es zwei Felder und nicht eines. */
+  var liefer = datumAus(d.lieferdatumText, d.lieferdatumIso);
+  var beleg = datumAus(d.kaufdatumText, d.kaufdatumIso);
+  var bestell = datumAus(d.bestelldatumText, d.bestelldatumIso);
+
+  var kaufdatum = liefer.wert || beleg.wert;
+  var vertrag = bestell.wert || beleg.wert;
+
+  /* Eine Reihenfolge, die nur das Modell entscheiden konnte, wird
+     benannt. Das Feld ist gefüllt, aber es war eine Auslegung. */
+  [[liefer, d.lieferdatumText, 'Lieferdatum'],
+   [beleg, d.kaufdatumText, 'Belegdatum'],
+   [bestell, d.bestelldatumText, 'Bestelldatum']].forEach(function (x) {
+    var roh = text(x[1]);
+    if (x[0].gedeutet && mehrdeutig(roh)) {
+      /* Ohne Feldnamen: steht dasselbe Datum zweimal auf dem Beleg,
+         soll der Hinweis einmal erscheinen und nicht dreimal. Die
+         doppelten fallen unten durch die Eindeutigkeitsprüfung. */
+      unsicher.push('"' + roh + '" als ' + deutschesDatum(x[0].wert) +
+        ' gelesen – bitte prüfen');
+    } else if (roh && !x[0].wert) {
+      unsicher.push(x[2] + ' "' + roh + '" nicht gedeutet');
+    }
+  });
+
+  if (!kaufdatum) {
+    unsicher.push('Kein Datum auf dem Beleg erkannt – ohne Übergabedatum ' +
+      'läuft keine Frist');
+  }
+
+  /* Liegen Vertrag und Übergabe am selben Tag, genügt das eine Feld.
+     Der Vertragsschluss zählt nur dort, wo er von der Übergabe
+     abweicht; sonst stünde zweimal dasselbe im Formular. */
   if (vertrag && vertrag === kaufdatum) vertrag = '';
 
   var gesamt = preisCent(d.gesamtText);
@@ -339,7 +468,9 @@ function deuteAntwort(roh) {
     kaufart: KAUFARTEN.indexOf(text(d.kaufart)) !== -1 ? text(d.kaufart) : '',
     garantieMonate: monate,
     garantieText: text(d.garantieText),
-    unsicher: unsicher.filter(function (x, i, a) { return a.indexOf(x) === i; })
+    unsicher: unsicher.concat(vomModell)
+      .filter(function (x, i, a) { return a.indexOf(x) === i; })
+      .slice(0, 20)
   };
 }
 
@@ -407,6 +538,16 @@ function bericht(gelesen, felder) {
   return { gefunden: gefunden, offen: offen, unsicher: gelesen.unsicher };
 }
 
+/** 2026-12-06 → "6. Dezember 2026", für Rückfragen an den Menschen. */
+var MONATSNAMEN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
+  'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+function deutschesDatum(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!m) return String(iso || '');
+  return Number(m[3]) + '. ' + MONATSNAMEN[Number(m[2]) - 1] + ' ' + m[1];
+}
+
 var Belegleser = {
   ZWECK: ZWECK,
   MAX_BYTES: MAX_BYTES,
@@ -419,6 +560,9 @@ var Belegleser = {
   anfrage: anfrage,
   preisCent: preisCent,
   isoDatum: isoDatum,
+  mehrdeutig: mehrdeutig,
+  datumAus: datumAus,
+  deutschesDatum: deutschesDatum,
   jsonAusText: jsonAusText,
   deuteAntwort: deuteAntwort,
   nachFormular: nachFormular,

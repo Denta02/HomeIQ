@@ -17,7 +17,8 @@
       typeof window.Speicher === 'undefined' || typeof window.Sync === 'undefined' ||
       typeof window.App === 'undefined' || typeof window.Belege === 'undefined' ||
       typeof window.I18N === 'undefined' || typeof window.Menue === 'undefined' ||
-      typeof window.Belegleser === 'undefined') {
+      typeof window.Belegleser === 'undefined' ||
+      typeof window.Typenschild === 'undefined') {
     document.getElementById('ladefehler').hidden = false;
     return;
   }
@@ -33,7 +34,9 @@
   var kiDa = false;
   var kiLogin = false;    // verlangt der Server ein angemeldetes Konto?
   var scan = null;        // { lauf, fehler, anmelden, gelesen, datei, gewaehlt }
+  var schildScan = null;  // Zustand des Typenschild-Scans
   var scanGeraet = null;  // Formularstand mit den gelesenen Werten
+  var TS = window.Typenschild;
   var HS = window.Hersteller;
   var SH = window.Selbsthilfe;
   var IV = window.Intervalle;
@@ -446,16 +449,170 @@
     });
   }
 
+  /**
+   * Schickt eine Datei an den eigenen Server und gibt den Text des
+   * Modells zurück. Beide Scans gehen denselben Weg; nur der Auftrag
+   * unterscheidet sich.
+   */
+  function kiSenden(datenUrl, koerper) {
+    var kopfzeilen = { 'Content-Type': 'application/json' };
+    var tok = anmeldeToken();
+    if (tok) kopfzeilen['x-id-token'] = tok;
+
+    return window.fetch('api/ki', {
+      method: 'POST', headers: kopfzeilen, body: JSON.stringify(koerper)
+    }).then(function (a) {
+      return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
+                           function () { return { ok: false, daten: null }; });
+    });
+  }
+
+  /** Prüft Dateiart und Größe, bevor etwas verschickt wird. */
+  function dateiTaugt(datei) {
+    if (!BL.istUnterstuetzt(datei.type)) return 'Das ist weder ein Bild noch ein PDF.';
+    if (datei.size > BL.MAX_BYTES) {
+      return 'Die Datei ist größer als 8 MB. Ein Foto mit weniger Auflösung reicht.';
+    }
+    return null;
+  }
+
+  /* ---------- Typenschild ---------- */
+
+  /**
+   * Das Kästchen rechts neben den Nummernfeldern.
+   *
+   * Es steht bewusst daneben und nicht darüber: Die Nummern vom
+   * Schild abzutippen ist die lästigste Stelle beim Anlegen, und das
+   * Foto ist der Weg daran vorbei. Wer die Felder sieht, soll im
+   * selben Blick sehen, dass es auch anders geht.
+   */
+  function schildBlock() {
+    if (!kiDa) return '';
+    var datei = '<input type="file" id="ge_schilddatei" class="versteckt" ' +
+      'accept="image/*" capture="environment">';
+
+    if (schildScan && schildScan.lauf) {
+      return '<div class="schildfoto">' + datei +
+        '<p class="scanlage">Das Schild wird gelesen …</p></div>';
+    }
+    if (schildScan && schildScan.fehler) {
+      return '<div class="schildfoto">' + datei +
+        '<p class="meldung fehler">' + esc(schildScan.fehler) + '</p>' +
+        (schildScan.anmelden
+          ? '<button type="button" class="knopf" data-rechnung-anmelden="1">' +
+            'Mit Google anmelden</button>'
+          : '<button type="button" class="knopf zart" data-schildScan-waehlen="1">' +
+            'Noch einmal</button>') + '</div>';
+    }
+    if (schildScan && schildScan.gelesen) {
+      var marke = (wertVon('ge_hersteller') ||
+        (scanGeraet && scanGeraet.identitaet.hersteller) || '').trim();
+      var b = TS.bericht(schildScan.gelesen, marke);
+      return '<div class="schildfoto gelesen">' + datei +
+        (b.gefunden.length
+          ? '<p class="scanlage">Vom Schild übernommen:</p><ul class="schildliste">' +
+            b.gefunden.map(function (z) { return '<li>' + esc(z) + '</li>'; }).join('') + '</ul>'
+          : '<p class="meldung hinweis">Auf dem Foto war keine Nummer zu lesen.</p>') +
+        (b.fehlt.length
+          ? '<p class="meldung hinweis">' + esc(b.fehlt.join(' ')) + '</p>' : '') +
+        (b.unsicher.length
+          ? '<p class="scanlage leise">Bitte nachsehen: ' +
+            esc(b.unsicher.join(' · ')) + '</p>' : '') +
+        '<button type="button" class="knopf zart" data-schildScan-waehlen="1">' +
+        'Anderes Foto</button></div>';
+    }
+
+    return '<div class="schildfoto">' + datei +
+      '<svg class="schildbild" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<g fill="none" stroke="currentColor" stroke-width="1.5" ' +
+        'stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="2.5" y="6" width="19" height="14" rx="2.5"/>' +
+        '<path d="M8.5 6 L10 3.5 H14 L15.5 6"/><circle cx="12" cy="13" r="3.6"/></g></svg>' +
+      '<p class="scanlage">Statt abtippen: Foto vom Typenschild.</p>' +
+      '<button type="button" class="knopf zart" data-schildScan-waehlen="1">' +
+      'Schild fotografieren</button></div>';
+  }
+
+  /** Legt die gelesenen Nummern über den aktuellen Formularstand. */
+  function schildAnwenden() {
+    if (!schildScan || !schildScan.gelesen) return;
+    var g = scanGeraet || leeresGeraet();
+    var vorhanden = {
+      hersteller: (wertVon('ge_hersteller') || g.identitaet.hersteller || '').trim(),
+      modell: (wertVon('ge_modell') || g.identitaet.modell || '').trim()
+    };
+    var f = TS.nachFormular(schildScan.gelesen, vorhanden);
+
+    /* Was im Formular steht, hat Vorrang – wer den Hersteller selbst
+       eingetippt hat, hat ihn vermutlich richtig eingetippt. */
+    g.identitaet.hersteller = vorhanden.hersteller || f.ge_hersteller || '';
+    g.identitaet.modell = vorhanden.modell || f.ge_modell || '';
+
+    /* Vom Schild gelesene Nummern ersetzen die gleichnamigen; was
+       von Hand eingetragen wurde und nicht auf dem Schild stand,
+       bleibt stehen. */
+    var nach = {};
+    (g.identitaet.nummern || []).forEach(function (n) { if (n && n.art) nach[n.art] = n; });
+    (f.nummern || []).forEach(function (n) { nach[n.art + ':' + (n.beschriftung || '')] = n; });
+    g.identitaet.nummern = Object.keys(nach).map(function (k) { return nach[k]; });
+
+    if (schildScan.datei) g.identitaet.typenschildFotoId = schildScan.datei.id;
+    scanGeraet = g;
+  }
+
+  function schildStarten(datei) {
+    if (!datei) return;
+    var schlecht = dateiTaugt(datei);
+    if (schlecht) { schildScan = { fehler: schlecht }; zeichnen(); return; }
+
+    schildScan = { lauf: true };
+    zeichnen();
+
+    var belege = window.App.zustand.belege;
+    var dokId = 'dok_' + Date.now();
+    var ablegen = belege
+      ? belege.ablegen(dokId, datei,
+          { dateiname: datei.name, mime: datei.type, groesseBytes: datei.size })
+      : Promise.resolve({ erfolg: false });
+
+    /* Der Hersteller aus dem Formular bestimmt, welche Nummernarten
+       das Modell erwarten soll. */
+    var marke = (wertVon('ge_hersteller') ||
+      (scanGeraet && scanGeraet.identitaet.hersteller) || '').trim();
+
+    Promise.all([ablegen, alsDatenUrl(datei)]).then(function (beides) {
+      if (beides[0] && beides[0].erfolg) {
+        schildScan.datei = { id: dokId, name: datei.name, mime: datei.type, groesse: datei.size };
+      }
+      return kiSenden(beides[1], TS.anfrage(beides[1], marke));
+    }).then(function (r) {
+      schildScan.lauf = false;
+      if (!r.ok) {
+        schildScan.fehler = (r.daten && r.daten.fehler) ||
+          'Der Server konnte das Schild nicht lesen.';
+        schildScan.anmelden = !!(r.daten && r.daten.code === 'ANMELDUNG');
+        zeichnen(); return;
+      }
+      var gelesen = TS.deuteAntwort(r.daten.text, marke);
+      if (!gelesen.ok) {
+        schildScan.fehler = 'Die Antwort war nicht zu gebrauchen. Vielleicht hilft ein ' +
+          'schärferes Foto, näher am Schild.';
+        zeichnen(); return;
+      }
+      schildScan.gelesen = gelesen;
+      schildAnwenden();
+      zeichnen();
+    }).catch(function (e) {
+      schildScan.lauf = false;
+      schildScan.fehler = e && e.message ? e.message : 'Das Lesen ist fehlgeschlagen.';
+      zeichnen();
+    });
+  }
+
   function scanStarten(datei) {
     if (!datei) return;
-    if (!BL.istUnterstuetzt(datei.type)) {
-      scan = { fehler: 'Das ist weder ein Bild noch ein PDF.' };
-      zeichnen(); return;
-    }
-    if (datei.size > BL.MAX_BYTES) {
-      scan = { fehler: 'Die Datei ist größer als 8 MB. Ein Foto mit weniger Auflösung reicht.' };
-      zeichnen(); return;
-    }
+    var schlecht = dateiTaugt(datei);
+    if (schlecht) { scan = { fehler: schlecht }; zeichnen(); return; }
 
     scan = { lauf: true, gewaehlt: 0 };
     zeichnen();
@@ -474,18 +631,7 @@
         scan.datei = { id: dokId, name: datei.name, mime: datei.type, groesse: datei.size };
       }
       var baustein = HS.promptBaustein ? '' : '';
-      var kopfzeilen = { 'Content-Type': 'application/json' };
-      var tok = anmeldeToken();
-      if (tok) kopfzeilen['x-id-token'] = tok;
-
-      return window.fetch('api/ki', {
-        method: 'POST',
-        headers: kopfzeilen,
-        body: JSON.stringify(BL.anfrage(beides[1], baustein))
-      });
-    }).then(function (a) {
-      return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
-                           function () { return { ok: false, daten: null }; });
+      return kiSenden(beides[1], BL.anfrage(beides[1], baustein));
     }).then(function (r) {
       if (!r.ok) {
         scan.lauf = false;
@@ -517,7 +663,7 @@
     var neu = bearbeiteGeraet === 'neu';
     var urteil = SH.bewerteAnliegen(g.kategorie, '');
 
-    return '<div class="schild bearbeiten">' +
+    return '<div class="schildScan bearbeiten">' +
       '<h2 class="formularkopf">' + (neu ? 'Neues Gerät' : 'Gerät bearbeiten') + '</h2>' +
       (neu ? scanBlock() : '') +
       '<div class="felder">' +
@@ -538,8 +684,11 @@
       '<p class="stufenzeile ' + esc(urteil.stufe) + '" id="ge_stufe">' +
         esc(STUFENTEXT[urteil.stufe] || '') + '</p>' +
       '<h3 class="ablaufkopf">Nummern vom Typenschild</h3>' +
-      '<div class="felder" id="ge_nummern">' +
-        nummernFelder(g.identitaet.hersteller, g.identitaet.nummern) +
+      '<div class="schildzeile">' +
+        '<div class="felder schildfelder" id="ge_nummern">' +
+          nummernFelder(g.identitaet.hersteller, g.identitaet.nummern) +
+        '</div>' +
+        schildBlock() +
       '</div>' +
       '<h3 class="ablaufkopf">Kauf</h3>' +
       '<div class="felder">' +
@@ -672,6 +821,22 @@
       /* Die gescannte Rechnung wird zum Kaufbeleg des Geräts. Die
          Datei liegt schon im Belegspeicher; hier entsteht nur der
          Eintrag, der sie dem Gerät zuordnet. */
+      if (schildScan && schildScan.datei) {
+        g.dokumente = (g.dokumente || []).concat([{
+          id: schildScan.datei.id,
+          titel: 'Typenschild',
+          typ: 'typenschild',
+          dateiname: schildScan.datei.name,
+          mime: schildScan.datei.mime,
+          groesseBytes: schildScan.datei.groesse,
+          driveFileId: null,
+          ocrText: '',
+          bezug: { art: 'geraet', id: g.id },
+          erstellt: g.kauf.datum || stichtagStand
+        }]);
+        g.identitaet.typenschildFotoId = schildScan.datei.id;
+      }
+
       if (scan && scan.datei) {
         g.dokumente = (g.dokumente || []).concat([{
           id: scan.datei.id,
@@ -702,6 +867,7 @@
     geraet = geraete[aktivIdx];
     bearbeiteGeraet = null;
     scan = null;
+    schildScan = null;
     scanGeraet = null;
     geraetMeldung = { art: 'erfolg', text: neu
       ? 'Gerät angelegt' + ((g.ansprueche || []).length
@@ -808,7 +974,7 @@
       .map(function (h) { return '<li class="' + esc(h.schwere) + '">' + esc(h.text) + '</li>'; })
       .join('');
 
-    return '<div class="schild">' +
+    return '<div class="schildScan">' +
       schildKopf() +
       '<p class="ort">' + direkt('standort', geraet.standort) + '</p>' +
       '<dl class="paare">' + zeilen + '</dl>' +
@@ -2355,7 +2521,7 @@
        Daten wären eine Quelle für Abweichungen. */
     var belegListe = dokumente('');
 
-    return '<div class="schild">' +
+    return '<div class="schildScan">' +
         schildKopf() +
         '<p class="ort">' + direkt('standort', geraet.standort) + '</p>' +
         '<dl class="paare">' +
@@ -2602,6 +2768,15 @@
   function nachZeichnen(huelle) {
     /* Das Dateifeld fuer den Rechnungsscan. Es wird bei jedem
        Neuaufbau ersetzt, also hier und nicht einmalig verdrahtet. */
+    var schildfeld = huelle.querySelector('#ge_schilddatei');
+    if (schildfeld) {
+      schildfeld.addEventListener('change', function () {
+        var d = this.files && this.files[0];
+        this.value = '';
+        schildStarten(d);
+      });
+    }
+
     var rechnung = huelle.querySelector('#ge_rechnungdatei');
     if (rechnung) {
       rechnung.addEventListener('change', function () {
@@ -2770,6 +2945,11 @@
       scanAnmelden();
       return;
     }
+    if (e.target.closest('[data-schildScan-waehlen]')) {
+      var sfeld = document.getElementById('ge_schilddatei');
+      if (sfeld) sfeld.click();
+      return;
+    }
     if (e.target.closest('[data-rechnung-waehlen]')) {
       var feld = document.getElementById('ge_rechnungdatei');
       if (feld) feld.click();
@@ -2919,7 +3099,7 @@
     }
     if (e.target.closest('[data-ge-neu]')) {
       alleSchliessen(null); bearbeiteGeraet = 'neu'; geraetMeldung = null;
-      scan = null; scanGeraet = null;
+      scan = null; schildScan = null; scanGeraet = null;
       zeichnen(); return;
     }
     if (e.target.closest('[data-ge-speichern]')) { alleSchliessen(null); geraetSpeichern(); return; }
@@ -2931,6 +3111,7 @@
          beim nächsten Aufräumen des Belegspeichers, weil kein Gerät
          sie nennt. */
       scan = null;
+      schildScan = null;
       scanGeraet = null;
       geraetMeldung = { art: 'hinweis', text: 'Abgebrochen, nichts geändert.' };
       zeichnen(); return;

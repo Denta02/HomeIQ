@@ -54,8 +54,31 @@ p('29. Februar im Schaltjahr', B.isoDatum('29.02.2028'), '2028-02-29');
 p('29. Februar sonst verweigert', B.isoDatum('29.02.2027'), null);
 p('Monat 13 verweigert', B.isoDatum('01.13.2026'), null);
 
-/* 08/15/2026 gegen 15/08/2026 ist ohne Land nicht zu entscheiden. */
-p('Schraegstrich wird nicht geraten', B.isoDatum('08/15/2026'), null);
+/* Schrägstriche: entscheidbar, sobald eine Zahl kein Monat sein kann. */
+p('15/08 ist der 15. August', B.isoDatum('15/08/2026'), '2026-08-15');
+p('08/15 ist auch der 15. August', B.isoDatum('08/15/2026'), '2026-08-15');
+p('06/12 bleibt offen', B.isoDatum('06/12/2026'), null);
+p('06/12 ist mehrdeutig', B.mehrdeutig('06/12/2026'), true);
+p('15/08 ist eindeutig', B.mehrdeutig('15/08/2026'), false);
+p('Punkte sind deutsch und eindeutig', B.mehrdeutig('06.12.2026'), false);
+p('ISO ist eindeutig', B.mehrdeutig('2026-12-06'), false);
+
+/* Was der Parser nicht entscheiden kann, entscheidet das Modell –
+   aber nur, wenn die Zahlen wirklich auf dem Beleg stehen. */
+p('Deutung vom Modell wird genommen',
+  B.datumAus('06/12/2026', '2026-12-06'), { wert: '2026-12-06', gedeutet: true });
+p('und als Deutung gekennzeichnet',
+  B.datumAus('06/12/2026', '2026-12-06').gedeutet, true);
+p('eindeutiger Text braucht das Modell nicht',
+  B.datumAus('06.12.2026', '2026-06-12'), { wert: '2026-12-06', gedeutet: false });
+p('erfundenes Datum wird verworfen',
+  B.datumAus('06/12/2026', '2025-01-30'), { wert: '', gedeutet: false });
+p('ohne beides nichts', B.datumAus('', ''), { wert: '', gedeutet: false });
+p('nur Modell, kein Text', B.datumAus('', '2026-12-06'),
+  { wert: '2026-12-06', gedeutet: true });
+
+p('deutsches Datum lesbar', B.deutschesDatum('2026-12-06'), '6. Dezember 2026');
+p('Unsinn bleibt stehen', B.deutschesDatum('quatsch'), 'quatsch');
 
 /* ---------- JSON aus der Antwort schneiden ---------- */
 
@@ -98,6 +121,67 @@ p('Uebergabe ist die Lieferung', g.kaufdatum, '2026-08-22');
 p('Vertrag ist die Rechnung', g.vertragsDatum, '2026-08-15');
 p('Garantie in Monaten', g.garantieMonate, 24);
 p('nichts unsicher', g.unsicher, []);
+
+/* ---------- Welches Datum wohin ---------- */
+
+/* Übergabe ist die Lieferung, Vertragsschluss die Bestellung. Das
+   Belegdatum springt ein, wo eines von beiden fehlt. */
+{
+  const voll = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'G' }],
+    bestelldatumText: '01.12.2026', kaufdatumText: '02.12.2026',
+    lieferdatumText: '10.12.2026' }));
+  p('Uebergabe ist die Lieferung', voll.kaufdatum, '2026-12-10');
+  p('Vertrag ist die Bestellung', voll.vertragsDatum, '2026-12-01');
+
+  const ohneLieferung = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'G' }],
+    bestelldatumText: '01.12.2026', kaufdatumText: '02.12.2026' }));
+  p('ohne Lieferung springt der Beleg ein', ohneLieferung.kaufdatum, '2026-12-02');
+  p('Vertrag bleibt die Bestellung', ohneLieferung.vertragsDatum, '2026-12-01');
+
+  const nurBeleg = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'G' }], kaufdatumText: '02.12.2026' }));
+  p('ein Datum fuellt die Uebergabe', nurBeleg.kaufdatum, '2026-12-02');
+  p('und laesst den Vertrag leer', nurBeleg.vertragsDatum, '');
+
+  /* Genau der Beleg aus der Praxis: drei gleiche Daten mit
+     Schrägstrichen, davon eines ein Zahlungsdatum, das gar nicht
+     erst geschickt werden soll. */
+  const echt = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'G' }],
+    kaufdatumText: '06/12/2026', kaufdatumIso: '2026-12-06',
+    bestelldatumText: '06/12/2026', bestelldatumIso: '2026-12-06' }));
+  p('Uebergabe gefuellt', echt.kaufdatum, '2026-12-06');
+  p('Vertrag leer, weil gleicher Tag', echt.vertragsDatum, '');
+  p('Deutung genau einmal gemeldet', echt.unsicher.length, 1);
+  p('Hinweis nennt die Lesart',
+    echt.unsicher[0].indexOf('6. Dezember 2026') !== -1, true);
+}
+
+/* Die Tabelle in docs/felder.md ist der verbindliche Teil. Benennt
+   jemand ein Feld um, soll die Doku nicht stillschweigend veralten. */
+{
+  const fs = require('fs');
+  const path = require('path');
+  const doku = fs.readFileSync(
+    path.join(__dirname, '..', 'docs', 'felder.md'), 'utf8');
+  ['kaufdatum', 'bestelldatum', 'lieferdatum', 'Übergabe', 'Vertragsschluss',
+    'Zahlungsdatum'].forEach(function (feld) {
+    p('Doku nennt ' + feld, doku.indexOf(feld) !== -1, true);
+  });
+}
+
+/* Der Auftrag muss sagen, welches Datum wohin gehoert – sonst
+   landet das Zahlungsdatum als Kaufdatum im Formular. */
+{
+  const pr = B.prompt('');
+  p('Prompt nennt Bestelldatum', pr.indexOf('bestelldatumText') !== -1, true);
+  p('Prompt nennt Lieferdatum', pr.indexOf('lieferdatumText') !== -1, true);
+  p('Prompt schliesst Zahlungsdatum aus', pr.indexOf('Zahlungsdatum') !== -1, true);
+  p('Prompt verlangt ein Iso-Feld', pr.indexOf('YYYY-MM-DD') !== -1, true);
+  p('Prompt erklaert die Reihenfolge', pr.indexOf('06/12/2026') !== -1, true);
+}
 
 /* Gleiches Datum: das zweite Feld bleibt leer statt es zu doppeln. */
 const gleich = B.deuteAntwort(JSON.stringify({
