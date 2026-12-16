@@ -1145,7 +1145,10 @@
       if (feld.rolle === 'variante') return;   // steckt in der Modellnummer
       if (feld.art === 'modell') return;       // steht schon als eigene Zeile
       var wert = wertNach[feld.art];
-      if (!wert && !feld.pflicht) return;      // Optionales ohne Wert nicht zeigen
+      /* Auch ohne Wert: Die Zeile ist der einzige Weg, die Nummer
+         nachzutragen. Wurde sie ausgeblendet, gab es für ein
+         gespeichertes Gerät nichts zum Antippen – das volle
+         Formular mit den Nummernfeldern gibt es nur beim Anlegen. */
       zeilen += paar(feld.label, 'nummer:' + feld.art, wert, String(wert || '').length > 14);
     });
 
@@ -1167,7 +1170,7 @@
               '<div class="paar weit"><dt>Handbuch</dt><dd>' + handbuchZelle() + '</dd></div>' +
               paar('Notiz', 'notiz', geraet.notiz, true);
 
-    var hinweise = HS.pruefeNummern(i.hersteller, nummern)
+    var hinweise = HS.pruefeNummern(i.hersteller, nummern, i)
       .filter(function (h) { return h.schwere !== 'unpassend'; })
       .map(function (h) { return '<li class="' + esc(h.schwere) + '">' + esc(h.text) + '</li>'; })
       .join('');
@@ -1399,6 +1402,25 @@
    * Ein aufklappbarer Abschnitt. Das Abzeichen in der Kopfzeile soll
    * die Frage beantworten, ob sich das Aufklappen lohnt.
    */
+  /**
+   * Das Datum, gegen das die Fristen gerechnet werden.
+   *
+   * Es stand oben neben einem Suchfeld, mit dem es nichts zu tun
+   * hat, unter der Zeile "Stichtag frei wählbar, um Fristen zu
+   * prüfen" – die sagt, was man darf, aber nicht, was passiert.
+   * Jetzt steht es in dem Block, dessen Zahlen sich ändern, wenn
+   * man daran dreht.
+   */
+  function stichtagZeile() {
+    return '<p class="stichtagzeile">' +
+      '<label for="stichtag">Fristen prüfen zum</label> ' +
+      '<input type="date" id="stichtag" value="' + esc(stichtagStand) + '">' +
+      (stichtagStand !== heute()
+        ? ' <button type="button" class="verweis" id="stichtagHeute">auf heute zurück</button>'
+        : '') +
+      '</p>';
+  }
+
   function block(schluessel, titel, abzeichen, inhalt, dringend) {
     return '<details class="block' + (dringend ? ' dringend' : '') + '" data-block="' +
       esc(schluessel) + '"' + (offeneBloecke[schluessel] ? ' open' : '') + '>' +
@@ -1785,6 +1807,10 @@
       '</div>';
   }
 
+  /* Ohne Suchfeld ohne Filter: Das Feld stand ganz oben, filterte
+     nur diesen einen Block und versprach im Platzhalter eine Suche
+     über das ganze Gerät. Der Parameter bleibt, falls hier später
+     doch gefiltert werden soll. */
   function dokumente(suche) {
     /* Passt die Suche auf das Gerät selbst, etwa auf eine Nummer vom
        Typenschild, bleiben alle Dokumente sichtbar. */
@@ -1825,10 +1851,31 @@
     return typ;
   }
 
-  /* Stichtag der Demo. Wird einmal gesetzt und danach vom Feld selbst
-     gehalten – die frühere Nachkorrektur griff nie, weil das Feld beim
-     ersten Aufbau bereits mit dem heutigen Datum gefüllt war. */
-  var stichtagStand = '2028-07-01';
+  /**
+   * Heute, als YYYY-MM-DD in Ortszeit.
+   *
+   * Nicht toISOString(): Das rechnet nach UTC um und liefert in
+   * Deutschland zwischen Mitternacht und ein Uhr noch den Vortag.
+   * Bei einem Datum, an dem Fristen hängen, ist das ein Tag zu
+   * wenig.
+   */
+  function heute() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    var t = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (t < 10 ? '0' : '') + t;
+  }
+
+  /**
+   * Das Datum, gegen das gerechnet wird. Vorgabe: heute.
+   *
+   * Hier stand ein fester Tag aus der Entwicklung. Er war nicht nur
+   * die Anzeige: Gegen ihn wurde jede Frist gerechnet, mit ihm wurde
+   * jedes neue Dokument gestempelt, an ihm hing das Ankerdatum jeder
+   * neuen Wartungsaufgabe. Ein Gerät, das gestern gekauft wurde,
+   * bekam damit den Gewährleistungsstand von übermorgen.
+   */
+  var stichtagStand = heute();
 
   /* ============================================================
    * Störungsablauf
@@ -2871,9 +2918,7 @@
         geraetFormular(scanGeraet || leeresGeraet()) + fussnote());
       return;
     }
-    var sucheFeld = document.getElementById('suche');
     var stichtagFeld = document.getElementById('stichtag');
-    var suche = sucheFeld ? sucheFeld.value : '';
     if (stichtagFeld && F.istGueltigesDatum(stichtagFeld.value)) {
       stichtagStand = stichtagFeld.value;
     }
@@ -2941,14 +2986,9 @@
       (bearbeiteGeraet
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
-      '<div class="werkzeuge">' +
-        '<input type="search" id="suche" placeholder="Seriennummer, Beleg, Bauteil …" value="' + esc(suche) + '">' +
-        '<input type="date" id="stichtag" value="' + esc(stichtag) + '" aria-label="Stichtag">' +
-      '</div>' +
-      '<p class="stichtag-hinweis">Stichtag frei wählbar, um Fristen zu prüfen.</p>' +
-
       block('ansprueche', 'Gewährleistung und Garantie',
         zaehlwerk.anspruchText,
+        stichtagZeile() +
         (aktive.length > 1
           ? '<p class="unterzeile">Mehrere Ansprüche laufen parallel, mit verschiedenen Ansprechpartnern.</p>'
           : '') +
@@ -2975,7 +3015,7 @@
         stoerungsAblauf() +
         '<h3 class="ablaufkopf">Verlauf</h3>' + historie(), false) +
 
-      block('dokumente', 'Dokumente', zaehlwerk.dokumentText, dokumente(suche), false) +
+      block('dokumente', 'Dokumente', zaehlwerk.dokumentText, dokumente(), false) +
 
       fussnote();
 
@@ -3133,21 +3173,19 @@
     /* Suche und Stichtag gibt es nur in der vollen Ansicht. In der
        einfachen Ansicht und im Geräteformular fehlen sie, und ein
        ungeprüfter Zugriff bricht den ganzen Aufbau ab. */
-    var s = document.getElementById('suche');
-    if (s) {
-      s.addEventListener('input', function () {
-        var pos = this.selectionStart, wert = this.value;
-        zeichnen();
-        var neu = document.getElementById('suche');
-        if (!neu) return;
-        neu.focus();
-        neu.value = wert;
-        try { neu.setSelectionRange(pos, pos); } catch (e) {}
-      });
-    }
-
     var stich = document.getElementById('stichtag');
     if (stich) stich.addEventListener('change', zeichnen);
+
+    var zurueck = document.getElementById('stichtagHeute');
+    if (zurueck) zurueck.addEventListener('click', function () {
+      stichtagStand = heute();
+      /* Auch ins Feld schreiben: zeichnen() liest es als Erstes aus
+         und setzte den Stichtag sonst gleich wieder auf den alten
+         Wert zurück. */
+      var feld = document.getElementById('stichtag');
+      if (feld) feld.value = stichtagStand;
+      zeichnen();
+    });
   }
 
   /* Hinweisblasen: einmalig delegiert, damit Neuaufbauten nichts doppeln.

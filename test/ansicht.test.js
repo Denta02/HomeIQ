@@ -132,6 +132,28 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   /* Die Ansichtswahl benutzt dieselbe Knopfklasse und bleibt. */
   p('Ansichtswahl unberuehrt', /class="ansichtwahl"/.test(voll), true);
 
+  /* Das Suchfeld stand ganz oben, filterte nur den Block
+     "Dokumente" und versprach im Platzhalter eine Suche über das
+     ganze Gerät. */
+  p('voll: kein Suchfeld', /id="suche"/.test(voll), false);
+  p('voll: kein irrefuehrender Platzhalter',
+    /Seriennummer, Beleg, Bauteil/.test(voll), false);
+
+  /* Der Stichtag steht jetzt dort, wo seine Wirkung sichtbar ist. */
+  p('voll: Stichtag im Fristenblock',
+    voll.indexOf('id="stichtag"') > voll.indexOf('Gewährleistung und Garantie'), true);
+  p('voll: Stichtag beschriftet', /Fristen prüfen zum/.test(voll), true);
+  p('voll: alte Zeile weg', /Stichtag frei wählbar/.test(voll), false);
+
+  /* Leere optionale Nummern bekommen ihre Zeile: Sie ist der
+     einzige Weg, sie an einem gespeicherten Gerät nachzutragen.
+     Das erste Beispielgerät ist ein Dell – dessen Schema führt
+     Service-Tag und Express-Servicecode, beide ohne Wert. */
+  p('voll: leere Nummer hat eine Zeile', /<dt>Service-Tag<\/dt>/.test(voll), true);
+  p('voll: und ist antippbar', /data-direkt="nummer:service_tag"/.test(voll), true);
+  p('voll: auch die zweite leere',
+    /data-direkt="nummer:express_servicecode"/.test(voll), true);
+
   p('voll: Kaesten zum Nachtragen', /class="nachtrag"/.test(voll), true);
   p('voll: Schild fotografieren', /Schild fotografieren/.test(voll), true);
   p('voll: Rechnung scannen', /Rechnung scannen/.test(voll), true);

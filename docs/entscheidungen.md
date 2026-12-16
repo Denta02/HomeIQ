@@ -709,3 +709,47 @@ Fehlt die Datei im Abbild, soll der Dienst gar nicht erst starten –
 ein Fehler, der sich bis zur ersten Suche versteckt, fällt dem
 Menschen auf und nicht dem Bau. Genau das ist uns mit `ki.js` schon
 einmal passiert.
+
+## Vier Dinge, die nicht zusammenpassten
+
+**„Modell fehlt", während das Modell dastand.** Das Modell lebt an
+zwei Stellen: als eigenes Feld `identitaet.modell` und als Nummer im
+Herstellerschema. Die Geräteakte zeigt das Feld und lässt die
+Schema-Nummer ausdrücklich weg („steht schon als eigene Zeile") –
+die Prüfung `pruefeNummern` sah aber nur die Nummernliste. Dasselbe
+Modul hielt dieselbe Sache einmal für erledigt und einmal für
+fehlend. `pruefeNummern` bekommt jetzt die Identität dazu.
+
+Dazu stand da „Modell fehlt. Ohne **sie** …" – der Satz war für die
+Seriennummer geschrieben und wird hinter jedem Feldnamen
+wiederverwendet. Jetzt: „Ohne diese Angabe …", das passt zu jedem
+Geschlecht.
+
+**Leere optionale Nummern bekommen ihre Zeile.** Vorher wurden sie
+ausgeblendet. Das volle Formular mit den Nummernfeldern gibt es nur
+beim Anlegen – für ein gespeichertes Gerät gab es damit keinen Weg,
+eine Seriennummer nachzutragen, außer über das Typenschild-Foto. Es
+gab nichts zum Antippen, weil die Zeile gar nicht erst entstand.
+
+**Das Suchfeld ist weg.** Es stand ganz oben, filterte ausschließlich
+den Block „Dokumente" und versprach im Platzhalter „Seriennummer,
+Beleg, Bauteil" – also eine Suche über das ganze Gerät. Pro Gerät
+sind es wenige Dokumente; die Liste ist kurz genug zum Überfliegen.
+
+**Der Stichtag stand auf einem festen Tag aus der Entwicklung.**
+`stichtagStand = '2028-07-01'` war nicht nur die Anzeige: Gegen
+dieses Datum wurde jede Frist gerechnet, mit ihm jedes neue Dokument
+gestempelt, an ihm hing das Ankerdatum jeder neuen Wartungsaufgabe
+und die Obergrenze des Meldedatums bei Störungen. Ein gestern
+gekauftes Gerät bekam den Gewährleistungsstand von übermorgen.
+Vorgabe ist jetzt heute.
+
+`heute()` rechnet dabei in Ortszeit und nicht über `toISOString()` –
+das rechnet nach UTC um und liefert in Deutschland zwischen
+Mitternacht und ein Uhr noch den Vortag. Bei einem Datum, an dem
+Fristen hängen, ist das ein Tag zu wenig.
+
+Das Feld selbst steht jetzt im Fristenblock, dessen Zahlen sich
+ändern, wenn man daran dreht – beschriftet mit „Fristen prüfen zum"
+statt mit einer Zeile, die sagt, was man darf, aber nicht, was
+passiert. Weicht es von heute ab, steht ein Rückweg daneben.

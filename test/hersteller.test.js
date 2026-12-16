@@ -64,5 +64,33 @@ p('Prompt fordert JSON', pr.indexOf('ausschließlich mit JSON')!==-1, true);
 const pr2 = H.promptBaustein('Fantasiemarke');
 p('Standard-Prompt anders', pr2.indexOf('Hersteller ist unbekannt')!==-1, true);
 
+/* ---------- Das Modell lebt an zwei Stellen ---------- */
+
+/* Die Geräteakte zeigt identitaet.modell als eigene Zeile und lässt
+   die Schema-Nummer ausdrücklich weg. Ohne diesen Zusammenhang
+   meldete die Prüfung "Modell fehlt", während das Modell zwei Zeilen
+   darüber stand. */
+{
+  const ohne = H.pruefeNummern('Xiaomi', []).map(x => x.art);
+  p('ohne alles fehlt das Modell', ohne.indexOf('modell') !== -1, true);
+
+  const mitFeld = H.pruefeNummern('Xiaomi', [], { modell: 'ELA6318EU' }).map(x => x.art);
+  p('Modell im Feld zaehlt', mitFeld.indexOf('modell') !== -1, false);
+
+  const mitNummer = H.pruefeNummern('Xiaomi', [{ art: 'modell', wert: 'X' }]).map(x => x.art);
+  p('Modell als Nummer zaehlt auch', mitNummer.indexOf('modell') !== -1, false);
+
+  p('leeres Feld zaehlt nicht',
+    H.pruefeNummern('Xiaomi', [], { modell: '   ' }).map(x => x.art).indexOf('modell') !== -1, true);
+  p('ohne Identitaet wie bisher',
+    H.pruefeNummern('Xiaomi', [], null).map(x => x.art).indexOf('modell') !== -1, true);
+
+  /* Der Satz steht hinter jedem Feldnamen – "ohne sie" passte nur
+     zur Seriennummer, für die er geschrieben war. */
+  const satz = H.pruefeNummern('Xiaomi', [])[0].text;
+  p('kein falsches Geschlecht', /Ohne sie/.test(satz), false);
+  p('nennt das Feld', /^Modell fehlt\./.test(satz), true);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);

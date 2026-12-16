@@ -173,6 +173,25 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
     (c.mach('geraeteliste').innerHTML.match(/class="zeile1"/g) || []).length, 7);
 }
 
+/* ---------- Der Stichtag ist heute ---------- */
+
+/* Hier stand ein fester Tag aus der Entwicklung, 2028-07-01. Er war
+   nicht nur die Anzeige: Gegen ihn wurde jede Frist gerechnet, mit
+   ihm jedes neue Dokument gestempelt, an ihm hing das Ankerdatum
+   jeder neuen Wartungsaufgabe. */
+{
+  const quelle = require('fs').readFileSync(
+    require('path').join(__dirname, '..', 'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  p('kein fester Tag mehr im Quelltext', /stichtagStand = '20\d\d-/.test(quelle), false);
+  p('Vorgabe ist heute', /var stichtagStand = heute\(\)/.test(quelle), true);
+  /* Nicht toISOString(): Das rechnet nach UTC um und liefert in
+     Deutschland nach Mitternacht noch den Vortag. */
+  p('heute rechnet in Ortszeit',
+    /function heute\(\)[\s\S]{0,400}getFullYear\(\)/.test(quelle), true);
+  p('und nicht ueber UTC',
+    /function heute\(\)[\s\S]{0,400}toISOString/.test(quelle), false);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();
