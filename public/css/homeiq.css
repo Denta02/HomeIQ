@@ -313,6 +313,40 @@ a.logo:hover .logo-wort { color: var(--akzent-s); }
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
 }
 
+/* Suchfeld und Plus teilen sich die rechte Seite des Kopfes. Wird
+   es eng, rutscht die Gruppe unter die Überschrift, statt das
+   Suchfeld auf Knopfbreite zu quetschen. */
+.abschnitt { flex-wrap: wrap; }
+.abschnittrechts {
+  display: flex; align-items: center; gap: 8px;
+  flex: 1 1 auto; justify-content: flex-end; min-width: 0;
+}
+.suchfeld {
+  font: inherit; font-size: 14px;
+  flex: 0 1 220px; min-width: 0; width: 100%;
+  padding: 7px 12px;
+  background: var(--flaeche); color: var(--text);
+  border: 1px solid var(--linie); border-radius: 999px;
+}
+.suchfeld::placeholder { color: var(--stumm); }
+.suchfeld:focus { border-color: var(--akzent); }
+.suchfeld::-webkit-search-cancel-button { filter: invert(0.6); cursor: pointer; }
+
+.suchleer {
+  margin: 0 2px; padding: 18px 16px;
+  background: var(--karte); border: 1px solid var(--linie); border-radius: 12px;
+  color: var(--tinte-leise); font-size: 14px;
+}
+.suchleer .verweis {
+  font: inherit; background: none; border: 0; padding: 0;
+  color: var(--akzent); text-decoration: underline; cursor: pointer;
+}
+
+@media (max-width: 460px) {
+  .abschnittrechts { flex: 1 0 100%; justify-content: space-between; }
+  .suchfeld { flex: 1 1 auto; }
+}
+
 /* ---------- Karten ---------- */
 
 .flaeche {

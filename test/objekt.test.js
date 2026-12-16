@@ -97,5 +97,63 @@ p('Kaufanspruch Laptop endet 2029-08-15', kaufA.datum, '2029-08-15');
   p('Aufgaben tragen von', liste.filter(x=>x.art==='aufgabe').every(x=>x.von), true);
 }
 
+
+/* ---------- Suche nach dem Gerätenamen ---------- */
+
+/* Gesucht wird nach der Zeile, unter der man ein Gerät kennt – dem
+   Namen. Die Fälle, die wehtun, sind die getippten: Umlaute, die
+   niemand tippt, und Bruchstücke in falscher Reihenfolge. */
+{
+  const g = [
+    { id: 'a', name: 'Ölheizung Viessmann Vitoladens' },
+    { id: 'b', name: 'Xiaomi TV S Pro Mini LED 65 2026' },
+    { id: 'c', name: 'Waschmaschine Bosch' },
+    { id: 'd', name: 'Spülmaschine Bosch' }
+  ];
+  const n = (t) => O.suche(g, t).map(x => x.id);
+
+  p('leer zeigt alle', n(''), ['a', 'b', 'c', 'd']);
+  p('nur Leerzeichen zeigt alle', n('   '), ['a', 'b', 'c', 'd']);
+  p('null zeigt alle', n(null), ['a', 'b', 'c', 'd']);
+  p('Teilwort mittendrin', n('masch'), ['c', 'd']);
+  p('Grossschreibung egal', n('BOSCH'), ['c', 'd']);
+  p('Umlaut ohne Umlaut', n('olheizung'), ['a']);
+  p('und mit', n('Ölheizung'), ['a']);
+  p('ue fuer ü', n('spulmaschine'), ['d']);
+  p('zwei Bruchstuecke wirken zusammen', n('viess heiz'), ['a']);
+  p('Reihenfolge der Woerter egal', n('heiz viess'), ['a']);
+  p('ein Wort zu viel findet nichts', n('bosch xiaomi'), []);
+  p('Zahlen zaehlen mit', n('2026'), ['b']);
+  p('nichts passt', n('zzz'), []);
+  p('Reihenfolge der Liste bleibt', n('o'), ['a', 'b', 'c', 'd']);
+
+  /* Nicht nach dem Standort oder der Kategorie – der Name ist das
+     Kriterium, und nur er. */
+  const mitOrt = [{ id: 'x', name: 'Laptop', standort: 'Arbeitszimmer',
+    kategorie: 'elektronik' }];
+  p('nicht nach Standort', O.suche(mitOrt, 'arbeitszimmer'), []);
+  p('nicht nach Kategorie', O.suche(mitOrt, 'elektronik'), []);
+  p('aber nach dem Namen', O.suche(mitOrt, 'laptop').length, 1);
+
+  /* Muell darf nicht umwerfen. */
+  p('ohne Liste', O.suche(null, 'x'), []);
+  p('Geraet ohne Namen', O.suche([{ id: 'y' }], 'x'), []);
+  p('Geraet ohne Namen bei leerer Suche', O.suche([{ id: 'y' }], '').length, 1);
+
+  /* Eine Kopie, keine Sicht auf dieselbe Liste: Wer das Ergebnis
+     sortiert, soll nicht den Haushalt umsortieren. */
+  const alle = O.suche(g, '');
+  alle.reverse();
+  p('Ergebnis ist eine Kopie', g[0].id, 'a');
+}
+
+/* ---------- suchForm ---------- */
+{
+  p('Umlaute werden aufgeloest', O.suchForm('Ölheizung Grün'), 'olheizung grun');
+  p('scharfes s', O.suchForm('Straße'), 'strasse');
+  p('Leerraum wird eingedampft', O.suchForm('  a   b  '), 'a b');
+  p('leer bleibt leer', O.suchForm(null), '');
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);

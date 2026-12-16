@@ -157,8 +157,48 @@ function fuerGeraet(liste, geraetId) {
   return (liste || []).filter(function (e) { return e.geraetId === geraetId; });
 }
 
+/**
+ * Macht einen Namen vergleichbar.
+ *
+ * Kleinschreibung, und Umlaute auf ihre Grundbuchstaben: Wer auf dem
+ * Telefon schnell tippt, schreibt "olheizung" und meint die
+ * Ölheizung. Ein Suchfeld, das daran scheitert, ist keins.
+ */
+function suchForm(wert) {
+  return String(wert === null || wert === undefined ? '' : wert)
+    .toLowerCase()
+    .replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u')
+    .replace(/ß/g, 'ss')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Sucht Geräte nach ihrem Namen – der Zeile, die in der Liste oben
+ * steht und unter der man ein Gerät kennt.
+ *
+ * Mehrere Wörter wirken zusammen, nicht abwechselnd: "viess heiz"
+ * findet die "Ölheizung Viessmann", obwohl die Wörter dort anders
+ * herum und nicht zusammenhängend stehen. Wer tippt, weiß meist
+ * zwei Bruchstücke des Namens, selten den Anfang.
+ *
+ * Leere Eingabe heißt "alle" – ein Suchfeld, in dem nichts steht,
+ * darf nichts verbergen.
+ */
+function suche(geraete, text) {
+  var alle = geraete || [];
+  var teile = suchForm(text).split(' ').filter(Boolean);
+  if (!teile.length) return alle.slice();
+  return alle.filter(function (g) {
+    var name = suchForm(g && g.name);
+    return teile.every(function (t) { return name.indexOf(t) !== -1; });
+  });
+}
+
 var Objekt = {
   ARTTEXT: ARTTEXT,
+  suchForm: suchForm,
+  suche: suche,
   fristenDesGeraets: fristenDesGeraets,
   alleFristen: alleFristen,
   zusammenfassung: zusammenfassung,

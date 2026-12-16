@@ -620,3 +620,38 @@ schlechtere ist, sind einer zu viel.
 (Einfach/Alles). Die Adresse `geraeteakte.html?g=<id>` wählt das
 Gerät weiterhin; daran ändert sich nichts, die Übersicht verlinkt
 schon immer so.
+
+## Suchfeld in der Übersicht
+
+**Es filtert nach dem Namen, und nur danach.** Der Name ist die
+Zeile, unter der man ein Gerät kennt – nicht der Standort, nicht die
+Kategorie. Wer „Arbeitszimmer" tippt, meint einen Raum und keine
+Suche; dafür wäre eine andere Bedienung nötig als ein Feld, das
+stillschweigend auch Räume trifft.
+
+**Umlaute werden aufgelöst.** Wer auf dem Telefon schnell tippt,
+schreibt „olheizung" und meint die Ölheizung. Ein Suchfeld, das
+daran scheitert, ist keins. Gleiches gilt für ß.
+
+**Mehrere Wörter wirken zusammen, nicht abwechselnd.** „viess heiz"
+findet die „Ölheizung Viessmann", obwohl die Wörter dort anders
+herum stehen. Wer tippt, weiß meist zwei Bruchstücke des Namens,
+selten den Anfang.
+
+**Nach jeder Eingabe wird nur die Liste neu gezeichnet.** Ein
+vollständiges `zeichnen()` würde das Suchfeld ersetzen und damit die
+Schreibmarke verlieren – mitten im Wort. Überschrift und Liste haben
+dafür eigene Kennungen.
+
+**Brennpunkt, Bilanz und Agenda filtern nicht mit.** Eine Frist, die
+abläuft, läuft auch dann ab, wenn man gerade nach etwas anderem
+sucht.
+
+**Unter sechs Geräten gibt es das Feld nicht.** Bei drei Geräten
+sucht niemand; das Feld wäre nur ein Kasten, der Platz kostet. Steht
+etwas darin, bleibt es sichtbar – sonst verschwände es unter der
+Hand, sobald die Suche alles wegfiltert.
+
+**„Alle Geräte löschen" verschwindet, solange gefiltert wird.** Sonst
+stünde unter einer Liste mit drei Geräten ein Knopf, der „alle 12
+löschen" sagt.
