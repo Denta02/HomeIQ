@@ -15,7 +15,10 @@
  *
  *   KI_AN            "an" schaltet den Endpunkt frei. Vorgabe: aus.
  *   KI_MODELL        z. B. "gemini-3.1-flash-lite"
- *   KI_REGION        "europe-west1", "eu", "global", …
+ *   KI_REGION        "eu" (EU-Multiregion, Vorgabe), "global" oder
+ *                    eine Einzelregion wie "europe-west1". Achtung:
+ *                    die flash-lite-Modelle gibt es nur in "eu",
+ *                    "us" und "global".
  *   KI_THINKING      leer, "low" oder "high"
  *   KI_LOGIN         "an" verlangt ein angemeldetes Google-Konto
  *   KI_KONTEN        Komma-getrennte E-Mails; leer = jedes Konto
@@ -42,7 +45,13 @@ function einstellungen(umgebung) {
   return {
     an: String(u.KI_AN || '').toLowerCase() === 'an',
     modell: u.KI_MODELL || 'gemini-3.1-flash-lite',
-    region: u.KI_REGION || 'europe-west1',
+    /* "eu" ist die EU-Multiregion, nicht irgendeine Einzelregion.
+       Die flash-lite-Modelle werden nur global und in den
+       Multiregionen us/eu ausgeliefert – in europe-west1 antwortet
+       Vertex mit 404 "Publisher model not found". "eu" hält die
+       Verarbeitung dabei in der EU, was zur Datenschutzseite passt;
+       "global" ginge auch, verteilt aber weltweit. */
+    region: u.KI_REGION || 'eu',
     denken: denken,
     loginNoetig: String(u.KI_LOGIN || '').toLowerCase() === 'an',
     konten: String(u.KI_KONTEN || '').split(',')
