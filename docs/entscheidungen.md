@@ -655,3 +655,57 @@ Hand, sobald die Suche alles wegfiltert.
 **„Alle Geräte löschen" verschwindet, solange gefiltert wird.** Sonst
 stünde unter einer Liste mit drei Geräten ein Knopf, der „alle 12
 löschen" sagt.
+
+## Handbuch suchen lassen
+
+**Adressen kommen aus den Belegen, nie aus dem Antworttext.** Ein
+Sprachmodell ohne Netzzugriff tippt überzeugende Adressen, die es
+nicht gibt – eine Ziffer im Modellnamen daneben, und die Seite ist
+weg. Darum läuft die Suche mit eingeschalteter Websuche, und
+verwertet wird ausschließlich `groundingMetadata.groundingChunks`.
+Was im Fließtext steht, wird vor der Anzeige herausgenommen: Der
+Auftrag verbietet es zwar, aber ein Auftrag ist keine Garantie, und
+eine getippte Adresse neben geprüften Funden lädt zum Abschreiben
+ein.
+
+**Die Belege sind Weiterleitungen und verfallen.** Sie zeigen auf
+`vertexaisearch.cloud.google.com/grounding-api-redirect/…`;
+gespeichert wären sie nach kurzer Zeit wertlos. Der Server folgt
+ihnen, bis die echte Adresse dasteht.
+
+**Dann wird abgerufen, nicht vermutet.** Antwortet die Seite? PDF
+oder Seite? Wie groß? Damit steht beim Menschen eine Zeile wie
+„bosch-home.de · PDF · 2,3 MB", bevor er klickt – und ein toter Link
+taucht gar nicht erst auf.
+
+**Eingetragen wird nichts von allein.** Dass eine PDF existiert,
+heißt nicht, dass sie zu genau diesem Modell gehört. Es bleibt bei
+der Auswahl – dasselbe Muster wie beim Rechnungsscan.
+
+### Warum `sichereZieladresse` so streng ist
+
+Der Dienst läuft auf Cloud Run. Unter `169.254.169.254` liegt dort
+der Metadatendienst, der auf Zuruf ein Zugriffstoken für das ganze
+Projekt herausgibt – dasselbe Token, mit dem wir Vertex aufrufen.
+Eine Adresse aus einer Suche kommt von außen und darf dorthin
+niemals zeigen. Deshalb:
+
+* Erlaubnisliste statt Verbotsliste: nur `https`, nur ein Name mit
+  Punkt, keine Adresse aus einem privaten Bereich. Was nicht
+  eindeutig draußen ist, gilt als drinnen.
+* **Jeder Weiterleitungsschritt einzeln geprüft**, nicht nur der
+  erste: Der Beleg mag harmlos sein und das Ziel nicht.
+* **Auch die aufgelöste Adresse**, nicht nur der Name: `x.example`
+  darf laut Name, kann aber auf den Metadatendienst zeigen.
+* Zwischen Prüfung und Verbindungsaufbau bleibt ein Zeitfenster, das
+  sich ohne eigenen Verbindungsaufbau nicht schließen lässt. Was
+  bleibt, trägt der Umstand, dass an diese Adressen nichts
+  Vertrauliches geht – keine Anmeldedaten, keine Kekse, kein
+  Metadaten-Kopf. Googles Metadatendienst antwortet ohne diesen Kopf
+  grundsätzlich nicht.
+
+**`handbuch.js` wird beim Start geladen, nicht beim ersten Aufruf.**
+Fehlt die Datei im Abbild, soll der Dienst gar nicht erst starten –
+ein Fehler, der sich bis zur ersten Suche versteckt, fällt dem
+Menschen auf und nicht dem Bau. Genau das ist uns mit `ki.js` schon
+einmal passiert.

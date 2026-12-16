@@ -349,6 +349,144 @@ const einstMitLogin = KI.einstellungen({ KI_AN: 'an', KI_LOGIN: 'an', HOMEIQ_CLI
     p('kaputter Koerper kostet nichts', k.zustand().rest, 200);
   }
 
+  /* ==============================================================
+   * Fremde Adressen abrufen
+   * ==============================================================
+   *
+   * Das ist die Stelle, an der ein Fehler nicht ärgerlich, sondern
+   * teuer wäre. Der Dienst läuft auf Cloud Run; unter
+   * 169.254.169.254 liegt dort der Metadatendienst, der auf Zuruf
+   * ein Zugriffstoken für das ganze Projekt herausgibt – dasselbe
+   * Token, mit dem wir Vertex aufrufen. Eine Adresse aus einer
+   * Suche kommt von außen und darf dorthin niemals zeigen.
+   */
+
+  ['169.254.169.254', '127.0.0.1', '10.0.0.5', '192.168.1.1', '172.16.0.1',
+   '172.31.255.255', '0.0.0.0', '100.64.0.1', '224.0.0.1', '::1', 'fd00::1',
+   'fe80::1', '::ffff:127.0.0.1', '999.1.1.1'].forEach(function (a) {
+    p('innen: ' + a, KI.istPrivateAdresse(a), true);
+  });
+  ['93.184.216.34', '8.8.8.8', '172.32.0.1', '11.0.0.1', '2606:4700::1111',
+   'bosch-home.de'].forEach(function (a) {
+    p('aussen: ' + a, KI.istPrivateAdresse(a), false);
+  });
+
+  p('normale https-Adresse', !!KI.sichereZieladresse('https://www.bosch-home.de/h.pdf'), true);
+  p('http nicht', KI.sichereZieladresse('http://www.bosch-home.de/h.pdf'), null);
+  p('der Metadatendienst nicht',
+    KI.sichereZieladresse('https://169.254.169.254/computeMetadata/v1/'), null);
+  p('und auch nicht unter seinem Namen',
+    KI.sichereZieladresse('https://metadata.google.internal/token'), null);
+  p('localhost nicht', KI.sichereZieladresse('https://localhost/'), null);
+  p('Name ohne Punkt nicht', KI.sichereZieladresse('https://intranet/'), null);
+  p('.local nicht', KI.sichereZieladresse('https://drucker.local/x'), null);
+  p('.internal nicht', KI.sichereZieladresse('https://dienst.internal/x'), null);
+  p('fremder Anschluss nicht', KI.sichereZieladresse('https://bosch-home.de:8080/'), null);
+  p('443 ausgeschrieben geht', !!KI.sichereZieladresse('https://bosch-home.de:443/'), true);
+  p('Anmeldedaten in der Adresse nicht',
+    KI.sichereZieladresse('https://nutzer:wort@bosch-home.de/'), null);
+  p('file nicht', KI.sichereZieladresse('file:///etc/passwd'), null);
+  p('Unsinn nicht', KI.sichereZieladresse('kein ding'), null);
+
+  /* Der Name darf, die Adresse dahinter nicht – genau der Fall, den
+     ein Namensfilter allein nicht sehen kann. */
+  const nachAussen = function () { return Promise.resolve([{ address: '93.184.216.34' }]); };
+  const nachInnen = function () { return Promise.resolve([{ address: '169.254.169.254' }]); };
+  p('aufgeloest nach draussen', await KI.zeigtNachDraussen('x.de', nachAussen), true);
+  p('Name harmlos, Ziel nicht',
+    await KI.zeigtNachDraussen('handbuecher.example', nachInnen), false);
+  p('eine interne Adresse reicht', await KI.zeigtNachDraussen('x.de', function () {
+    return Promise.resolve([{ address: '93.184.216.34' }, { address: '10.0.0.1' }]);
+  }), false);
+  p('ohne Auskunft nein', await KI.zeigtNachDraussen('x.de', function () {
+    return Promise.reject(new Error('kein Eintrag'));
+  }), false);
+
+  const antwort = function (st, kopf) {
+    return { status: st, headers: { get: function (k) { return kopf[k.toLowerCase()] || null; } } };
+  };
+
+  const pdf = await KI.verfolge('https://bosch-home.de/h.pdf', function () {
+    return Promise.resolve(antwort(200,
+      { 'content-type': 'application/pdf', 'content-length': '2400000' }));
+  }, nachAussen);
+  p('PDF gefunden', [pdf.ok, pdf.typ, pdf.bytes], [true, 'application/pdf', 2400000]);
+
+  let runde = 0;
+  const umgeleitet = await KI.verfolge(
+    'https://vertexaisearch.cloud.google.com/grounding-api-redirect/A', function () {
+      runde += 1;
+      return Promise.resolve(runde === 1
+        ? antwort(302, { location: 'https://www.dell.com/echt.pdf' })
+        : antwort(200, { 'content-type': 'application/pdf', 'content-length': '900' }));
+    }, nachAussen);
+  p('Weiterleitung aufgeloest', umgeleitet.adresse, 'https://www.dell.com/echt.pdf');
+
+  /* Der Beleg ist harmlos, die Weiterleitung nicht. Jeder Schritt
+     wird einzeln geprüft, nicht nur der erste. */
+  const boese = await KI.verfolge(
+    'https://vertexaisearch.cloud.google.com/grounding-api-redirect/B', function () {
+      return Promise.resolve(antwort(302, { location: 'https://169.254.169.254/computeMetadata/v1/' }));
+    }, nachAussen);
+  p('Weiterleitung nach innen wird abgelehnt', [boese.ok, boese.grund], [false, 'adresse']);
+
+  const kreis = await KI.verfolge('https://a.de/1', function () {
+    return Promise.resolve(antwort(302, { location: 'https://a.de/2' }));
+  }, nachAussen);
+  p('Kreis endet', [kreis.ok, kreis.grund], [false, 'zu viele Weiterleitungen']);
+
+  /* Wer HEAD nicht kann, bekommt ein GET über ein einzelnes Byte. */
+  const arten = [];
+  const altmodisch = await KI.verfolge('https://alt.de/h.pdf', function (u, o) {
+    arten.push(o.method);
+    return Promise.resolve(o.method === 'HEAD' ? antwort(405, {})
+      : antwort(206, { 'content-type': 'application/pdf', 'content-length': '1' }));
+  }, nachAussen);
+  p('erst HEAD, dann GET', arten, ['HEAD', 'GET']);
+  p('und findet doch etwas', altmodisch.ok, true);
+
+  const weg = await KI.verfolge('https://weg.de/h.pdf', function () {
+    return Promise.resolve(antwort(404, {}));
+  }, nachAussen);
+  p('404 ist kein Fund', [weg.ok, weg.status], [false, 404]);
+
+  const lahm = await KI.verfolge('https://lahm.de/h.pdf', function () {
+    return Promise.reject(Object.assign(new Error('zu lang'), { name: 'TimeoutError' }));
+  }, nachAussen);
+  p('Zeitueberschreitung faengt sich', [lahm.ok, lahm.grund], [false, 'zeit']);
+
+  /* ---------- Der Zweck "handbuch" ---------- */
+  p('handbuch ist erlaubt', KI.ERLAUBTE_ZWECKE.indexOf('handbuch') !== -1, true);
+  p('Frage ohne Datei geht durch', KI.pruefeKoerper(JSON.stringify({ zweck: 'handbuch',
+    messages: [{ role: 'user', content: 'Suche die Anleitung' }] })).ok, true);
+  /* Sonst wäre der Textzweck ein Weg, die Dateiprüfung zu umgehen. */
+  const mitDatei = KI.pruefeKoerper(JSON.stringify({ zweck: 'handbuch',
+    messages: [{ role: 'user', content: [{ type: 'image_url',
+      image_url: { url: 'data:image/png;base64,AA' } }] }] }));
+  p('Datei beim Textzweck nicht', mitDatei.ok, false);
+  p('und sagt warum', /keine Datei/.test(mitDatei.fehler), true);
+  p('Rechnung unveraendert', KI.pruefeKoerper(JSON.stringify({ zweck: 'rechnung',
+    messages: [{ role: 'user', content: [{ type: 'image_url',
+      image_url: { url: 'data:image/png;base64,AA' } }] }] })).ok, true);
+
+  /* ---------- Belege werden zu geprueften Funden ---------- */
+  const roh = { candidates: [{ groundingMetadata: { groundingChunks: [
+    { web: { uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/AAA',
+      title: 'bosch-home.de' } }] } }] };
+  const funde = await KI.pruefeFunde(roh, {
+    hole: function (u) {
+      return Promise.resolve(/redirect/.test(u)
+        ? antwort(302, { location: 'https://www.bosch-home.de/h/wan.pdf' })
+        : antwort(200, { 'content-type': 'application/pdf', 'content-length': '2411008' }));
+    },
+    aufloesen: nachAussen
+  });
+  p('ein geprueter Fund', funde.length, 1);
+  p('mit echter Adresse', funde[0].adresse, 'https://www.bosch-home.de/h/wan.pdf');
+  p('und gemessener Art', [funde[0].typ, funde[0].bytes], ['application/pdf', 2411008]);
+  p('ohne Belege keine Funde',
+    (await KI.pruefeFunde({ candidates: [{}] }, { hole: null, aufloesen: nachAussen })).length, 0);
+
   console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
   process.exit(fehler ? 1 : 0);
 })();

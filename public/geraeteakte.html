@@ -79,6 +79,27 @@
     .schildfoto { flex: 1 1 auto; width: 100%; }
   }
 
+  /* ---------- Handbuch suchen ----------
+     Jeder Fund als eine Zeile: fett, was man vor dem Klick wissen
+     muss (Domain, Art, Größe), darunter klein die ganze Adresse. */
+
+  .hbfunde ul { list-style: none; margin: 8px 0 6px; padding: 0; }
+  .hbfunde li { margin-bottom: 6px; }
+  .hbfunde li button {
+    font: inherit; display: block; width: 100%; text-align: left;
+    padding: 9px 12px; cursor: pointer;
+    background: var(--flaeche); color: var(--text);
+    border: 1px solid var(--linie); border-radius: 10px;
+  }
+  .hbfunde li button:hover { border-color: var(--akzent); }
+  .hbfunde li b { display: block; font-size: 14px; }
+  .hbfunde li small {
+    display: block; margin-top: 2px; color: var(--stumm);
+    font-family: var(--mono); font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hbsuche { margin-top: -4px; }
+
   /* ---------- Nachtragen am gespeicherten Gerät ----------
      Zwei gleich breite Kästchen nebeneinander: Schild und Rechnung.
      Keines ist wichtiger, also bekommt auch keines mehr Platz. */
@@ -791,6 +812,7 @@
 <script src="js/belegleser.js"></script>
 <script src="js/typenschild.js"></script>
 <script src="js/uebernahme.js"></script>
+<script src="js/handbuch.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>
