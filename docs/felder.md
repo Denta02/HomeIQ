@@ -86,6 +86,35 @@ niemanden in die Irre.
 
 **Was im Formular steht, gewinnt.** Das Foto füllt nur Leeres.
 
+## Nachträglich scannen
+
+Beide Scans gibt es auch am gespeicherten Gerät – am Gerät selbst,
+nicht in einem eigenen Bearbeiten-Modus. Den gibt es dort bewusst
+nicht: Geändert wird durch einen Klick auf den Wert, und ein zweiter
+Weg zum selben Ziel liefe irgendwann auseinander.
+
+Dort gilt eine andere Regel als beim Anlegen, weil dort etwas steht:
+
+* **Das Foto ersetzt**, auch wenn das Feld schon gefüllt ist.
+* **Was es ersetzt hat, wird benannt:** „Ersetzt: Hersteller
+  »Delll« → »Dell«. Stimmt etwas nicht, ändere es unten von Hand."
+* **Ein leeres Feld zu füllen ist keine Ersetzung** und wird nicht
+  gemeldet – sonst stünde nach jedem Scan eine Liste da, in der das
+  Wichtige untergeht.
+* **Was nicht gelesen wurde, löscht nichts.** Ein Foto ohne Preis
+  entfernt keinen Preis; eine Nummer war vielleicht nur verdeckt.
+* **Nummern:** gleiche Art ersetzt gleiche Art, in der bisherigen
+  Reihenfolge. Von Hand eingetragene Arten, die nicht auf dem Foto
+  stehen, bleiben.
+* Die Datei wird als Dokument angehängt – Kaufbeleg oder
+  Typenschild –, genau wie beim Anlegen.
+
+Beim **Anlegen** bleibt es dabei, dass das Formular gewinnt: Wer
+gerade eben selbst getippt hat, hat es vermutlich richtig getippt.
+
+Die Regel steht in `public/js/uebernahme.js`, geprüft in
+`test/uebernahme.test.js`.
+
 ## Wo das steht
 
 | Was | Wo |
@@ -95,3 +124,4 @@ niemanden in die Irre.
 | Prüfung und Umrechnung | `deuteAntwort()` im jeweiligen Modul |
 | Zuordnung zu den Formularfeldern | `nachFormular()` im jeweiligen Modul |
 | Nummernarten je Marke | `public/js/hersteller.js`, `SCHEMATA` |
+| Ersetzen und Hinweis | `public/js/uebernahme.js` |

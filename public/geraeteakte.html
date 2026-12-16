@@ -79,6 +79,21 @@
     .schildfoto { flex: 1 1 auto; width: 100%; }
   }
 
+  /* ---------- Nachtragen am gespeicherten Gerät ----------
+     Zwei gleich breite Kästchen nebeneinander: Schild und Rechnung.
+     Keines ist wichtiger, also bekommt auch keines mehr Platz. */
+
+  .nachtrag { margin-top: 24px; }
+  .nachtragzeile { display: flex; gap: 14px; align-items: stretch; }
+  .nachtragzeile > * { flex: 1 1 0; min-width: 0; margin: 0; }
+  .nachtragzeile .schildfoto { text-align: left; }
+  .nachtragzeile .schildfoto .schildbild { margin-left: 0; }
+
+  @media (max-width: 560px) {
+    .nachtragzeile { flex-direction: column; }
+    .nachtragzeile > * { width: 100%; }
+  }
+
   /* ---------- Typenschild ---------- */
 
   .schild {
@@ -789,6 +804,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/belegleser.js"></script>
 <script src="js/typenschild.js"></script>
+<script src="js/uebernahme.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>
