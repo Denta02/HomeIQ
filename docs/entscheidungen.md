@@ -602,3 +602,21 @@ Vorhandenes ist – nachträglich wäre es der Normalfall gewesen.
 stand nur im `neu`-Zweig des Speicherns. Ein nachträglicher Scan
 hätte die Werte übernommen und die Datei herrenlos im Belegspeicher
 liegen lassen, bis sie beim nächsten Aufräumen verschwindet.
+
+## Die Geräteleiste ist weg
+
+**Sie wiederholte die Übersicht, nur schlechter.** Über der Akte
+stand eine Reiterzeile mit allen Geräten des Haushalts. Bei acht
+Geräten wurde daraus eine waagerecht scrollende Knopfwand mit
+abgeschnittenen Namen – und die Akte selbst, wegen der man die Seite
+geöffnet hat, begann erst darunter.
+
+**Der Weg zurück genügt.** Die Übersicht listet alle Geräte
+vollständig, mit Namen, die nicht abgeschnitten sind, und sie ist
+einen Klick entfernt. Zwei Wege zum selben Ziel, von denen einer der
+schlechtere ist, sind einer zu viel.
+
+**Was bleibt:** die Zeile „Zur Übersicht …" und die Ansichtswahl
+(Einfach/Alles). Die Adresse `geraeteakte.html?g=<id>` wählt das
+Gerät weiterhin; daran ändert sich nichts, die Übersicht verlinkt
+schon immer so.

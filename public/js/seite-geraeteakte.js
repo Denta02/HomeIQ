@@ -2697,13 +2697,18 @@
       '</div>';
   }
 
-  function geraeteWahl() {
+  /**
+   * Der Weg zurück, und sonst nichts.
+   *
+   * Hier stand zusätzlich eine Reiterzeile mit allen Geräten des
+   * Haushalts. Sie wiederholte die Übersicht, nur schmaler und
+   * abgeschnitten, und schob bei vielen Geräten die Akte selbst aus
+   * dem Bild. Gewechselt wird über die Übersicht – ein Weg, der
+   * vollständig ist und den es ohnehin gibt.
+   */
+  function zurueckZeile() {
     return '<p class="zurueck"><a href="index.html">Zur Übersicht ' +
-      esc(objekt.name) + '</a></p>' +
-      (geraete.length < 2 ? '' : '<div class="wahl">' + geraete.map(function (g, i) {
-      return '<button type="button" class="reiter' + (i === aktivIdx ? ' aktiv' : '') +
-             '" data-geraet="' + i + '">' + esc(g.name) + '</button>';
-    }).join('') + '</div>');
+      esc(objekt.name) + '</a></p>';
   }
 
   function fussnote() {
@@ -2736,7 +2741,7 @@
     if (!geraet) {
       /* Auch hier der Stand aus dem Rechnungsscan: dies ist der Weg
          beim allerersten Gerät, und genau dort wird gescannt. */
-      zeichneHtml(geraeteWahl() +
+      zeichneHtml(zurueckZeile() +
         geraetFormular(scanGeraet || leeresGeraet()) + fussnote());
       return;
     }
@@ -2795,7 +2800,7 @@
       /* Auch in der einfachen Ansicht muss das Geräteformular
          erscheinen können – sonst führt "Alle Angaben bearbeiten"
          ins Leere. */
-      zeichneHtml(geraeteWahl() + ansichtWahl() +
+      zeichneHtml(zurueckZeile() + ansichtWahl() +
         (bearbeiteGeraet
           ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
           : einfacheAnsicht()) +
@@ -2804,7 +2809,7 @@
     }
 
     var html =
-      geraeteWahl() +
+      zurueckZeile() +
       ansichtWahl() +
       lagezeile() +
       (bearbeiteGeraet
@@ -3078,15 +3083,6 @@
       return;
     }
 
-    var reiter = e.target.closest('[data-geraet]');
-    if (reiter) {
-      alleSchliessen(null);
-      aktivIdx = parseInt(reiter.getAttribute('data-geraet'), 10) || 0;
-      vorlagenMeldung = null; lieferMeldung = null;
-      ablauf.ergebnis = null; ablauf.meldung = null;
-      meldungen = {};
-      zeichnen(); return;
-    }
     if (e.target.closest('[data-lieferung]')) { alleSchliessen(null); lieferungEintragen(); return; }
 
     var lfBearbeiten = e.target.closest('[data-lf-bearbeiten]');
