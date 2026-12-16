@@ -217,14 +217,27 @@ function labelFuer(herstellerName, art) {
 /**
  * Prüft erfasste Nummern gegen das Schema.
  * Liefert nur Hinweise, blockiert nichts.
+ *
  * nummern: [{ art, wert }]
+ * identitaet: { modell } – optional.
+ *
+ * Die Identität gehört dazu, weil das Modell an zwei Stellen leben
+ * kann: als Nummer im Schema und als eigenes Feld am Gerät. Die
+ * Geräteakte zeigt das eigene Feld und lässt die Schema-Nummer
+ * ausdrücklich weg ("steht schon als eigene Zeile"). Ohne diesen
+ * Zusammenhang meldete die Prüfung "Modell fehlt", während das
+ * Modell zwei Zeilen darüber stand.
  */
-function pruefeNummern(herstellerName, nummern) {
+function pruefeNummern(herstellerName, nummern, identitaet) {
   var schema = schemaFuer(herstellerName);
+  var ich = identitaet || {};
   var vorhanden = {};
   (nummern || []).forEach(function (n) {
     if (n && n.wert && String(n.wert).trim()) vorhanden[n.art] = String(n.wert).trim();
   });
+  if (!vorhanden.modell && String(ich.modell || '').trim()) {
+    vorhanden.modell = String(ich.modell).trim();
+  }
 
   var hinweise = [];
 
@@ -233,7 +246,10 @@ function pruefeNummern(herstellerName, nummern) {
       hinweise.push({
         schwere: 'fehlt',
         art: feld.art,
-        text: feld.label + ' fehlt. ' + (feld.hinweis || 'Ohne sie ist das Gerät schlecht auffindbar.')
+        /* Nicht "ohne sie": Der Satz steht hinter jedem Feldnamen,
+           und der hat mal dieses, mal jenes Geschlecht. */
+        text: feld.label + ' fehlt. ' +
+          (feld.hinweis || 'Ohne diese Angabe ist das Gerät schlecht auffindbar.')
       });
     }
     if (feld.muster && vorhanden[feld.art] && !new RegExp(feld.muster).test(vorhanden[feld.art])) {
