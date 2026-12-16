@@ -79,6 +79,21 @@
     .schildfoto { flex: 1 1 auto; width: 100%; }
   }
 
+  /* ---------- Nachtragen am gespeicherten Gerät ----------
+     Zwei gleich breite Kästchen nebeneinander: Schild und Rechnung.
+     Keines ist wichtiger, also bekommt auch keines mehr Platz. */
+
+  .nachtrag { margin-top: 24px; }
+  .nachtragzeile { display: flex; gap: 14px; align-items: stretch; }
+  .nachtragzeile > * { flex: 1 1 0; min-width: 0; margin: 0; }
+  .nachtragzeile .schildfoto { text-align: left; }
+  .nachtragzeile .schildfoto .schildbild { margin-left: 0; }
+
+  @media (max-width: 560px) {
+    .nachtragzeile { flex-direction: column; }
+    .nachtragzeile > * { width: 100%; }
+  }
+
   /* ---------- Typenschild ---------- */
 
   .schild {
@@ -524,18 +539,6 @@
   .zurueck { margin: 14px 0 0; font-family: var(--schmal); font-size: 13px; }
   .zurueck a { color: var(--akzent); text-decoration: none; border-bottom: 1px solid var(--linie-h); }
   .zurueck a:hover { border-bottom-color: var(--akzent); }
-  .zurueck + .wahl { margin-top: 10px; }
-
-  /* Bei acht Geräten wurde aus der umbrechenden Reiterzeile eine
-     Wand aus Knöpfen. Waagerecht scrollen hält den Kopf flach. */
-  .wahl {
-    display: flex; gap: 6px; margin-top: 16px;
-    overflow-x: auto; -ms-overflow-style: none; scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-  .wahl::-webkit-scrollbar { display: none; }
-  .wahl .reiter { flex: 0 0 auto; max-width: 42vw; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; }
   .reiter {
     font-family: var(--schmal); font-size: 13px; font-weight: 600;
     padding: 7px 12px; cursor: pointer;
@@ -544,8 +547,6 @@
   }
   .reiter.aktiv { background: var(--schild-tief); border-color: var(--schild-tief); color: var(--text); }
   .reiter:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
-  .wahl + .schild { margin-top: 0; }
-
   /* ---------- Kennzahl ---------- */
 
   .kennzahl {
@@ -789,6 +790,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/belegleser.js"></script>
 <script src="js/typenschild.js"></script>
+<script src="js/uebernahme.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>
 <script src="js/selbsthilfe.js"></script>

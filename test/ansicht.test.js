@@ -32,9 +32,16 @@ function bau(lager) {
       setSelectionRange(){},selectionStart:0}; knoten.push(k);}
     return k; }
   const win={localStorage:{getItem:k=>k in lager?lager[k]:null,setItem:(k,v)=>{lager[k]=String(v);},removeItem:k=>{delete lager[k];}},
-    location:{search:'',reload(){}},setTimeout,clearTimeout};
+    location:{search:'',reload(){}},setTimeout,clearTimeout,
+    /* Was der Server kann, sagt der Server. Ohne diese Antwort
+       bleibt der Scan aus – dann fehlten auch die Kästchen zum
+       Nachtragen, und der Test prüfte eine Seite ohne sie. */
+    fetch:(adresse)=>Promise.resolve({json:()=>Promise.resolve(
+      adresse.indexOf('faehigkeiten')!==-1
+        ? {ki:true,kiZwecke:['rechnung','typenschild'],kiLogin:false,version:'test'}
+        : {})})};
   win.document={readyState:'complete',getElementById:mach,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}};
-  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser','typenschild']
+  ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt','speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser','typenschild','uebernahme']
     .forEach(m=>new Function('window','module','document',fs.readFileSync(P+'js/'+m+'.js','utf8'))(win,{exports:{}},win.document));
   new Function('window','document',seitenSkript('geraeteakte.html'))(win,win.document);
   return {win, mach};
@@ -107,6 +114,31 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   p('voll: Kategorie als Auswahl', /data-direkt="kategorie"/.test(voll), true);
   p('voll: Nummern je Art', /data-direkt="nummer:/.test(voll), true);
   p('voll: keine Knopfreihe mehr', /data-ge-bearbeiten=/.test(voll), false);
+
+  /* Nachträglich scannen: Wer ein Gerät von Hand erfasst hat und
+     später Schild oder Rechnung findet, soll die Lücken nicht
+     abtippen müssen. Die Kästchen stehen am gespeicherten Gerät,
+     nicht in einem eigenen Bearbeiten-Modus – den gibt es dort
+     bewusst nicht. */
+  /* Die Reiterzeile mit allen Geräten ist weg: Sie wiederholte die
+     Übersicht, nur schmaler und abgeschnitten, und schob bei vielen
+     Geräten die Akte selbst aus dem Bild. Der Weg zurück bleibt. */
+  p('voll: keine Geraeteleiste', /class="wahl"/.test(voll), false);
+  p('einfach: keine Geraeteleiste', /class="wahl"/.test(einfach), false);
+  p('voll: kein toter Reiter-Griff', /data-geraet=/.test(voll), false);
+  p('voll: Weg zurueck steht da', /class="zurueck"/.test(voll), true);
+  p('einfach: Weg zurueck steht da', /class="zurueck"/.test(einfach), true);
+  p('zurueck fuehrt zur Uebersicht', /href="index\.html"/.test(voll), true);
+  /* Die Ansichtswahl benutzt dieselbe Knopfklasse und bleibt. */
+  p('Ansichtswahl unberuehrt', /class="ansichtwahl"/.test(voll), true);
+
+  p('voll: Kaesten zum Nachtragen', /class="nachtrag"/.test(voll), true);
+  p('voll: Schild fotografieren', /Schild fotografieren/.test(voll), true);
+  p('voll: Rechnung scannen', /Rechnung scannen/.test(voll), true);
+  p('voll: Dateifeld fuer das Schild', /id="ge_schilddatei"/.test(voll), true);
+  p('voll: Dateifeld fuer die Rechnung', /id="ge_rechnungdatei"/.test(voll), true);
+  /* Und weiterhin kein zweiter Weg zum selben Ziel. */
+  p('voll: immer noch keine Knopfreihe', /data-ge-bearbeiten=/.test(voll), false);
 
   p('einfach: Beleg loeschbar', /data-loeschen-frage="beleg"/.test(einfach), true);
   p('einfach: keine Knopfreihe mehr', /data-ge-bearbeiten=/.test(einfach), false);

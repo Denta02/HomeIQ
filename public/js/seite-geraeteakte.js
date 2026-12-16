@@ -37,6 +37,7 @@
   var schildScan = null;  // Zustand des Typenschild-Scans
   var scanGeraet = null;  // Formularstand mit den gelesenen Werten
   var TS = window.Typenschild;
+  var UE = window.Uebernahme;
   var HS = window.Hersteller;
   var SH = window.Selbsthilfe;
   var IV = window.Intervalle;
@@ -151,6 +152,13 @@
 
   /* Die Kategorie steuert Sicherheitsgatter und Katalog.
      Deshalb eine feste Liste statt freier Eingabe. */
+  /* Dieselben Beschriftungen wie im Formular unter "Gekauft als".
+     Einmal benannt, damit Auswahl und Hinweis nicht auseinanderlaufen. */
+  var KAUFART_LABEL = [
+    ['neu', 'neu'],
+    ['gebraucht_haendler', 'gebraucht, vom Händler'],
+    ['gebraucht_privat', 'gebraucht, von privat']];
+
   var KATEGORIEN = [
     ['elektronik', 'Elektronik'], ['haushaltsgeraet', 'Haushaltsgerät'],
     ['heizung_oel', 'Ölheizung'], ['heizung_gas', 'Gasheizung'],
@@ -331,6 +339,18 @@
       'Rechnung scannen</button></div>';
   }
 
+  /**
+   * Nennt, was der Scan verdrängt hat.
+   *
+   * Nicht als Frage, sondern als Feststellung: Das Foto hat Vorrang,
+   * und wer es besser weiß, ändert das Feld von Hand. Der Hinweis
+   * steht da, damit man überhaupt merkt, dass sich etwas geändert
+   * hat – vorher stand dort schließlich ein Wert.
+   */
+  function ersetztHinweis(liste) {
+    return '<p class="meldung hinweis">' + esc(UE.hinweisText(liste)) + '</p>';
+  }
+
   function scanErgebnis() {
     var g = scan.gelesen;
     var teile = [];
@@ -373,6 +393,9 @@
         (g.garantieText ? ' – auf der Rechnung steht: „' + esc(g.garantieText) + '"' : '') +
         '.</p>');
     }
+    if (scan.ersetzt && scan.ersetzt.length) {
+      teile.push(ersetztHinweis(scan.ersetzt));
+    }
     if (scan.datei) {
       teile.push('<p class="scanlage leise">Angehängt: ' + esc(scan.datei.name) +
         '. Der Beleg wird mit dem Gerät gespeichert.</p>');
@@ -383,26 +406,104 @@
     return teile.join('');
   }
 
+  /**
+   * Steht gerade das Anlegen-Formular offen?
+   *
+   * Davon hängt ab, wohin ein Scan schreibt: in den Formularstand,
+   * der erst beim Speichern zum Gerät wird, oder gleich in das
+   * gespeicherte Gerät – so wie ein Klick auf einen Wert es auch
+   * tut. Zwei Wege zum selben Ziel gäbe es damit nicht.
+   */
+  function imFormular() {
+    return !!bearbeiteGeraet;
+  }
+
+  /** Der Datensatz, auf den ein Scan wirkt. */
+  function scanZiel() {
+    if (!imFormular()) return geraet;
+    if (!scanGeraet) scanGeraet = leeresGeraet();
+    return scanGeraet;
+  }
+
+  /**
+   * Schreibt das Ergebnis dorthin zurück, wo es hingehört: in den
+   * Formularstand, oder als Änderung am gespeicherten Gerät.
+   */
+  function scanFestschreiben(g, datei, titel, typ) {
+    if (imFormular()) { scanGeraet = g; return; }
+    if (datei) dateiAnhaengen(g, datei, titel, typ);
+    g.geaendert = new Date().toISOString();
+    sichern();
+  }
+
+  /**
+   * Hängt eine gescannte Datei als Dokument an das Gerät.
+   *
+   * Die Datei liegt schon im Belegspeicher; hier entsteht nur der
+   * Eintrag, der sie dem Gerät zuordnet. Ohne ihn bliebe sie
+   * herrenlos und verschwände beim nächsten Aufräumen.
+   */
+  function dateiAnhaengen(g, datei, titel, typ) {
+    if (!datei) return;
+    var schon = (g.dokumente || []).some(function (d) { return d && d.id === datei.id; });
+    if (schon) return;
+    g.dokumente = (g.dokumente || []).concat([{
+      id: datei.id,
+      titel: titel,
+      typ: typ,
+      dateiname: datei.name,
+      mime: datei.mime,
+      groesseBytes: datei.groesse,
+      driveFileId: null,
+      ocrText: '',
+      bezug: { art: 'geraet', id: g.id },
+      erstellt: g.kauf.datum || stichtagStand
+    }]);
+  }
+
   /** Legt die gelesenen Werte über den aktuellen Formularstand. */
   function scanAnwenden() {
     if (!scan || !scan.gelesen) return;
     var f = BL.nachFormular(scan.gelesen, scan.gewaehlt);
-    var g = scanGeraet || leeresGeraet();
+    var g = scanZiel();
+    var weg = [];
 
-    if (f.ge_name) g.name = f.ge_name;
-    if (f.ge_kategorie) g.kategorie = f.ge_kategorie;
-    if (f.ge_hersteller) g.identitaet.hersteller = f.ge_hersteller;
-    if (f.ge_modell) g.identitaet.modell = f.ge_modell;
-    if (f.nummern && f.nummern.length) g.identitaet.nummern = f.nummern;
-    if (f.ge_kaufdatum) g.kauf.datum = f.ge_kaufdatum;
-    if (f.ge_vertrag) g.kauf.vertragsDatum = f.ge_vertrag;
-    if (f.ge_verkaeufer) g.kauf.verkaeufer = f.ge_verkaeufer;
-    if (f.ge_kaufart) g.kauf.art = f.ge_kaufart;
+    g.name = UE.ersetze(weg, 'Name', g.name, f.ge_name);
+    if (f.ge_kategorie) {
+      if (g.kategorie && g.kategorie !== f.ge_kategorie) {
+        weg.push('Kategorie: „' + UE.lesbar(g.kategorie, KATEGORIEN) + '" → „' +
+          UE.lesbar(f.ge_kategorie, KATEGORIEN) + '"');
+      }
+      g.kategorie = f.ge_kategorie;
+    }
+    g.identitaet.hersteller = UE.ersetze(weg, 'Hersteller', g.identitaet.hersteller, f.ge_hersteller);
+    g.identitaet.modell = UE.ersetze(weg, 'Modell', g.identitaet.modell, f.ge_modell);
+    if (f.nummern && f.nummern.length) {
+      g.identitaet.nummern = UE.nummernVereinen(g.identitaet.nummern, f.nummern, weg,
+        g.identitaet.hersteller);
+    }
+    g.kauf.datum = UE.ersetze(weg, 'Übergabe', g.kauf.datum, f.ge_kaufdatum);
+    g.kauf.vertragsDatum = UE.ersetze(weg, 'Vertragsschluss', g.kauf.vertragsDatum, f.ge_vertrag);
+    g.kauf.verkaeufer = UE.ersetze(weg, 'Verkäufer', g.kauf.verkaeufer, f.ge_verkaeufer);
+    if (f.ge_kaufart) {
+      if (g.kauf.art && g.kauf.art !== f.ge_kaufart) {
+        weg.push('Gekauft als: „' + UE.lesbar(g.kauf.art, KAUFART_LABEL) + '" → „' +
+          UE.lesbar(f.ge_kaufart, KAUFART_LABEL) + '"');
+      }
+      g.kauf.art = f.ge_kaufart;
+    }
     var cent = zuHundertstel(f.ge_preis);
-    if (cent !== null) g.kauf.preisCent = cent;
+    if (cent !== null) {
+      if (g.kauf.preisCent !== null && g.kauf.preisCent !== cent) {
+        weg.push('Preis: „' + BL.centText(g.kauf.preisCent) + ' €" → „' +
+          BL.centText(cent) + ' €"');
+      }
+      g.kauf.preisCent = cent;
+    }
     if (scan.datei) g.kauf.belegDokumentId = scan.datei.id;
 
-    scanGeraet = g;
+    scan.ersetzt = weg;
+    scanFestschreiben(g, scan.datei, 'Kaufbeleg', 'kaufbeleg');
   }
 
   function driveAdapter() {
@@ -518,6 +619,8 @@
         (b.unsicher.length
           ? '<p class="scanlage leise">Bitte nachsehen: ' +
             esc(b.unsicher.join(' · ')) + '</p>' : '') +
+        (schildScan.ersetzt && schildScan.ersetzt.length
+          ? ersetztHinweis(schildScan.ersetzt) : '') +
         '<button type="button" class="knopf zart" data-schildScan-waehlen="1">' +
         'Anderes Foto</button></div>';
     }
@@ -536,28 +639,25 @@
   /** Legt die gelesenen Nummern über den aktuellen Formularstand. */
   function schildAnwenden() {
     if (!schildScan || !schildScan.gelesen) return;
-    var g = scanGeraet || leeresGeraet();
+    var g = scanZiel();
     var vorhanden = {
       hersteller: (wertVon('ge_hersteller') || g.identitaet.hersteller || '').trim(),
       modell: (wertVon('ge_modell') || g.identitaet.modell || '').trim()
     };
-    var f = TS.nachFormular(schildScan.gelesen, vorhanden);
+    /* Leer übergeben: nachFormular hält sonst zurück, was schon im
+       Formular steht. Hier soll das Schild ersetzen dürfen – was es
+       verdrängt, wird darunter benannt. */
+    var f = TS.nachFormular(schildScan.gelesen, {});
+    var weg = [];
 
-    /* Was im Formular steht, hat Vorrang – wer den Hersteller selbst
-       eingetippt hat, hat ihn vermutlich richtig eingetippt. */
-    g.identitaet.hersteller = vorhanden.hersteller || f.ge_hersteller || '';
-    g.identitaet.modell = vorhanden.modell || f.ge_modell || '';
-
-    /* Vom Schild gelesene Nummern ersetzen die gleichnamigen; was
-       von Hand eingetragen wurde und nicht auf dem Schild stand,
-       bleibt stehen. */
-    var nach = {};
-    (g.identitaet.nummern || []).forEach(function (n) { if (n && n.art) nach[n.art] = n; });
-    (f.nummern || []).forEach(function (n) { nach[n.art + ':' + (n.beschriftung || '')] = n; });
-    g.identitaet.nummern = Object.keys(nach).map(function (k) { return nach[k]; });
+    g.identitaet.hersteller = UE.ersetze(weg, 'Hersteller', vorhanden.hersteller, f.ge_hersteller);
+    g.identitaet.modell = UE.ersetze(weg, 'Modell', vorhanden.modell, f.ge_modell);
+    g.identitaet.nummern = UE.nummernVereinen(g.identitaet.nummern, f.nummern, weg,
+      g.identitaet.hersteller);
 
     if (schildScan.datei) g.identitaet.typenschildFotoId = schildScan.datei.id;
-    scanGeraet = g;
+    schildScan.ersetzt = weg;
+    scanFestschreiben(g, schildScan.datei, 'Typenschild', 'typenschild');
   }
 
   function schildStarten(datei) {
@@ -692,10 +792,8 @@
       '</div>' +
       '<h3 class="ablaufkopf">Kauf</h3>' +
       '<div class="felder">' +
-        feldWahl('ge_kaufart', 'Gekauft als', (g.kauf && g.kauf.art) || 'neu', [
-          ['neu', 'neu'],
-          ['gebraucht_haendler', 'gebraucht, vom Händler'],
-          ['gebraucht_privat', 'gebraucht, von privat']]) +
+        feldWahl('ge_kaufart', 'Gekauft als', (g.kauf && g.kauf.art) || 'neu',
+          KAUFART_LABEL) +
         feldDatum('ge_kaufdatum', 'Übergabe', g.kauf.datum) +
         feldDatum('ge_vertrag', 'Vertragsschluss', g.kauf.vertragsDatum) +
         '<label class="feld weit"><span>Verkäufer</span><input type="text" id="ge_verkaeufer" value="' +
@@ -795,6 +893,20 @@
       zeichnen(); return;
     }
 
+    /* Die gescannte Datei wird zum Dokument des Geräts. Sie liegt
+       schon im Belegspeicher; hier entsteht nur der Eintrag, der sie
+       dem Gerät zuordnet. Das gilt für ein neu angelegtes Gerät wie
+       für eines, das nachträglich fotografiert wurde – sonst bliebe
+       die Datei herrenlos und verschwände beim nächsten Aufräumen. */
+    if (schildScan && schildScan.datei) {
+      dateiAnhaengen(g, schildScan.datei, 'Typenschild', 'typenschild');
+      g.identitaet.typenschildFotoId = schildScan.datei.id;
+    }
+    if (scan && scan.datei) {
+      dateiAnhaengen(g, scan.datei, 'Kaufbeleg', 'kaufbeleg');
+      g.kauf.belegDokumentId = scan.datei.id;
+    }
+
     if (neu) {
       /* Aus Kaufdatum, Verkäufer und Kaufart entsteht sofort der
          erste Anspruch. Sonst müsste ihn jeder von Hand nachtragen,
@@ -814,48 +926,10 @@
           endeManuell: null,
           grundlage: v.grundlage,
           verlaengerungen: [],
-          belegDokumentId: null,
+          belegDokumentId: (scan && scan.datei) ? scan.datei.id : null,
           aktiv: true
         }];
       }
-      /* Die gescannte Rechnung wird zum Kaufbeleg des Geräts. Die
-         Datei liegt schon im Belegspeicher; hier entsteht nur der
-         Eintrag, der sie dem Gerät zuordnet. */
-      if (schildScan && schildScan.datei) {
-        g.dokumente = (g.dokumente || []).concat([{
-          id: schildScan.datei.id,
-          titel: 'Typenschild',
-          typ: 'typenschild',
-          dateiname: schildScan.datei.name,
-          mime: schildScan.datei.mime,
-          groesseBytes: schildScan.datei.groesse,
-          driveFileId: null,
-          ocrText: '',
-          bezug: { art: 'geraet', id: g.id },
-          erstellt: g.kauf.datum || stichtagStand
-        }]);
-        g.identitaet.typenschildFotoId = schildScan.datei.id;
-      }
-
-      if (scan && scan.datei) {
-        g.dokumente = (g.dokumente || []).concat([{
-          id: scan.datei.id,
-          titel: 'Kaufbeleg',
-          typ: 'kaufbeleg',
-          dateiname: scan.datei.name,
-          mime: scan.datei.mime,
-          groesseBytes: scan.datei.groesse,
-          driveFileId: null,
-          ocrText: '',
-          bezug: { art: 'geraet', id: g.id },
-          erstellt: g.kauf.datum || stichtagStand
-        }]);
-        g.kauf.belegDokumentId = scan.datei.id;
-        if (g.ansprueche && g.ansprueche.length) {
-          g.ansprueche[0].belegDokumentId = scan.datei.id;
-        }
-      }
-
       geraete.push(g);
       aktivIdx = geraete.length - 1;
     } else {
@@ -982,7 +1056,23 @@
         ? '<p class="meldung ' + esc(inlineMeldung.art) + '">' + esc(inlineMeldung.text) + '</p>'
         : '<p class="tipphinweis">Auf einen Wert tippen, um ihn zu ändern.</p>') +
       (hinweise ? '<ul class="schildhinweise">' + hinweise + '</ul>' : '') +
+      nachtragKaesten() +
       '</div>';
+  }
+
+  /**
+   * Die beiden Scan-Kästchen am gespeicherten Gerät.
+   *
+   * Dasselbe Lesen wie beim Anlegen, nur nachträglich: Wer ein Gerät
+   * von Hand erfasst hat und später das Schild oder die Rechnung
+   * findet, soll die Lücken nicht abtippen müssen. Gelesene Werte
+   * ersetzen, was dasteht; darunter steht, was sie ersetzt haben.
+   */
+  function nachtragKaesten() {
+    if (!kiDa) return '';
+    return '<div class="nachtrag">' +
+      '<h3 class="ablaufkopf">Angaben vom Foto ergänzen</h3>' +
+      '<div class="nachtragzeile">' + schildBlock() + scanBlock() + '</div></div>';
   }
 
   function leererAnspruch() {
@@ -2607,13 +2697,18 @@
       '</div>';
   }
 
-  function geraeteWahl() {
+  /**
+   * Der Weg zurück, und sonst nichts.
+   *
+   * Hier stand zusätzlich eine Reiterzeile mit allen Geräten des
+   * Haushalts. Sie wiederholte die Übersicht, nur schmaler und
+   * abgeschnitten, und schob bei vielen Geräten die Akte selbst aus
+   * dem Bild. Gewechselt wird über die Übersicht – ein Weg, der
+   * vollständig ist und den es ohnehin gibt.
+   */
+  function zurueckZeile() {
     return '<p class="zurueck"><a href="index.html">Zur Übersicht ' +
-      esc(objekt.name) + '</a></p>' +
-      (geraete.length < 2 ? '' : '<div class="wahl">' + geraete.map(function (g, i) {
-      return '<button type="button" class="reiter' + (i === aktivIdx ? ' aktiv' : '') +
-             '" data-geraet="' + i + '">' + esc(g.name) + '</button>';
-    }).join('') + '</div>');
+      esc(objekt.name) + '</a></p>';
   }
 
   function fussnote() {
@@ -2646,7 +2741,7 @@
     if (!geraet) {
       /* Auch hier der Stand aus dem Rechnungsscan: dies ist der Weg
          beim allerersten Gerät, und genau dort wird gescannt. */
-      zeichneHtml(geraeteWahl() +
+      zeichneHtml(zurueckZeile() +
         geraetFormular(scanGeraet || leeresGeraet()) + fussnote());
       return;
     }
@@ -2705,7 +2800,7 @@
       /* Auch in der einfachen Ansicht muss das Geräteformular
          erscheinen können – sonst führt "Alle Angaben bearbeiten"
          ins Leere. */
-      zeichneHtml(geraeteWahl() + ansichtWahl() +
+      zeichneHtml(zurueckZeile() + ansichtWahl() +
         (bearbeiteGeraet
           ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
           : einfacheAnsicht()) +
@@ -2714,7 +2809,7 @@
     }
 
     var html =
-      geraeteWahl() +
+      zurueckZeile() +
       ansichtWahl() +
       lagezeile() +
       (bearbeiteGeraet
@@ -2960,7 +3055,7 @@
       scan.gewaehlt = Number(posten.getAttribute('data-rechnung-posten')) || 0;
       /* Von vorn aufbauen: sonst bliebe der Name des zuerst
          gewählten Geräts stehen. */
-      scanGeraet = null;
+      if (imFormular()) scanGeraet = null;
       scanAnwenden();
       zeichnen();
       return;
@@ -2988,15 +3083,6 @@
       return;
     }
 
-    var reiter = e.target.closest('[data-geraet]');
-    if (reiter) {
-      alleSchliessen(null);
-      aktivIdx = parseInt(reiter.getAttribute('data-geraet'), 10) || 0;
-      vorlagenMeldung = null; lieferMeldung = null;
-      ablauf.ergebnis = null; ablauf.meldung = null;
-      meldungen = {};
-      zeichnen(); return;
-    }
     if (e.target.closest('[data-lieferung]')) { alleSchliessen(null); lieferungEintragen(); return; }
 
     var lfBearbeiten = e.target.closest('[data-lf-bearbeiten]');
@@ -3091,12 +3177,6 @@
       zeichnen(); return;
     }
 
-    var geBearb = e.target.closest('[data-ge-bearbeiten]');
-    if (geBearb) {
-      alleSchliessen(null);
-      bearbeiteGeraet = geBearb.getAttribute('data-ge-bearbeiten');
-      loeschFrage = null; geraetMeldung = null; zeichnen(); return;
-    }
     if (e.target.closest('[data-ge-neu]')) {
       alleSchliessen(null); bearbeiteGeraet = 'neu'; geraetMeldung = null;
       scan = null; schildScan = null; scanGeraet = null;

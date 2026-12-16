@@ -562,3 +562,61 @@ zu lassen wäre die schlechtere Hälfte: kein Datum heißt keine Frist.
 **Ein fehlendes Datum wird ausdrücklich gemeldet**, nicht nur unter
 "nicht gefunden" aufgezählt. Es ist der einzige Wert, ohne den die
 App gar nichts rechnen kann.
+
+## Nachträglich scannen
+
+**Die Kästchen stehen am Gerät, nicht in einem Formular.** Für ein
+gespeichertes Gerät wurde das volle Bearbeiten-Formular bewusst
+entfernt: Geändert wird durch einen Klick auf den Wert, in beiden
+Ansichten gleich. Den Scan über ein wiederbelebtes Formular zu
+führen hätte diese Entscheidung rückgängig gemacht – zwei Wege zum
+selben Ziel, die irgendwann auseinanderlaufen. Also schreibt der
+Scan dorthin, wohin ein Klick auf den Wert auch schreibt: in das
+gespeicherte Gerät.
+
+**Nachträglich ersetzt das Foto, beim Anlegen gewinnt das Formular.**
+Das sind nicht zwei Regeln, sondern eine: Was der Mensch gerade eben
+selbst getippt hat, hat Vorrang; was vor Wochen gespeichert wurde,
+nicht. Wer nachträglich fotografiert, tut es, weil er die Angaben
+vom Foto will.
+
+**Ersetzt wird benannt, nicht erfragt.** Eine Rückfrage pro Feld
+wäre ein Dialog mit sechs Fragen, und am Ende tippt man doch. Der
+Hinweis nennt alt und neu und sagt, wie man es richtigstellt – ein
+Klick auf den Wert. Ohne diesen zweiten Teil wäre er eine Mitteilung
+ohne Ausweg.
+
+**Ein leeres Feld zu füllen ist keine Ersetzung.** Sonst stünde nach
+jedem Scan eine Liste da, in der das eine wirklich Überschriebene
+untergeht. Und was nicht gelesen wurde, löscht nichts: Ein Foto ohne
+Preis entfernt keinen Preis, eine Nummer war vielleicht nur verdeckt.
+
+**Der Schlüssel beim Zusammenführen von Nummern ist allein die Art.**
+Vorher wurden vorhandene nach `art` geschlüsselt und gelesene nach
+`art + beschriftung`. Die Schlüssel trafen sich nie, also ersetzte
+eine gelesene E-Nr. die vorhandene nicht, sondern stand zweimal im
+Datensatz. Beim Anlegen fiel das nicht auf, weil dort nichts
+Vorhandenes ist – nachträglich wäre es der Normalfall gewesen.
+
+**Die gescannte Datei wird in beiden Fällen angehängt.** Das Anhängen
+stand nur im `neu`-Zweig des Speicherns. Ein nachträglicher Scan
+hätte die Werte übernommen und die Datei herrenlos im Belegspeicher
+liegen lassen, bis sie beim nächsten Aufräumen verschwindet.
+
+## Die Geräteleiste ist weg
+
+**Sie wiederholte die Übersicht, nur schlechter.** Über der Akte
+stand eine Reiterzeile mit allen Geräten des Haushalts. Bei acht
+Geräten wurde daraus eine waagerecht scrollende Knopfwand mit
+abgeschnittenen Namen – und die Akte selbst, wegen der man die Seite
+geöffnet hat, begann erst darunter.
+
+**Der Weg zurück genügt.** Die Übersicht listet alle Geräte
+vollständig, mit Namen, die nicht abgeschnitten sind, und sie ist
+einen Klick entfernt. Zwei Wege zum selben Ziel, von denen einer der
+schlechtere ist, sind einer zu viel.
+
+**Was bleibt:** die Zeile „Zur Übersicht …" und die Ansichtswahl
+(Einfach/Alles). Die Adresse `geraeteakte.html?g=<id>` wählt das
+Gerät weiterhin; daran ändert sich nichts, die Übersicht verlinkt
+schon immer so.
