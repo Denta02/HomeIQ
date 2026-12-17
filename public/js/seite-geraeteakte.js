@@ -1238,10 +1238,23 @@
     return true;
   }
 
+  /**
+   * Wer für eine Rolle zuständig ist, steht meist schon am Gerät.
+   *
+   * Den Namen abzutippen, der zwei Zeilen höher in der Akte steht,
+   * ist Arbeit ohne Ertrag – und die häufigste Ursache der Meldung,
+   * dass er fehle.
+   */
+  function nameFuerRolle(rolle) {
+    if (rolle === 'verkaeufer') return (geraet.kauf && geraet.kauf.verkaeufer) || '';
+    if (rolle === 'hersteller') return (geraet.identitaet && geraet.identitaet.hersteller) || '';
+    return '';
+  }
+
   function leererAnspruch() {
     return {
       id: 'ans_' + Date.now(), art: 'herstellergarantie', bezug: 'geraet', bauteil: '',
-      gegenueber: { rolle: 'hersteller', name: '' },
+      gegenueber: { rolle: 'hersteller', name: nameFuerRolle('hersteller') },
       beginn: geraet.kauf ? geraet.kauf.datum : '', beginnKey: 'uebergabe',
       beginnBezeichnung: 'Übergabe', dauerMonate: 24, endeManuell: null,
       grundlage: '', verlaengerungen: [], belegDokumentId: null, aktiv: true
@@ -1261,7 +1274,7 @@
           ['herstellergarantie', 'Herstellergarantie']]) +
         feldWahl('an_rolle', 'Ansprechpartner', a.gegenueber.rolle, [
           ['verkaeufer', 'Verkäufer'], ['hersteller', 'Hersteller'], ['werkstatt', 'Werkstatt']]) +
-        feldText('an_name', 'Name', a.gegenueber.name, 'Firma') +
+        feldText('an_name', 'Name des Ansprechpartners', a.gegenueber.name, 'Firma') +
         feldWahl('an_bezug', 'Gilt für', a.bezug, [
           ['geraet', 'das gesamte Gerät'], ['bauteil', 'nur ein Bauteil']]) +
         feldText('an_bauteil', 'Bauteil', a.bauteil, 'nur bei Bauteil nötig') +
@@ -1314,7 +1327,13 @@
     if (!F.istGueltigesDatum(a.beginn)) fehler.push('Ohne gültiges Beginndatum lässt sich keine Frist rechnen.');
     if (!Number.isInteger(a.dauerMonate) || a.dauerMonate < 0) fehler.push('Die Grundfrist muss eine Zahl ab 0 sein.');
     if (a.bezug === 'bauteil' && !String(a.bauteil).trim()) fehler.push('Bei einem Bauteilanspruch fehlt die Bezeichnung des Bauteils.');
-    if (!String(a.gegenueber.name).trim()) fehler.push('Ohne Ansprechpartner weiß niemand, an wen man sich wenden soll.');
+    /* Das Feld beim Namen nennen: "Ansprechpartner" heißt die
+       Auswahl darüber, und die ist immer gefüllt. Wer die Meldung
+       las, sah ein ausgefülltes Feld und suchte vergeblich. */
+    if (!String(a.gegenueber.name).trim()) {
+      fehler.push('Der Name des Ansprechpartners fehlt – ohne ihn weiß ' +
+        'niemand, an wen man sich wenden soll.');
+    }
     return fehler;
   }
 
@@ -1327,6 +1346,7 @@
     var a = anspruchAusFeldern(vorlage);
     var fehler = anspruchPruefen(a);
     if (fehler.length) {
+      anspruchEntwurf = a;
       anspruchMeldung = { art: 'fehler', text: fehler.join(' ') };
       zeichnen(); return;
     }
@@ -1336,6 +1356,7 @@
       : (geraet.ansprueche || []).map(function (x) { return x.id === a.id ? a : x; });
 
     bearbeiteAnspruch = null;
+    anspruchEntwurf = null;
     anspruchMeldung = { art: 'erfolg',
       text: (neu ? 'Anspruch angelegt' : 'Anspruch geändert') +
             ', läuft bis ' + deDatum(F.berechneAnspruchEnde(a).ende) + '.' };
@@ -1343,7 +1364,7 @@
   }
 
   function anspruchZeile(a, stichtag) {
-    if (bearbeiteAnspruch === a.id) return anspruchFormular(a);
+    if (bearbeiteAnspruch === a.id) return anspruchFormular(anspruchEntwurf || a);
     var auskunft;
     try {
       auskunft = F.anspruchsAuskunft(a, stichtag, 30);
@@ -2169,6 +2190,13 @@
   var aufgabeMeldung = null;
   var bearbeiteLieferung = null;   // id der Lieferung im Bearbeitungsmodus
   var bearbeiteAnspruch = null;    // id oder 'neu'
+  /* Was zuletzt im Anspruchsformular stand, falls das Speichern an
+     einer Prüfung scheiterte. Ohne das wurde das Formular aus der
+     Vorlage neu gezeichnet und warf jede Eingabe weg: Wer fünf
+     Felder füllte und bei einem danebenlag, fing von vorn an – und
+     bekam beim zweiten Versuch eine Meldung über ein Feld, das er
+     längst ausgefüllt hatte. */
+  var anspruchEntwurf = null;
   var bearbeiteAufgabe = null;     // id oder 'neu'
   var bearbeiteGeraet = null;      // id oder 'neu'
   var geraetMeldung = null;
@@ -3034,7 +3062,8 @@
           ? '<p class="unterzeile">Mehrere Ansprüche laufen parallel, mit verschiedenen Ansprechpartnern.</p>'
           : '') +
         aktive.map(function (a) { return anspruchZeile(a, stichtag); }).join('') +
-        (bearbeiteAnspruch === 'neu' ? anspruchFormular(leererAnspruch()) : '') +
+        (bearbeiteAnspruch === 'neu'
+          ? anspruchFormular(anspruchEntwurf || leererAnspruch()) : '') +
         (anspruchMeldung
           ? '<p class="meldung ' + esc(anspruchMeldung.art) + '">' + esc(anspruchMeldung.text) + '</p>'
           : '') +
@@ -3147,6 +3176,22 @@
       var el = document.getElementById(id);
       if (el) { el.addEventListener('input', vorschauAnspruch); el.addEventListener('change', vorschauAnspruch); }
     });
+    /* Wechselt die Rolle, folgt der Name – aber nur, solange dort
+       nichts von Hand steht oder nur der Vorschlag der vorigen
+       Rolle. Was jemand selbst getippt hat, wird nicht überschrieben. */
+    var rolleFeld = document.getElementById('an_rolle');
+    var nameFeld = document.getElementById('an_name');
+    if (rolleFeld && nameFeld) {
+      rolleFeld.addEventListener('change', function () {
+        var jetzt = String(nameFeld.value || '').trim();
+        var warVorschlag = !jetzt || ['verkaeufer', 'hersteller', 'werkstatt']
+          .some(function (r) { return jetzt === String(nameFuerRolle(r) || '').trim(); });
+        if (!warVorschlag) return;
+        nameFeld.value = nameFuerRolle(rolleFeld.value);
+        vorschauAnspruch();
+      });
+    }
+
     ['au_titel','au_wert','au_einheit','au_basis','au_anker','au_vorlauf','au_aktiv'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) { el.addEventListener('input', vorschauAufgabe); el.addEventListener('change', vorschauAufgabe); }
@@ -3413,14 +3458,16 @@
     if (anBearb) {
       alleSchliessen(null);
       bearbeiteAnspruch = anBearb.getAttribute('data-an-bearbeiten');
+      anspruchEntwurf = null;
       loeschFrage = null; anspruchMeldung = null; zeichnen(); return;
     }
     if (e.target.closest('[data-an-neu]')) {
-      alleSchliessen(null); bearbeiteAnspruch = 'neu'; anspruchMeldung = null; zeichnen(); return;
+      alleSchliessen(null); bearbeiteAnspruch = 'neu'; anspruchEntwurf = null;
+      anspruchMeldung = null; zeichnen(); return;
     }
     if (e.target.closest('[data-an-speichern]')) { alleSchliessen(null); anspruchSpeichern(); return; }
     if (e.target.closest('[data-an-abbrechen]')) {
-      alleSchliessen(null); bearbeiteAnspruch = null;
+      alleSchliessen(null); bearbeiteAnspruch = null; anspruchEntwurf = null;
       anspruchMeldung = { art: 'hinweis', text: 'Abgebrochen, nichts geändert.' };
       zeichnen(); return;
     }

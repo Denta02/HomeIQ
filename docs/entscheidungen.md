@@ -784,3 +784,33 @@ Riegel beim ersten Speichern gesetzt, ohne dass etwas entsteht.
 wenn am Gerät das nächste Mal etwas gespeichert wird – nicht beim
 Öffnen der App. Was im Bestand liegt, bleibt unangetastet, bis
 jemand es anfasst.
+
+## Der Ansprechpartner, der angeblich fehlte
+
+Gemeldet als: „Fehler sagt, ich soll ihn ausfüllen, ist aber." Zwei
+Ursachen, und die zweite war die schlimmere.
+
+**Die Meldung nannte ein anderes Feld, als sie prüfte.**
+„Ansprechpartner" heißt die Auswahl *Verkäufer / Hersteller /
+Werkstatt* – und die ist immer gefüllt. Geprüft wurde das Textfeld
+darunter, das „Name" hieß. Wer die Meldung las, sah ein
+ausgefülltes Feld und suchte vergeblich. Das Feld heißt jetzt „Name
+des Ansprechpartners" und die Meldung nennt es genauso. Dasselbe
+Muster wie bei „Modell fehlt. Ohne sie …": ein Satz, der einen
+anderen Teil der Oberfläche meint als den, den er beschreibt.
+
+**Ein Fehlschlag warf alles Getippte weg.** Das Formular wurde nach
+einer fehlgeschlagenen Prüfung aus der *Vorlage* neu gezeichnet,
+nicht aus dem Eingetippten. Wer fünf Felder füllte und bei einem
+danebenlag, fing von vorn an – und bekam beim zweiten Versuch eine
+Meldung über ein Feld, das er längst ausgefüllt hatte. Genau das
+macht den ersten Fehler unlösbar: Man behebt das genannte Feld,
+speichert, und ein anderes ist nun leer. `anspruchEntwurf` hält das
+Eingetippte, bis gespeichert oder abgebrochen wird.
+
+**Der Name wird vorgeschlagen, statt verlangt.** Wer zuständig ist,
+steht meist schon am Gerät: Beim Hersteller der Hersteller, beim
+Verkäufer der Verkäufer. Den Namen abzutippen, der zwei Zeilen höher
+in der Akte steht, ist Arbeit ohne Ertrag – und war die häufigste
+Ursache der Meldung. Wechselt die Rolle, folgt der Name; was jemand
+selbst getippt hat, bleibt stehen.
