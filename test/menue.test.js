@@ -47,8 +47,25 @@ p('abgemeldet: Anmelden da', keys(abgemeldet).indexOf('anmelden') !== -1, true);
 p('abgemeldet: kein Abmelden', keys(abgemeldet).indexOf('abmelden'), -1);
 p('abgemeldet: kein Kontowechsel', keys(abgemeldet).indexOf('kontoWechseln'), -1);
 p('angemeldet: Abmelden da', keys(angemeldet).indexOf('abmelden') !== -1, true);
-p('angemeldet: Kontowechsel da', keys(angemeldet).indexOf('kontoWechseln') !== -1, true);
 p('angemeldet: kein zweites Anmelden', keys(angemeldet).indexOf('anmelden'), -1);
+
+/* Im Menü steht zu Drive nur noch An- und Abmelden. Alles andere –
+   ob abgeglichen wird, wie es steht, welches Konto – gehört an die
+   Stelle, an der man es sieht: in den Kopf. Ein Zustand an zwei
+   Orten läuft irgendwann auseinander. */
+p('angemeldet: kein Kontowechsel mehr', keys(angemeldet).indexOf('kontoWechseln'), -1);
+const kontoGruppe = lage =>
+  M.gruppen(lage, T).filter(g => g.key === 'konto')[0] || null;
+p('ohne Drive gar keine Kontogruppe', kontoGruppe(ohneDrive), null);
+p('ohne Drive kein Hinweis statt Eintrag', keys(ohneDrive).indexOf('driveFehlt'), -1);
+p('Android: kein Hinweis statt Eintrag',
+  kontoGruppe({ driveDa: true, kontoSteuerbar: false, angemeldet: false, sprache: 'de' }), null);
+p('angemeldet: genau ein Drive-Eintrag', kontoGruppe(angemeldet).eintraege.length, 1);
+p('abgemeldet: genau ein Drive-Eintrag', kontoGruppe(abgemeldet).eintraege.length, 1);
+/* Das Konto gehoert weiterhin dazu - man soll sehen, als wer man
+   abgemeldet wird. */
+p('Konto steht am Abmelden',
+  (kontoGruppe(angemeldet).eintraege[0].hilfe || '').indexOf('a@b.de') !== -1, true);
 
 p('Konto steht in der Hilfszeile',
   alleEintraege(angemeldet).some(e => (e.hilfe || '').indexOf('a@b.de') !== -1), true);
@@ -154,6 +171,59 @@ I.setze('en');
 p('Blatt auf Englisch',
   M.haushaltMarkup(zwei, I.t).indexOf('Delete this household') !== -1, true);
 I.setze('de');
+
+/* ---------- Die Drive-Zeile im Kopf ---------- */
+
+/* Punkt, Satz, Umlegschalter – an einer Stelle, nach dem Vorbild
+   von VehicleIQ. Die Farbe liest man im Vorbeigehen, den Satz, wenn
+   man genauer hinsieht. */
+{
+  const t = k => ({
+    'drive.aus': 'Drive nicht verbunden',
+    'drive.abgeschaltet': 'Abgleich aus',
+    'drive.aktuell': 'Drive aktuell',
+    'drive.wartet': 'Drive wartet',
+    'drive.laeuft': 'Drive überträgt',
+    'drive.fehler': 'Drive fehlgeschlagen',
+    'drive.schalter': 'Abgleich mit Drive ein- oder ausschalten'
+  }[k] || k);
+
+  p('aktuell ist gruen', M.driveLage('aktuell', t).farbe, 'gut');
+  p('wartet ist gelb', M.driveLage('wartet', t).farbe, 'warte');
+  p('laeuft ist gelb', M.driveLage('laeuft', t).farbe, 'warte');
+  p('fehler ist rot', M.driveLage('fehler', t).farbe, 'schlecht');
+  p('abgeschaltet ist grau', M.driveLage('abgeschaltet', t).farbe, 'grau');
+  p('aus ist grau', M.driveLage('aus', t).farbe, 'grau');
+  p('Unbekanntes faellt auf grau', M.driveLage('quatsch', t).farbe, 'grau');
+
+  p('an bei aktuell', M.driveLage('aktuell', t).an, true);
+  p('aus bei abgeschaltet', M.driveLage('abgeschaltet', t).an, false);
+  /* Ein Fehler heißt nicht "abgeschaltet": Der Abgleich läuft, er
+     kam nur nicht durch. Der Schalter muss anbleiben, sonst sieht
+     es aus, als hätte man ihn selbst umgelegt. */
+  p('bei Fehler bleibt der Schalter an', M.driveLage('fehler', t).an, true);
+
+  /* Ohne Verbindung schaltet der Schalter nichts – und ein
+     Schalter, der nichts tut, ist schlimmer als keiner. */
+  p('ohne Verbindung nicht schaltbar', M.driveLage('aus', t).schaltbar, false);
+  p('abgeschaltet bleibt schaltbar', M.driveLage('abgeschaltet', t).schaltbar, true);
+
+  const zeileAn = M.driveZeile('aktuell', t);
+  p('Schalter da', /id="driveSchalter"/.test(zeileAn), true);
+  p('und umgelegt', /checked/.test(zeileAn), true);
+  p('Punkt traegt die Farbe', /drivepunkt gut/.test(zeileAn), true);
+  p('Satz steht daneben', /Drive aktuell/.test(zeileAn), true);
+
+  const zeileAus = M.driveZeile('abgeschaltet', t);
+  p('Schalter da, aber offen', /id="driveSchalter"/.test(zeileAus) && !/checked/.test(zeileAus), true);
+
+  const ohne = M.driveZeile('aus', t);
+  p('ohne Verbindung kein Schalter', /id="driveSchalter"/.test(ohne), false);
+  p('aber der Hinweis steht da', /Drive nicht verbunden/.test(ohne), true);
+
+  /* Der Schalter braucht eine Beschriftung, die man vorlesen kann. */
+  p('Schalter ist benannt', /aria-label="Abgleich mit Drive/.test(zeileAn), true);
+}
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

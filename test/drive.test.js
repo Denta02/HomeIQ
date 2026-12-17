@@ -172,6 +172,46 @@ function bruecke(opts){
   p('Vermerk geschlossen', (await sy.vermerkLesen()).offen, false);
 }
 
+/* ---------- Abmelden ueber die Bruecke ---------- */
+
+/* Neu im Vertrag mit Android, nach dem Vorbild von VehicleIQ
+   (AndroidDrive.kontoAbmelden). Aeltere App-Versionen kennen es
+   nicht - dann soll es scheitern und sagen warum, statt
+   stillschweigend nichts zu tun. Ein Abmelden, das aussieht, als
+   haette es geklappt, waere schlimmer: Man glaubt, man sei
+   abgemeldet. */
+{
+  const rufe = [];
+  const voll = {
+    driveLaden(k) {}, driveSichern(k, t) {},
+    driveStatus() { return JSON.stringify({ angemeldet: true, konto: 'a@b.de' }); },
+    driveAnmelden(k) {},
+    driveAbmelden(k) { rufe.push(k); }
+  };
+  const a = DA.erzeuge({ bruecke: voll });
+  p('kann abmelden', a.kannAbmelden(), true);
+  const lauf = a.abmelden();
+  p('Bruecke wurde gerufen', rufe.length, 1);
+  a.antwort(rufe[0], null, null);
+  await lauf.then(() => p('und loest auf', true, true),
+    () => p('und loest auf', 'abgelehnt', true));
+
+  const alt = {
+    driveLaden(k) {}, driveSichern(k, t) {},
+    driveStatus() { return JSON.stringify({ angemeldet: true }); },
+    driveAnmelden(k) {}
+  };
+  const b = DA.erzeuge({ bruecke: alt });
+  p('alte Bruecke kann es nicht', b.kannAbmelden(), false);
+  await b.abmelden().then(
+    () => p('und meldet nicht still ab', 'durchgelassen', 'abgelehnt'),
+    (e) => {
+      p('sondern scheitert', /nicht abmelden/.test(e.message), true);
+      /* Und sagt, wo es doch geht. */
+      p('mit einem Ausweg', /Google-Einstellungen/.test(e.message), true);
+    });
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

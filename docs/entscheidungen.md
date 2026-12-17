@@ -849,3 +849,49 @@ gegen den Verkäufer, zwei Jahre ab Ablieferung; Garantie § 443 BGB,
 freiwillig, gegen den Garantiegeber, Dauer nach den
 Garantiebedingungen; sie tritt neben die Gewährleistung und ersetzt
 sie nicht.
+
+## Drive: Schalter in den Kopf, Menü auf An- und Abmelden
+
+Vorbild ist VehicleIQ, wo der Abgleich seit Monaten läuft und
+parallel zur Android-App funktioniert. Von dort übernommen: ein
+Punkt, dessen Farbe man im Vorbeigehen liest, ein Satz daneben für
+alle, die genauer hinsehen, und ein Schalter an derselben Stelle.
+
+**Der Schalter steht dort, wo der Zustand steht.** Vorher war es ein
+Textknopf („Abgleich an" / „Abgleich aus") in der Kopfzeile. Ein
+Umlegschalter zeigt die Stellung, ein Textknopf zeigt den nächsten
+Klick – zwei verschiedene Dinge, und man liest leicht das eine als
+das andere.
+
+**Im Menü steht zu Drive nur noch An- und Abmelden.** Kontowechsel
+und die Hinweiszeilen sind weg. Was sonst noch zu Drive zu sagen
+war – ob abgeglichen wird, wie es steht, welches Konto – steht im
+Kopf. Ein Zustand an zwei Orten läuft auseinander, und genau das
+tat er: Im selben Bild stand „Drive wartet" aus `lageText()` neben
+„Drive aktuell" aus der neuen Zeile. `lageText()` nennt Drive jetzt
+nicht mehr.
+
+**Die Zeile hört dem Abgleich zu.** Sie wurde einmal gezeichnet und
+nie wieder: Der Punkt blieb gelb, obwohl längst alles übertragen
+war. `sync.abonnieren()` zieht jetzt nach, und zwar nur diese Zeile –
+die ganze Seite neu zu zeichnen würde beim Tippen im Suchfeld die
+Schreibmarke verlieren.
+
+**Ein Fehler lässt den Schalter an.** Rot heißt: Der Abgleich läuft,
+er kam nur nicht durch. Ihn auf „aus" zu stellen sähe aus, als hätte
+man ihn selbst umgelegt.
+
+**Die Android-Brücke kann jetzt auch abmelden.** `driveAbmelden`
+kommt zum Vertrag dazu, die Entsprechung zu `AndroidDrive.kontoAbmelden`
+in VehicleIQ. Es darf fehlen: Ältere App-Versionen kennen es nicht,
+und dann scheitert der Aufruf mit einer Begründung, statt
+stillschweigend nichts zu tun. Ob An- und Abmelden im Menü steht,
+entscheidet jetzt der Adapter und nicht die Plattform – was geht,
+weiß er und nicht wir.
+
+**Was schon da war und bleibt:** `sync.js` hatte den Schalter
+(`schalterSetzen`), die Sicherung des überschriebenen Standes
+(`sicherungAnlegen`) und den Vermerk für den offenen Abgleich
+(`vermerkSetzen`) bereits – dieselbe Aufteilung wie der
+ABGLEICH_OFFEN/ABGLEICH_SICHERUNG-Mechanismus in VehicleIQ. Gefehlt
+hat nur die Bedienung.

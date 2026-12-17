@@ -22,6 +22,8 @@
   /* Unter so vielen Geräten findet man ohne Suche schneller. */
   var SUCHE_AB = 6;
   var suchText = '';
+  /* Einmal abonnieren, nicht bei jedem Neuzeichnen erneut. */
+  var driveAbbestellen = null;
   var I = window.I18N;
   /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
      darum darf die Funktion hier allein stehen. */
@@ -299,8 +301,7 @@
     var sp = window.App.zustand.speicher;
     var sy = window.App.zustand.sync;
     var dauerhaft = sp ? sp.zustand().dauerhaft : false;
-    var an = sy ? sy.istAktiv() : false;
-    var verbunden = sy && sy.zustand().drive !== 'aus';
+    var driveLage = sy ? sy.zustand().drive : 'aus';
 
     return window.Menue.kopfHtml(T, false) +
       '<div class="kopf">' +
@@ -311,12 +312,14 @@
         '<i class="ortpfeil" aria-hidden="true">▾</i></button>' +
       '<button type="button" class="ortplus" id="haushaltNeu" aria-label="' +
         esc(T('kopf.haushaltNeu')) + '">+</button>' +
-      '<span class="rest">' + esc(window.App.lageText()) +
-        (verbunden
-          ? ' · <button type="button" id="abgleich">' +
-            esc(T(an ? 'kopf.abgleichAus' : 'kopf.abgleichAn')) + '</button>'
-          : '') +
-      '</span></div>';
+      '<span class="rest">' + esc(window.App.lageText()) + '</span>' +
+      /* Der Schalter steht dort, wo der Zustand steht. Wer sehen
+         will, ob abgeglichen wird, und wer es umstellen will,
+         schaut an dieselbe Stelle. */
+      '<span id="drivekasten">' +
+        (window.App.zustand.driveArt ? window.Menue.driveZeile(driveLage, T) : '') +
+      '</span>' +
+      '</div>';
   }
 
   /* ---------- Aufbau ---------- */
@@ -427,22 +430,57 @@
     var hn = document.getElementById('haushaltNeu');
     if (hn) hn.addEventListener('click', function () { menue.fuehreAus('haushaltAnlegen'); });
 
-    var abg = document.getElementById('abgleich');
-    if (abg) abg.addEventListener('click', function () {
+    driveVerdrahten();
+  }
+
+  /**
+   * Hält die Drive-Zeile am Zustand.
+   *
+   * Der Abgleich läuft weiter, während man die Seite ansieht: Er
+   * meldet sich, wenn er fertig ist oder scheitert. Ohne dieses
+   * Abonnement blieb die Zeile auf dem Stand des letzten
+   * Neuzeichnens stehen – der Punkt blieb gelb, obwohl längst alles
+   * übertragen war. Eine Anzeige, die nicht nachzieht, ist
+   * schlimmer als keine.
+   */
+  function driveHorcher() {
+    var sy = window.App.zustand.sync;
+    if (!sy || !sy.abonnieren || driveAbbestellen) return;
+    driveAbbestellen = sy.abonnieren(function () {
+      var kasten = document.getElementById('drivekasten');
+      if (!kasten || !window.App.zustand.driveArt) return;
+      kasten.innerHTML = window.Menue.driveZeile(sy.zustand().drive, T);
+      driveVerdrahten();
+    });
+  }
+
+  function driveVerdrahten() {
+    /* Der Umlegschalter im Kopf. Er spiegelt den Zustand und setzt
+       ihn – deshalb wird er beim Umlegen sofort gesperrt: Ein
+       zweiter Klick, während der erste noch läuft, brächte
+       Schalterstellung und Wirklichkeit auseinander. */
+    var schalter = document.getElementById('driveSchalter');
+    if (schalter) schalter.addEventListener('change', function () {
       var sy = window.App.zustand.sync;
-      if (sy.istAktiv()) {
+      if (!sy) return;
+      var soll = this.checked;
+      this.disabled = true;
+
+      if (!soll) {
         meldung = sy.warnungAbschalten();
         sy.abschalten().then(zeichnen);
-      } else {
-        sy.einschalten().then(function (r) {
-          meldung = r.fehler ? r.fehler
-            : (r.entscheidungNoetig
-              ? 'Beide Seiten haben sich geändert. Die Auswahl triffst du in der Geräteakte.'
-              : 'Abgleich eingeschaltet. ' + (r.begruendung || ''));
-          zeichnen();
-        });
+        return;
       }
-      zeichnen();
+      sy.einschalten().then(function (r) {
+        meldung = r.fehler ? r.fehler
+          : (r.entscheidungNoetig
+            ? 'Beide Seiten haben sich geändert. Die Auswahl triffst du in der Geräteakte.'
+            : 'Abgleich eingeschaltet. ' + (r.begruendung || ''));
+        zeichnen();
+      }).catch(function () {
+        meldung = 'Abgleich ließ sich nicht einschalten.';
+        zeichnen();
+      });
     });
   }
 
@@ -494,6 +532,7 @@
         I.setze(code);
         menueBauen();
         zeichnen();
+        driveHorcher();
       });
     }).catch(function (e) {
       document.getElementById('huelle').innerHTML =
