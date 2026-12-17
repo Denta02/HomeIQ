@@ -313,47 +313,98 @@ a.logo:hover .logo-wort { color: var(--akzent-s); }
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
 }
 
-/* ---------- Drive: Punkt, Satz, Umlegschalter ----------
-   An einer Stelle, nach dem Vorbild von VehicleIQ: die Farbe liest
-   man im Vorbeigehen, den Satz, wenn man genauer hinsieht, und der
-   Schalter steht da, wo der Zustand steht - nicht im Menue. */
+/* ---------- Drive: Knopf im Kopf, Fenster dahinter ----------
+   Nach dem Vorbild von VehicleIQ. Im Kopf nur Punkt, Wolke, Wort -
+   dort ist kein Platz fuer einen Satz und einen Schalter
+   nebeneinander. Alles Weitere steht im Fenster. */
 
-.drivezeile {
-  display: flex; align-items: center; gap: 8px;
-  margin-top: 6px; font-size: 12px; color: var(--tinte-leise);
+.drive-knopf {
+  display: inline-flex; align-items: center; gap: 7px;
+  width: auto; padding: 0 14px;
+  font-size: 14px; color: var(--tinte);
 }
+.drive-knopf .wolke { width: 17px; height: 17px; flex: 0 0 auto; }
+.drive-wort { white-space: nowrap; }
+
 .drivepunkt {
-  width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+  width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
   background: var(--stumm);
 }
 .drivepunkt.gut     { background: var(--gruen); }
 .drivepunkt.warte   { background: var(--gelb); }
 .drivepunkt.schlecht{ background: var(--rot); }
 .drivepunkt.grau    { background: var(--stumm); }
-.drivetext { flex: 1 1 auto; min-width: 0; }
 
-/* Der Schalter selbst: ein Kaestchen, das wie ein Schieber
-   aussieht. Das Kaestchen bleibt bedienbar und vorlesbar, es wird
-   nur unsichtbar - ein nachgebauter Schalter ohne Kaestchen waere
-   fuer Tastatur und Vorlesen verloren. */
+@media (max-width: 380px) { .drive-wort { display: none; } }
+
+/* Das Fenster */
+.drive-blatt .menue-kopf h2 { display: flex; align-items: center; gap: 9px; }
+.drive-blatt .menue-kopf .wolke { width: 20px; height: 20px; }
+.drive-koerper { padding: 18px 20px; }
+.drive-erklaerung { margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+.drive-erklaerung.leise { color: var(--tinte-leise); margin-bottom: 0; }
+
+.drive-reihe {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 13px 15px; margin-bottom: 14px;
+  font-size: 15px;
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px;
+}
+.drive-zuletzt { margin: 0 0 14px; font-size: 13px; color: var(--tinte-leise); }
+.abstand { margin-top: 10px; }
+
+/* Die Wahl zwischen beiden Staenden: Jede Seite nennt, was auf ihr
+   liegt. Eine Wahl zwischen zwei unbeschrifteten Knoepfen waere
+   keine. */
+.drive-wahl {
+  font: inherit; display: block; width: 100%; text-align: left;
+  position: relative; margin-bottom: 9px; padding: 13px 15px; cursor: pointer;
+  color: var(--tinte); background: var(--flaeche);
+  border: 1px solid var(--linie); border-radius: 12px;
+}
+.drive-wahl:hover { border-color: var(--akzent); }
+.drive-wahl.empfohlen { border-color: var(--akzent); }
+.drive-wahl b { display: block; font-size: 15px; }
+.drive-wahl small { display: block; margin-top: 3px; font-size: 12px; color: var(--tinte-leise); }
+.drive-wahl .tipp {
+  position: absolute; top: 12px; right: 14px;
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  color: var(--akzent); background: var(--akzent-t);
+}
+.drive-zuletzt.leise { margin-top: -8px; }
+
+.knopf.gross {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  width: 100%; padding: 14px; font-size: 15px;
+  background: var(--akzent); color: var(--grund); border-color: var(--akzent);
+}
+.knopf.gross .wolke { width: 18px; height: 18px; }
+.knopf.gross:disabled { opacity: 0.55; }
+.knopf.breit { width: 100%; }
+.drive-fuss { padding: 0 20px 18px; }
+
+/* Der Schalter: ein Kaestchen, das wie ein Schieber aussieht. Das
+   Kaestchen bleibt bedienbar und vorlesbar, es wird nur unsichtbar -
+   ein nachgebauter Schalter ohne Kaestchen waere fuer Tastatur und
+   Vorlesen verloren. */
 .schieber { position: relative; flex: 0 0 auto; display: inline-flex; cursor: pointer; }
 .schieber input {
   position: absolute; inset: 0; width: 100%; height: 100%;
   margin: 0; opacity: 0; cursor: pointer;
 }
 .schieber .bahn {
-  width: 34px; height: 20px; border-radius: 999px;
+  width: 46px; height: 27px; border-radius: 999px;
   background: var(--linie); border: 1px solid var(--linie);
   transition: background 140ms ease;
 }
 .schieber .bahn::after {
   content: ""; display: block;
-  width: 14px; height: 14px; margin: 2px; border-radius: 50%;
+  width: 21px; height: 21px; margin: 2px; border-radius: 50%;
   background: var(--stumm);
   transition: transform 140ms ease, background 140ms ease;
 }
-.schieber input:checked + .bahn { background: var(--gruen-t); border-color: var(--gruen); }
-.schieber input:checked + .bahn::after { transform: translateX(14px); background: var(--gruen); }
+.schieber input:checked + .bahn { background: var(--akzent-t); border-color: var(--akzent); }
+.schieber input:checked + .bahn::after { transform: translateX(19px); background: var(--akzent); }
 .schieber input:disabled + .bahn { opacity: 0.5; }
 .schieber input:focus-visible + .bahn { outline: 2px solid var(--akzent); outline-offset: 2px; }
 

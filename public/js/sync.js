@@ -521,6 +521,19 @@ function erzeugeSync(optionen) {
     var ergebnis, quelle, konflikte = [], ueberschrieben = null, ueberschriebenQuelle = null;
 
     if (wahl === 'fern') {
+      /* Niemals den lokalen Stand gegen nichts eintauschen. Liegt
+         in Drive nichts, ist "von Drive laden" keine Wahl, sondern
+         ein Datenverlust mit Zustimmung – und die Zustimmung beruht
+         auf der Annahme, dass dort etwas liegt. Lieber die Wahl
+         offen lassen und es sagen. */
+      if (!fern) {
+        return Promise.resolve({
+          fehler: 'In Drive liegt nichts, was geladen werden könnte. ' +
+            'Dein Stand von hier bleibt unangetastet.',
+          entscheidungNoetig: true, lokal: beschreibe(lokal), fern: null,
+          empfehlung: 'lokal'
+        });
+      }
       ergebnis = fern; quelle = 'Drive übernommen';
       ueberschrieben = lokal; ueberschriebenQuelle = 'lokal';
     } else if (wahl === 'zusammen') {
@@ -565,8 +578,23 @@ function erzeugeSync(optionen) {
   }
 
   /** Erzwingt den Upload, etwa wenn die App in den Hintergrund geht. */
+  /**
+   * Schreibt sofort – auch wenn nichts offen ist.
+   *
+   * Der geplante Abgleich schreibt nur, was sich geändert hat; das
+   * ist richtig, solange er von allein läuft. Wer aber auf „Jetzt
+   * sichern" drückt, will eine Sicherung und keine Auskunft, dass
+   * es gerade nichts zu tun gibt. Also wird der aktuelle Stand
+   * genommen, wenn kein offener vorliegt.
+   */
   function sofortSchreiben() {
     if (timer) { loesche(timer); timer = null; }
+    if (!offenerStand && speicher && typeof speicher.laden === 'function') {
+      return Promise.resolve(speicher.laden(name)).then(function (jetztStand) {
+        if (jetztStand) offenerStand = jetztStand;
+        return schreiben(1);
+      });
+    }
     return schreiben(1);
   }
 
