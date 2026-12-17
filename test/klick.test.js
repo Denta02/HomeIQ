@@ -110,7 +110,15 @@ function bau(modus, anpassen) {
     return d.objekte ? d.objekte[0].geraete : d.geraete;
   }
 
-  return { win, klick, eintragen, geraete, mach,
+  /* Ein Formularfeld füllen, wie getippt. */
+  function tippe(id, wert) {
+    const f = mach(id);
+    if (!f) return false;
+    f.value = wert;
+    return true;
+  }
+
+  return { win, klick, eintragen, geraete, mach, tippe,
     html: () => mach('huelle').innerHTML, lager };
 }
 
@@ -272,6 +280,108 @@ for (const modus of ['einfach', 'alles']) {
   u.eintragen('standort', 'Dachboden');
   await warte();
   p('gelöscht bleibt gelöscht', u.geraete()[0].ansprueche.length, 0);
+}
+
+/* ================================================================
+ * Der Ansprechpartner
+ * ================================================================
+ *
+ * Gemeldet als "Fehler sagt, ich soll ihn ausfüllen, ist aber".
+ * Zwei Ursachen, und die zweite war die schlimmere: Die Meldung
+ * nannte ein anderes Feld, als sie prüfte – und ein Fehlschlag warf
+ * alles Getippte weg, sodass beim zweiten Versuch ein Feld leer war,
+ * das man längst gefüllt hatte.
+ */
+{
+  const u = bau('alles');
+  await warte();
+  u.klick('data-an-neu', '1');
+  await warte();
+  const html = u.html();
+
+  /* "Ansprechpartner" heißt die Auswahl darüber, und die ist immer
+     gefüllt. Das geprüfte Feld muss sich selbst benennen. */
+  p('Namensfeld nennt sich beim Namen',
+    /Name des Ansprechpartners/.test(html), true);
+
+  /* Der Name steht meist schon am Gerät – ihn abzutippen ist Arbeit
+     ohne Ertrag und war die häufigste Ursache der Meldung. Geprüft
+     am erzeugten HTML: Die Attrappe behält eigene Werte über das
+     Neuzeichnen hinweg, ein echtes Eingabefeld nicht. */
+  p('Rolle steht auf Hersteller', /id="an_rolle"/.test(html), true);
+  p('Name ist mit dem Hersteller vorbelegt',
+    /id="an_name" value="Dell"/.test(html), true);
+}
+
+{
+  /* Ein Fehlschlag darf das Getippte nicht wegwerfen. */
+  const u = bau('alles');
+  await warte();
+  u.klick('data-an-neu', '1');
+  await warte();
+
+  u.tippe('an_name', 'Meine Werkstatt GmbH');
+  u.tippe('an_dauer', '36');
+  u.tippe('an_grundlage', 'Herstellergarantie 3 Jahre');
+  u.tippe('an_beginn', '');           // genau das fehlt
+  u.klick('data-an-speichern', '1');
+  await warte();
+
+  p('Meldung nennt das fehlende Feld',
+    /Beginndatum/.test(u.html()), true);
+  p('Name ueberlebt', u.mach('an_name').value, 'Meine Werkstatt GmbH');
+  p('Dauer ueberlebt', u.mach('an_dauer').value, '36');
+  p('Grundlage ueberlebt', u.mach('an_grundlage').value, 'Herstellergarantie 3 Jahre');
+
+  /* Nur noch das eine Feld nachtragen, dann geht es durch. */
+  u.tippe('an_beginn', '2026-10-27');
+  u.klick('data-an-speichern', '1');
+  await warte();
+  const neueste = u.geraete()[0].ansprueche.slice(-1)[0];
+  p('gespeichert', neueste.gegenueber.name, 'Meine Werkstatt GmbH');
+  p('mit allem', [neueste.beginn, neueste.dauerMonate], ['2026-10-27', 36]);
+}
+
+{
+  /* Fehlt der Name wirklich, nennt die Meldung ihn – und nicht die
+     Auswahl, die darüber steht. */
+  const u = bau('alles', o => {
+    o.geraete[0].identitaet.hersteller = '';
+    o.geraete[0].kauf.verkaeufer = '';
+  });
+  await warte();
+  u.klick('data-an-neu', '1');
+  await warte();
+  u.tippe('an_beginn', '2026-10-27');
+  u.tippe('an_dauer', '24');
+  u.tippe('an_name', '');
+  u.klick('data-an-speichern', '1');
+  await warte();
+  p('Meldung nennt den Namen',
+    /Name des Ansprechpartners fehlt/.test(u.html()), true);
+  p('und nicht mehr nur "Ansprechpartner"',
+    /Ohne Ansprechpartner wei/.test(u.html()), false);
+}
+
+{
+  /* Abbrechen und neu öffnen fängt sauber an, nicht mit dem
+     Entwurf von vorhin. */
+  const u = bau('alles');
+  await warte();
+  u.klick('data-an-neu', '1');
+  await warte();
+  u.tippe('an_name', 'Irgendwas');
+  u.tippe('an_beginn', '');
+  u.klick('data-an-speichern', '1');
+  await warte();
+  u.klick('data-an-abbrechen', '1');
+  await warte();
+  u.klick('data-an-neu', '1');
+  await warte();
+  p('neuer Anlauf ohne alten Entwurf',
+    /id="an_name" value="Irgendwas"/.test(u.html()), false);
+  p('sondern wieder vorbelegt',
+    /id="an_name" value="Dell"/.test(u.html()), true);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
