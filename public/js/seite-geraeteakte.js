@@ -1367,7 +1367,8 @@
     if (bearbeiteAnspruch === a.id) return anspruchFormular(anspruchEntwurf || a);
     var auskunft;
     try {
-      auskunft = F.anspruchsAuskunft(a, stichtag, 30);
+      auskunft = F.anspruchsAuskunft(a, stichtag, 30,
+        geraet.kauf ? geraet.kauf.art : null);
     } catch (e) {
       return '<div class="zeile"><h3>' + esc(a.bauteil || 'Anspruch') + '</h3>' +
              '<p class="gegen">Frist nicht berechenbar: ' + esc(e.message) + '</p></div>';
@@ -1390,6 +1391,7 @@
         '<span class="datum">' + deDatum(auskunft.ende) + '</span>' +
         '<span class="rest ' + auskunft.status + '">' + esc(restText(auskunft.status, auskunft.restTage)) + '</span>' +
       '</div>' +
+      beweislastZeile(auskunft.beweislast) +
       '<details><summary>Wie kommt dieses Datum zustande?</summary>' +
         '<ul class="kette">' + kette + '</ul>' +
         '<p class="grundlage">' + esc(auskunft.grundlage) + '. ' + esc(auskunft.hinweis) + '</p>' +
@@ -1404,6 +1406,33 @@
             ' aus Reparaturen. Die Begründung geht mit verloren.</div>'
           : '') +
       '</div></div>';
+  }
+
+  /**
+   * Der Tag, an dem die Beweislast kippt (§ 477 BGB).
+   *
+   * Für den Menschen oft wichtiger als das Fristende: Davor muss der
+   * Verkäufer beweisen, dass das Gerät in Ordnung war, danach muss
+   * er selbst beweisen, dass es das nicht war. Ein Defekt am Tag
+   * davor und einer am Tag danach führen zu ganz verschiedenen
+   * Gesprächen – also gehört das Datum dorthin, wo er hinsieht,
+   * bevor er zum Händler geht, und nicht in eine Fußnote.
+   *
+   * Nach Ablauf der Frist bleibt es stehen, aber ohne Dringlichkeit:
+   * Dann gibt es keinen Anspruch mehr, über den zu streiten wäre.
+   */
+  function beweislastZeile(lage) {
+    if (!lage) return '';
+    if (lage.gegenstandslos) return '';
+
+    var text = lage.vorbei
+      ? 'Seit ' + deDatum(lage.grenze) + ' musst du beweisen, dass der ' +
+        'Mangel schon bei der Übergabe vorlag.'
+      : 'Bis ' + deDatum(lage.grenze) + ' muss der Verkäufer beweisen, dass ' +
+        'das Gerät in Ordnung war – danach musst du es.';
+
+    return '<p class="beweislast' + (lage.vorbei ? ' vorbei' : '') + '">' +
+      esc(text) + ' <span class="fundstelle">' + esc(lage.fundstelle) + '</span></p>';
   }
 
   function historie() {

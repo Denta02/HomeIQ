@@ -330,5 +330,54 @@ const vorher = JSON.stringify(kaufA);
 F.folgeAusReparatur([kaufA], {...basisAngaben, traeger:'verkaeufer', bezahlt:false});
 pruefe('Anspruch unveraendert', JSON.stringify(kaufA), vorher);
 
+/* ---------- Beweislast, § 477 BGB ---------- */
+
+/* Für den Menschen oft wichtiger als das Fristende: Davor muss der
+   Verkäufer beweisen, dass das Gerät in Ordnung war, danach er
+   selbst, dass es das nicht war. */
+{
+  const kauf = { id: 'a', art: 'gewaehrleistung_kauf', beginn: '2026-10-27',
+    dauerMonate: 24, beginnKey: 'uebergabe', verlaengerungen: [],
+    gegenueber: { rolle: 'verkaeufer', name: 'M' } };
+
+  pruefe('zwoelf Monate nach Uebergabe', F.beweislastGrenze(kauf), '2027-10-27');
+
+  /* Eine Garantie hat ihre eigenen Bedingungen – § 477 gilt dort
+     nicht, und ein Datum zu zeigen, das nicht greift, wäre
+     schlimmer als keines. */
+  pruefe('nicht bei der Herstellergarantie',
+    F.beweislastGrenze(Object.assign({}, kauf, { art: 'herstellergarantie' })), null);
+  /* Von privat gibt es keinen Verbrauchsgüterkauf. */
+  pruefe('nicht beim Privatkauf', F.beweislastGrenze(kauf, 'gebraucht_privat'), null);
+  pruefe('beim Haendler schon', F.beweislastGrenze(kauf, 'gebraucht_haendler'), '2027-10-27');
+  pruefe('ohne Beginn nichts',
+    F.beweislastGrenze(Object.assign({}, kauf, { beginn: '' })), null);
+  pruefe('ohne Anspruch nichts', F.beweislastGrenze(null), null);
+
+  const davor = F.beweislastLage(kauf, '2026-12-17');
+  pruefe('davor liegt sie beim Verkaeufer', davor.beim, 'verkaeufer');
+  pruefe('und ist nicht vorbei', davor.vorbei, false);
+  pruefe('mit Resttagen', davor.restTage > 0, true);
+  pruefe('und nennt die Fundstelle', davor.fundstelle, '§ 477 Abs. 1 BGB');
+
+  /* Am Tag der Grenze selbst gilt die Vermutung noch. */
+  const amTag = F.beweislastLage(kauf, '2027-10-27');
+  pruefe('am Grenztag noch beim Verkaeufer', amTag.beim, 'verkaeufer');
+  const tagDanach = F.beweislastLage(kauf, '2027-10-28');
+  pruefe('einen Tag spaeter beim Kaeufer', tagDanach.beim, 'kaeufer');
+
+  /* Nach Ablauf der ganzen Frist ist die Beweislast gegenstandslos –
+     es gibt keinen Anspruch mehr, über den zu streiten wäre. */
+  const nachEnde = F.beweislastLage(kauf, '2029-01-01');
+  pruefe('nach Fristende gegenstandslos', nachEnde.gegenstandslos, true);
+  pruefe('davor nicht', davor.gegenstandslos, false);
+
+  /* Die Auskunft trägt sie mit. */
+  const auskunft = F.anspruchsAuskunft(kauf, '2026-12-17', 30, 'neu');
+  pruefe('Auskunft nennt die Beweislast', auskunft.beweislast.grenze, '2027-10-27');
+  const ohne = F.anspruchsAuskunft(kauf, '2026-12-17', 30, 'gebraucht_privat');
+  pruefe('und laesst sie weg, wo sie nicht gilt', ohne.beweislast, null);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

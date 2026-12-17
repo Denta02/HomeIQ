@@ -193,6 +193,22 @@
     color: var(--leise);
   }
 
+  /* ---------- Beweislast ----------
+     Die Zeile steht zwischen Fristende und Herleitung: Sie ist keine
+     Fussnote, sondern das, was man wissen will, bevor man zum
+     Haendler geht. */
+
+  .beweislast {
+    margin: 8px 0 0; padding: 8px 11px;
+    font-size: 13px; line-height: 1.45;
+    color: var(--tinte); background: var(--flaeche);
+    border-left: 3px solid var(--akzent); border-radius: 0 6px 6px 0;
+  }
+  .beweislast.vorbei { border-left-color: var(--linie); color: var(--tinte-leise); }
+  .beweislast .fundstelle {
+    color: var(--tinte-leise); font-family: var(--schmal); white-space: nowrap;
+  }
+
   /* ---------- Stichtag ----------
      Steht jetzt im Fristenblock, dessen Zahlen sich ändern, wenn man
      daran dreht - nicht mehr oben neben einem Suchfeld, mit dem er

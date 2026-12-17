@@ -814,3 +814,38 @@ Verkäufer der Verkäufer. Den Namen abzutippen, der zwei Zeilen höher
 in der Akte steht, ist Arbeit ohne Ertrag – und war die häufigste
 Ursache der Meldung. Wechselt die Rolle, folgt der Name; was jemand
 selbst getippt hat, bleibt stehen.
+
+## Die Beweislastgrenze bekommt ein eigenes Datum
+
+**§ 477 Abs. 1 BGB: In den ersten zwölf Monaten nach Übergabe wird
+vermutet, dass ein Mangel schon bei der Übergabe vorlag.** Dieser Tag
+stand nirgends in der App – weder in `fristen.js` noch in den
+Unterlagen –, obwohl er für den Menschen oft wichtiger ist als das
+Fristende in zwei Jahren.
+
+Davor muss der Verkäufer beweisen, dass das Gerät in Ordnung war;
+danach muss der Käufer beweisen, dass es das nicht war. Ein Defekt am
+Tag davor und einer am Tag danach führen zu ganz verschiedenen
+Gesprächen. Wer auf einen Defekt schaut und überlegt, ob er
+reklamiert, braucht genau dieses Datum.
+
+**Deshalb steht es in der Anspruchszeile, nicht in der Herleitung.**
+Zwischen Fristende und „Wie kommt dieses Datum zustande?" – dort, wo
+man hinsieht, bevor man zum Händler geht, und nicht in einer
+Fußnote, die man aufklappen muss.
+
+**Wo sie nicht gilt, steht nichts.** Die Vermutung gehört zum
+Verbrauchsgüterkauf: Bei einer Herstellergarantie gelten deren eigene
+Bedingungen (§ 443 Abs. 2 BGB hat eine eigene Vermutung, aber nur bei
+einer Haltbarkeitsgarantie), und beim Kauf von privat gibt es sie
+nicht. Ein Datum zu zeigen, das nicht greift, wäre schlimmer als
+keines.
+
+**Nach Ablauf der Frist verschwindet die Zeile.** Dann gibt es keinen
+Anspruch mehr, über den zu streiten wäre.
+
+Rechtsgrundlagen zum Nachlesen: Gewährleistung §§ 434, 437, 438 BGB
+gegen den Verkäufer, zwei Jahre ab Ablieferung; Garantie § 443 BGB,
+freiwillig, gegen den Garantiegeber, Dauer nach den
+Garantiebedingungen; sie tritt neben die Gewährleistung und ersetzt
+sie nicht.
