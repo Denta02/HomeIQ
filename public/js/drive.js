@@ -23,6 +23,12 @@
  *                            // { angemeldet: bool, konto: String|null,
  *                            //   fehler: String|null }
  *   driveAnmelden(kennung: String): void
+ *   driveAbmelden(kennung: String): void   // optional
+ *
+ * driveAbmelden ist neu und darf fehlen: Ältere Brücken kennen es
+ * nicht, und der Adapter sagt dann, dass es dort nicht geht,
+ * statt stillschweigend nichts zu tun. In VehicleIQ heißt die
+ * Entsprechung AndroidDrive.kontoAbmelden.
  *
  * Android antwortet über:
  *   webView.evaluateJavascript(
@@ -187,10 +193,30 @@ function erzeugeDrive(optionen) {
     });
   }
 
+  /**
+   * Meldet das Konto ab – sofern die Brücke das kann.
+   *
+   * Kann sie es nicht, scheitert der Aufruf mit einer Begründung,
+   * die man anzeigen kann. Ein Abmelden, das aussieht, als hätte es
+   * geklappt, wäre schlimmer: Man glaubt, man sei abgemeldet.
+   */
+  function abmelden() {
+    if (!bruecke || typeof bruecke.driveAbmelden !== 'function') {
+      return Promise.reject(new Error(
+        'Diese App-Version kann das Konto nicht abmelden. Das geht in den ' +
+        'Google-Einstellungen des Geräts.'));
+    }
+    return anfrage('abmelden', function (kennung) { bruecke.driveAbmelden(kennung); });
+  }
+
   return {
     laden: laden,
     sichern: sichern,
     anmelden: anmelden,
+    abmelden: abmelden,
+    kannAbmelden: function () {
+      return !!(bruecke && typeof bruecke.driveAbmelden === 'function');
+    },
     status: status,
     antwort: antwort,
     vorhanden: vorhanden,

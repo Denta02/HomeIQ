@@ -301,18 +301,11 @@
 
     teile.push(sp.dauerhaft ? 'lokal gespeichert' : 'nur im Arbeitsspeicher');
 
-    if (zustand.sync) {
-      var sy = zustand.sync.zustand();
-      var driveText = {
-        aus: 'Drive nicht verbunden',
-        abgeschaltet: 'Abgleich abgeschaltet',
-        aktuell: 'Drive aktuell',
-        wartet: 'Drive wartet',
-        laeuft: 'Drive überträgt',
-        fehler: 'Drive fehlgeschlagen'
-      }[sy.drive] || sy.drive;
-      teile.push(driveText + (zustand.driveArt === 'web' && sy.drive !== 'aus' ? ' (Browser)' : ''));
-    }
+    /* Der Drive-Zustand stand hier einmal mit. Jetzt steht er in der
+       Zeile mit dem Punkt und dem Schalter – ein Zustand an zwei
+       Orten läuft auseinander, und genau das tat er: "Drive wartet"
+       neben "Drive aktuell", weil diese Zeile nur beim Neuzeichnen
+       entsteht und jene am Abgleich hängt. */
 
     if (zustand.belege && !zustand.belege.zustand().dauerhaft) {
       teile.push('Belege nur im Arbeitsspeicher');

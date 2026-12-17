@@ -45,9 +45,12 @@ function lageAus(app, sprache) {
     driveDa: !!drive,
     angemeldet: !!(st && st.angemeldet),
     konto: (st && st.konto) || null,
-    /* Die Android-Brücke meldet kein Konto: dort hängt der Zugriff am
-       angemeldeten Systemkonto, An- und Abmelden gehört ins System. */
-    kontoSteuerbar: z.driveArt === 'web',
+    /* Im Browser geht An- und Abmelden immer. Auf Android hängt es
+       daran, ob die Brücke es anbietet – ältere App-Versionen können
+       nur anmelden. Gefragt wird der Adapter, nicht die Plattform:
+       Was geht, weiß er, und nicht wir. */
+    kontoSteuerbar: z.driveArt === 'web' ||
+      !!(drive && typeof drive.kannAbmelden === 'function' && drive.kannAbmelden()),
     sprache: sprache || 'de'
   };
 }
@@ -67,6 +70,59 @@ function lageAus(app, sprache) {
  *   ziel    nur bei 'link'
  *   werte   nur bei 'wahl'
  */
+/**
+ * Wie der Abgleich gerade steht – Farbe, Satz, Schalterstellung.
+ *
+ * Nach dem Vorbild von VehicleIQ: ein Punkt, dessen Farbe man im
+ * Vorbeigehen liest, und ein Satz daneben für alle, die genauer
+ * hinsehen. Grau heißt abgeschaltet, Grün heißt alles übertragen,
+ * Gelb heißt es liegt noch etwas an, Rot heißt es ging schief.
+ *
+ * `zustand` ist der Wert aus sync.zustand().drive.
+ */
+var DRIVE_FARBE = {
+  aus: 'grau', abgeschaltet: 'grau', aktuell: 'gut',
+  wartet: 'warte', laeuft: 'warte', fehler: 'schlecht'
+};
+
+function driveLage(zustand, t) {
+  var z = String(zustand || 'aus');
+  return {
+    zustand: z,
+    farbe: DRIVE_FARBE[z] || 'grau',
+    /* Nur wo es etwas zu schalten gibt: Ohne Verbindung schaltet
+       der Schalter nichts, und ein Schalter, der nichts tut, ist
+       schlimmer als keiner. */
+    schaltbar: z !== 'aus',
+    an: z !== 'aus' && z !== 'abgeschaltet',
+    text: t('drive.' + z)
+  };
+}
+
+/**
+ * Die Drive-Zeile im Kopf: Punkt, Satz, Umlegschalter.
+ *
+ * Der Schalter steht dort, wo der Zustand steht – nicht im Menü.
+ * Wer sehen will, ob abgeglichen wird, und wer es umstellen will,
+ * schaut an dieselbe Stelle.
+ */
+function driveZeile(zustand, t) {
+  var L = driveLage(zustand, t);
+  if (!L.schaltbar) {
+    return '<span class="drivezeile aus">' +
+      '<span class="drivepunkt grau" aria-hidden="true"></span>' +
+      '<span class="drivetext">' + esc(L.text) + '</span></span>';
+  }
+  return '<span class="drivezeile">' +
+    '<span class="drivepunkt ' + L.farbe + '" aria-hidden="true"></span>' +
+    '<span class="drivetext">' + esc(L.text) + '</span>' +
+    '<label class="schieber" title="' + esc(t('drive.schalter')) + '">' +
+      '<input type="checkbox" id="driveSchalter"' + (L.an ? ' checked' : '') +
+        ' aria-label="' + esc(t('drive.schalter')) + '">' +
+      '<span class="bahn" aria-hidden="true"></span>' +
+    '</label></span>';
+}
+
 function gruppen(lage, t) {
   var L = lage || {};
   var g = [];
@@ -82,21 +138,21 @@ function gruppen(lage, t) {
   g.push({ key: 'daten', titel: t('menue.gruppe.daten'), eintraege: daten });
 
   /* ---- Google Drive ---- */
+  /* Nur An- und Abmelden. Alles andere zu Drive – ob abgeglichen
+     wird, wie es steht, welches Konto – gehört an die Stelle, an der
+     man es sieht: in den Kopf. Ein Zustand an zwei Orten läuft
+     irgendwann auseinander. */
   var konto = [];
-  if (!L.driveDa) {
-    konto.push({ key: 'driveFehlt', titel: t('menue.nichtVerbunden'), art: 'hinweis' });
-  } else if (!L.kontoSteuerbar) {
-    konto.push({ key: 'driveSystem', titel: t('menue.nichtAngemeldet'), art: 'hinweis' });
-  } else if (L.angemeldet) {
-    konto.push({
-      key: 'kontoWechseln', titel: t('menue.kontoWechseln'),
-      hilfe: t('menue.angemeldetAls', { konto: L.konto || '–' }), art: 'aktion'
-    });
-    konto.push({ key: 'abmelden', titel: t('menue.abmelden'), hilfe: t('menue.abmelden.hilfe'), art: 'aktion' });
-  } else {
-    konto.push({ key: 'anmelden', titel: t('menue.anmelden'), hilfe: t('menue.anmelden.hilfe'), art: 'aktion' });
+  if (L.driveDa && L.kontoSteuerbar) {
+    konto.push(L.angemeldet
+      ? { key: 'abmelden', titel: t('menue.abmelden'),
+          hilfe: t('menue.angemeldetAls', { konto: L.konto || '–' }), art: 'aktion' }
+      : { key: 'anmelden', titel: t('menue.anmelden'),
+          hilfe: t('menue.anmelden.hilfe'), art: 'aktion' });
   }
-  g.push({ key: 'konto', titel: t('menue.gruppe.konto'), eintraege: konto });
+  if (konto.length) {
+    g.push({ key: 'konto', titel: t('menue.gruppe.konto'), eintraege: konto });
+  }
 
   /* ---- App ---- */
   g.push({
@@ -566,6 +622,9 @@ function erzeugeMenue(einst) {
 var Menue = {
   lageAus: lageAus,
   zeichenSvg: zeichenSvg,
+  DRIVE_FARBE: DRIVE_FARBE,
+  driveLage: driveLage,
+  driveZeile: driveZeile,
   kopfHtml: kopfHtml,
   gruppen: gruppen,
   schluessel: schluessel,

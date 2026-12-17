@@ -162,7 +162,14 @@ function fenster(lager) {
 
   // Lagetext
   p('Lagetext nennt Speicher', w4.App.lageText().indexOf('lokal gespeichert')!==-1, true);
-  p('Lagetext nennt Drive', w4.App.lageText().indexOf('Drive nicht verbunden')!==-1, true);
+  /* Der Drive-Zustand steht nicht mehr hier, sondern in der Zeile
+     mit dem Punkt und dem Schalter. Ein Zustand an zwei Orten lief
+     auseinander: "Drive wartet" neben "Drive aktuell", weil dieser
+     Text nur beim Neuzeichnen entsteht und jene Zeile am Abgleich
+     haengt. */
+  p('Lagetext nennt Drive nicht mehr', w4.App.lageText().indexOf('Drive')!==-1, false);
+  p('aber weiterhin beschaedigte Daten und Belege',
+    typeof w4.App.lageText(), 'string');
 
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);

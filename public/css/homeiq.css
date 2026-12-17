@@ -313,6 +313,54 @@ a.logo:hover .logo-wort { color: var(--akzent-s); }
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
 }
 
+/* ---------- Drive: Punkt, Satz, Umlegschalter ----------
+   An einer Stelle, nach dem Vorbild von VehicleIQ: die Farbe liest
+   man im Vorbeigehen, den Satz, wenn man genauer hinsieht, und der
+   Schalter steht da, wo der Zustand steht - nicht im Menue. */
+
+.drivezeile {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 6px; font-size: 12px; color: var(--tinte-leise);
+}
+.drivepunkt {
+  width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+  background: var(--stumm);
+}
+.drivepunkt.gut     { background: var(--gruen); }
+.drivepunkt.warte   { background: var(--gelb); }
+.drivepunkt.schlecht{ background: var(--rot); }
+.drivepunkt.grau    { background: var(--stumm); }
+.drivetext { flex: 1 1 auto; min-width: 0; }
+
+/* Der Schalter selbst: ein Kaestchen, das wie ein Schieber
+   aussieht. Das Kaestchen bleibt bedienbar und vorlesbar, es wird
+   nur unsichtbar - ein nachgebauter Schalter ohne Kaestchen waere
+   fuer Tastatur und Vorlesen verloren. */
+.schieber { position: relative; flex: 0 0 auto; display: inline-flex; cursor: pointer; }
+.schieber input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; opacity: 0; cursor: pointer;
+}
+.schieber .bahn {
+  width: 34px; height: 20px; border-radius: 999px;
+  background: var(--linie); border: 1px solid var(--linie);
+  transition: background 140ms ease;
+}
+.schieber .bahn::after {
+  content: ""; display: block;
+  width: 14px; height: 14px; margin: 2px; border-radius: 50%;
+  background: var(--stumm);
+  transition: transform 140ms ease, background 140ms ease;
+}
+.schieber input:checked + .bahn { background: var(--gruen-t); border-color: var(--gruen); }
+.schieber input:checked + .bahn::after { transform: translateX(14px); background: var(--gruen); }
+.schieber input:disabled + .bahn { opacity: 0.5; }
+.schieber input:focus-visible + .bahn { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .schieber .bahn, .schieber .bahn::after { transition: none; }
+}
+
 /* Suchfeld und Plus teilen sich die rechte Seite des Kopfes. Wird
    es eng, rutscht die Gruppe unter die Überschrift, statt das
    Suchfeld auf Knopfbreite zu quetschen. */
