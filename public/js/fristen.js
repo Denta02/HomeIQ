@@ -125,6 +125,26 @@ const REGELN = {
     einmalig: true,
     fundstelle: '§ 475e Abs. 5 BGB (zu verifizieren)'
   },
+  /**
+   * § 477 BGB: In den ersten zwölf Monaten nach Übergabe wird
+   * vermutet, dass ein Mangel schon bei der Übergabe vorlag.
+   *
+   * Das ist für den Menschen oft wichtiger als das Fristende: Vor
+   * diesem Tag muss der Händler beweisen, dass das Gerät in Ordnung
+   * war, danach muss der Käufer beweisen, dass es das nicht war.
+   * Ein Defekt am Tag davor und einer am Tag danach führen zu ganz
+   * verschiedenen Gesprächen.
+   *
+   * Gilt nur im Verbrauchsgüterkauf – also beim Kauf von einem
+   * Unternehmer. Von privat gibt es die Vermutung nicht.
+   */
+  beweislast: {
+    monate: 12,
+    fundstelle: '§ 477 Abs. 1 BGB',
+    gilt: ['gewaehrleistung_kauf'],
+    nichtBeiKaufart: ['gebraucht_privat']
+  },
+
   standardDauer: {
     gewaehrleistung_kauf_neu: 24,
     gewaehrleistung_kauf_gebraucht: 12,
@@ -246,7 +266,51 @@ function bewerteStichtag(ende, stichtagHeute, vorlaufTage) {
  * Vollständige Auskunft zu einem Anspruch – die Datenbasis für die
  * spätere Anzeige beim Gerätebesitzer.
  */
-function anspruchsAuskunft(anspruch, stichtagHeute, vorlaufTage) {
+/**
+ * Der Tag, an dem die Beweislast kippt – oder null.
+ *
+ * Null heißt: Für diesen Anspruch gibt es die Vermutung nicht. Eine
+ * Herstellergarantie hat ihre eigenen Bedingungen, und beim Kauf von
+ * privat gilt § 477 nicht. Ein Datum zu zeigen, das nicht greift,
+ * wäre schlimmer als keines.
+ *
+ * `kaufart` ist freiwillig: Fehlt sie, wird nur nach der Art des
+ * Anspruchs entschieden.
+ */
+function beweislastGrenze(anspruch, kaufart) {
+  const a = anspruch || {};
+  const r = REGELN.beweislast;
+  if (r.gilt.indexOf(a.art) === -1) return null;
+  if (kaufart && r.nichtBeiKaufart.indexOf(kaufart) !== -1) return null;
+  if (!istGueltigesDatum(a.beginn)) return null;
+  return addMonate(a.beginn, r.monate);
+}
+
+/**
+ * Wie die Beweislast am Stichtag steht.
+ *
+ * Gibt null zurück, wo es die Vermutung nicht gibt. Sonst `beim`:
+ * wer gerade beweisen muss – 'verkaeufer' oder 'kaeufer'.
+ */
+function beweislastLage(anspruch, stichtagHeute, kaufart) {
+  const grenze = beweislastGrenze(anspruch, kaufart);
+  if (!grenze) return null;
+  const { ende } = berechneAnspruchEnde(anspruch);
+  /* Nach dem Ende der Frist ist die Beweislast gegenstandslos: Es
+     gibt keinen Anspruch mehr, über den zu streiten wäre. */
+  const abgelaufen = istGueltigesDatum(ende) && stichtagHeute > ende;
+  const vorbei = stichtagHeute > grenze;
+  return {
+    grenze,
+    vorbei,
+    gegenstandslos: abgelaufen,
+    beim: vorbei ? 'kaeufer' : 'verkaeufer',
+    restTage: tageZwischen(stichtagHeute, grenze),
+    fundstelle: REGELN.beweislast.fundstelle
+  };
+}
+
+function anspruchsAuskunft(anspruch, stichtagHeute, vorlaufTage, kaufart) {
   const { ende, endeQuelle, herleitung } = berechneAnspruchEnde(anspruch);
   const bewertung = bewerteStichtag(ende, stichtagHeute, vorlaufTage);
   const rolle = anspruch.gegenueber && anspruch.gegenueber.rolle;
@@ -270,6 +334,7 @@ function anspruchsAuskunft(anspruch, stichtagHeute, vorlaufTage) {
     status: bewertung.status,
     restTage: bewertung.restTage,
     grundlage: anspruch.grundlage || '',
+    beweislast: beweislastLage(anspruch, stichtagHeute, kaufart),
     herleitung,
     hinweis: 'Orientierungswert, keine Rechtsberatung.'
   };
@@ -587,6 +652,7 @@ const Fristen = {
   addMonate, addTage, tageZwischen, heute, addIntervall,
   REGELN, nacherfuellungGreift, kaufartVorschlag,
   berechneAnspruchEnde, bewerteStichtag, anspruchsAuskunft,
+  beweislastGrenze, beweislastLage,
   verlaengerungNachReparatur, anspruchAusReparatur, folgeAusReparatur,
   letzteErledigung, zukuenftigeErledigungen, naechsteFaelligkeit,
   INTERVALL_BASIS, intervallBasisVon, planTermin
