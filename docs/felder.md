@@ -36,9 +36,17 @@ Drei Regeln stehen über allem:
 | Bestelldatum, Bestellung vom, Auftragsdatum, Order date | `bestelldatum` | **Vertragsschluss** |
 | Rechnungsdatum, Belegdatum, Datum, Kaufdatum, Bon vom | `kaufdatum` | springt für beide ein |
 
-* **Übergabe** = Lieferdatum, sonst Belegdatum.
+* **Übergabe** = Lieferdatum, sonst Belegdatum, sonst Bestelldatum.
 * **Vertragsschluss** = Bestelldatum, sonst Belegdatum — und bleibt
   leer, wenn er auf denselben Tag fällt wie die Übergabe.
+
+Das Bestelldatum springt zuletzt ein, und es wird gesagt: „Übergabe
+aus dem Bestelldatum übernommen – kam das Gerät später an, beginnt
+die Frist später." Rechtlich beginnt die Gewährleistung mit der
+Ablieferung, die Wochen danach liegen kann; die Frist endet dann in
+Wirklichkeit später als gerechnet. Gar kein Datum ist trotzdem
+schlechter: Dann läuft überhaupt keine Frist, und das Gerät steht
+ohne Gewährleistung da.
 
 Warum zwei Felder: Die Gewährleistung läuft ab Übergabe
 (§ 438 Abs. 2 BGB), die Zwölf-Monats-Verlängerung nach

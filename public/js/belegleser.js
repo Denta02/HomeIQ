@@ -421,7 +421,15 @@ function deuteAntwort(roh) {
   var beleg = datumAus(d.kaufdatumText, d.kaufdatumIso);
   var bestell = datumAus(d.bestelldatumText, d.bestelldatumIso);
 
-  var kaufdatum = liefer.wert || beleg.wert;
+  /* Das Bestelldatum springt zuletzt ein. Rechtlich beginnt die
+     Gewährleistung mit der Ablieferung, und die kann Wochen nach
+     der Bestellung liegen – dann endet die Frist in Wirklichkeit
+     später als gerechnet. Gar kein Datum ist aber schlechter: Dann
+     läuft überhaupt keine Frist, und das Gerät steht ohne
+     Gewährleistung da. Deshalb einsetzen und darunter sagen, woher
+     es kommt. */
+  var ausBestellung = !liefer.wert && !beleg.wert && !!bestell.wert;
+  var kaufdatum = liefer.wert || beleg.wert || bestell.wert;
   var vertrag = bestell.wert || beleg.wert;
 
   /* Eine Reihenfolge, die nur das Modell entscheiden konnte, wird
@@ -441,6 +449,10 @@ function deuteAntwort(roh) {
     }
   });
 
+  if (ausBestellung) {
+    unsicher.push('Übergabe aus dem Bestelldatum übernommen – kam das Gerät ' +
+      'später an, beginnt die Frist später');
+  }
   if (!kaufdatum) {
     unsicher.push('Kein Datum auf dem Beleg erkannt – ohne Übergabedatum ' +
       'läuft keine Frist');
