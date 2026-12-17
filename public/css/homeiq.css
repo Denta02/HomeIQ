@@ -351,6 +351,26 @@ a.logo:hover .logo-wort { color: var(--akzent-s); }
   background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px;
 }
 .drive-zuletzt { margin: 0 0 14px; font-size: 13px; color: var(--tinte-leise); }
+.abstand { margin-top: 10px; }
+
+/* Die Wahl zwischen beiden Staenden: Jede Seite nennt, was auf ihr
+   liegt. Eine Wahl zwischen zwei unbeschrifteten Knoepfen waere
+   keine. */
+.drive-wahl {
+  font: inherit; display: block; width: 100%; text-align: left;
+  position: relative; margin-bottom: 9px; padding: 13px 15px; cursor: pointer;
+  color: var(--tinte); background: var(--flaeche);
+  border: 1px solid var(--linie); border-radius: 12px;
+}
+.drive-wahl:hover { border-color: var(--akzent); }
+.drive-wahl.empfohlen { border-color: var(--akzent); }
+.drive-wahl b { display: block; font-size: 15px; }
+.drive-wahl small { display: block; margin-top: 3px; font-size: 12px; color: var(--tinte-leise); }
+.drive-wahl .tipp {
+  position: absolute; top: 12px; right: 14px;
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  color: var(--akzent); background: var(--akzent-t);
+}
 .drive-zuletzt.leise { margin-top: -8px; }
 
 .knopf.gross {

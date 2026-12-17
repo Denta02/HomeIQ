@@ -178,6 +178,70 @@ function driveBlattHtml(st, t) {
       '</div></div>';
 }
 
+/**
+ * Die Frage beim allerersten Mal: abgleichen oder nicht?
+ *
+ * Google verlangt für den Zugriff auf Drive eine Anmeldung, und die
+ * öffnet ein Fenster von Google. Wer das wegdrückt, hat damit etwas
+ * gesagt – nämlich dass er es gerade nicht will. Dann soll er
+ * entscheiden dürfen, ob das so bleibt, und nicht bei jedem Start
+ * erneut gefragt werden.
+ */
+function driveFrageHtml(t) {
+  return '<div class="menue-grund" data-menue-zu="1"></div>' +
+    '<div class="menue-blatt drive-blatt" role="dialog" aria-modal="true" ' +
+      'aria-label="' + esc(t('drive.titel')) + '">' +
+      '<div class="menue-kopf"><h2>' + wolkeSvg() + ' ' + esc(t('drive.titel')) + '</h2></div>' +
+      '<div class="drive-koerper">' +
+        '<p class="drive-erklaerung">' + esc(t('drive.was')) + '</p>' +
+        '<button type="button" class="knopf gross" data-drive="anmelden">' +
+          wolkeSvg() + ' ' + esc(t('drive.jetztAnmelden')) + '</button>' +
+        '<button type="button" class="knopf zart breit abstand" data-drive="nurLokal">' +
+          esc(t('drive.nurLokal')) + '</button>' +
+        '<p class="drive-zuletzt leise abstand">' + esc(t('drive.spaeterImMenue')) + '</p>' +
+      '</div></div>';
+}
+
+/**
+ * Die Wahl, wenn beide Seiten etwas haben und sich unterscheiden.
+ *
+ * `w` ist die Rückgabe von sync.einschalten(): { lokal, fern,
+ * empfehlung }, beide als beschriebener Stand. Der Mensch sieht,
+ * was auf welcher Seite liegt, bevor er entscheidet – eine Wahl
+ * zwischen zwei unbeschrifteten Knöpfen wäre keine.
+ *
+ * Nichts wird gelöscht: Was weicht, wird vorher gesichert und lässt
+ * sich zurückholen.
+ */
+function driveWahlHtml(w, t) {
+  var a = w || {};
+  function seite(art, stand, empfohlen) {
+    var s = stand || {};
+    return '<button type="button" class="drive-wahl' + (empfohlen ? ' empfohlen' : '') +
+      '" data-drive-wahl="' + esc(art) + '">' +
+      '<b>' + esc(t('drive.wahl.' + art)) + '</b>' +
+      '<small>' + esc(s.name || '–') + ' · ' +
+        esc(t('drive.wahl.umfang', {
+          geraete: s.geraete === undefined ? '?' : s.geraete,
+          stand: s.geaendert ? s.geaendert.slice(0, 10) : '?' })) + '</small>' +
+      (empfohlen ? '<span class="tipp">' + esc(t('drive.wahl.neuer')) + '</span>' : '') +
+      '</button>';
+  }
+
+  return '<div class="menue-grund"></div>' +
+    '<div class="menue-blatt drive-blatt" role="dialog" aria-modal="true" ' +
+      'aria-label="' + esc(t('drive.wahl.titel')) + '">' +
+      '<div class="menue-kopf"><h2>' + esc(t('drive.wahl.titel')) + '</h2></div>' +
+      '<div class="drive-koerper">' +
+        '<p class="drive-erklaerung">' + esc(t('drive.wahl.was')) + '</p>' +
+        seite('lokal', a.lokal, a.empfehlung === 'lokal') +
+        seite('fern', a.fern, a.empfehlung === 'fern') +
+        '<button type="button" class="knopf zart breit abstand" data-drive-wahl="zusammen">' +
+          esc(t('drive.wahl.zusammen')) + '</button>' +
+        '<p class="drive-zuletzt leise abstand">' + esc(t('drive.wahl.sicherung')) + '</p>' +
+      '</div></div>';
+}
+
 function gruppen(lage, t) {
   var L = lage || {};
   var g = [];
@@ -561,7 +625,19 @@ function erzeugeMenue(einst) {
       }, function (e) { melden(fehlerText(e), 'fehler'); });
   }
 
+  /**
+   * Anmelden – und danach klären, welcher Stand gilt.
+   *
+   * Die Seite bekommt den Zuschlag, wenn sie `aufAnmeldung` setzt:
+   * Nur sie kann die Wahl zeigen und die Rückmeldung an die richtige
+   * Stelle schreiben. Ohne das bleibt es beim bloßen Anmelden, damit
+   * das Menü auch allein brauchbar ist.
+   */
   function anmelden(erzwingeAuswahl) {
+    if (typeof o.aufAnmeldung === 'function') {
+      o.aufAnmeldung(erzwingeAuswahl);
+      return Promise.resolve();
+    }
     var d = drive();
     if (!d || !d.anmelden) return Promise.resolve();
     return Promise.resolve(d.anmelden(erzwingeAuswahl))
@@ -683,6 +759,8 @@ var Menue = {
   driveLage: driveLage,
   driveKnopf: driveKnopf,
   driveBlattHtml: driveBlattHtml,
+  driveFrageHtml: driveFrageHtml,
+  driveWahlHtml: driveWahlHtml,
   wolkeSvg: wolkeSvg,
   fenster: fenster,
   kopfHtml: kopfHtml,

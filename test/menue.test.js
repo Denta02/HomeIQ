@@ -239,5 +239,58 @@ I.setze('de');
   p('sondern der Weg dorthin', /Menü anmelden|im Menü an/.test(angemeldetNicht), true);
 }
 
+/* ---------- Die Frage beim allerersten Mal ---------- */
+
+/* Google verlangt fuer Drive eine Anmeldung in einem eigenen
+   Fenster. Wer die wegdrueckt, hat etwas gesagt - und soll nicht
+   bei jedem Start erneut gefragt werden. */
+{
+  const f = M.driveFrageHtml(T);
+  p('Anmelden wird angeboten', /data-drive="anmelden"/.test(f), true);
+  p('und das Gegenteil auch', /data-drive="nurLokal"/.test(f), true);
+  p('mit dem Hinweis, dass es umkehrbar ist', /im Menü/.test(f), true);
+  /* Kein Wegklicken ohne Entscheidung im Sinne von "frag mich
+     wieder": Der Grund schliesst und zaehlt als "nur lokal". */
+  p('Grundflaeche schliesst', /data-menue-zu="1"/.test(f), true);
+}
+
+/* ---------- Die Wahl zwischen beiden Staenden ---------- */
+
+/* Eine Wahl zwischen zwei unbeschrifteten Knoepfen waere keine: Der
+   Mensch muss sehen, was auf welcher Seite liegt. */
+{
+  const w = M.driveWahlHtml({
+    lokal: { name: 'Zuhause', geraete: 7, geaendert: '2026-12-17T10:00:00.000Z' },
+    fern: { name: 'Zuhause', geraete: 5, geaendert: '2026-12-10T09:00:00.000Z' },
+    empfehlung: 'lokal'
+  }, T);
+
+  p('beide Seiten zur Wahl', /data-drive-wahl="lokal"/.test(w) &&
+    /data-drive-wahl="fern"/.test(w), true);
+  p('und das Zusammenfuehren', /data-drive-wahl="zusammen"/.test(w), true);
+  p('die Zahl der Geraete steht da', /7 Geräte/.test(w) && /5 Geräte/.test(w), true);
+  p('und der Stand', /2026-12-17/.test(w) && /2026-12-10/.test(w), true);
+  p('der neuere ist empfohlen', /empfohlen[^>]*data-drive-wahl="lokal"|data-drive-wahl="lokal"[^>]*>/.test(w), true);
+  /* Nichts geht verloren - das gehoert dazu, sonst traut sich
+     niemand zu entscheiden. */
+  p('die Sicherung wird zugesagt', /gesichert/.test(w), true);
+
+  /* Kein data-menue-zu: Die Wahl laesst sich nicht wegklicken,
+     ohne sie zu treffen. Sonst bliebe der Abgleich in der Schwebe. */
+  p('nicht wegklickbar', /data-menue-zu/.test(w), false);
+
+  const andersherum = M.driveWahlHtml({
+    lokal: { name: 'A', geraete: 1, geaendert: '2026-01-01T00:00:00.000Z' },
+    fern: { name: 'B', geraete: 9, geaendert: '2026-12-01T00:00:00.000Z' },
+    empfehlung: 'fern'
+  }, T);
+  p('Empfehlung folgt dem neueren Stand',
+    andersherum.indexOf('empfohlen') > andersherum.indexOf('data-drive-wahl="lokal"'), true);
+
+  /* Auch mit luckenhaften Angaben darf nichts kaputtgehen. */
+  p('ohne Angaben kein Absturz', typeof M.driveWahlHtml(null, T), 'string');
+  p('ohne Zahlen ein Fragezeichen', /\?/.test(M.driveWahlHtml({ lokal: {}, fern: {} }, T)), true);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

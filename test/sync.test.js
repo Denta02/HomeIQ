@@ -539,6 +539,68 @@ function bau(opts){
     geschrieben[0] && geschrieben[0].objekte[0].name, 'Heim');
 }
 
+/* ---------- Leeres Drive darf nichts loeschen ---------- */
+
+/* Die ausdrueckliche Forderung: Liegt in Drive nichts, bleibt der
+   lokale Stand - und es wird gesagt. Ein Abgleich, der beim
+   Einschalten die eigenen Daten gegen nichts eintauscht, waere der
+   schlimmste denkbare Fehler dieser App. */
+{
+  const lokal = { schemaVersion: 2, geaendert: '2026-12-17T10:00:00.000Z',
+    objekte: [{ id: 'h', name: 'Zuhause', geraete: [{ id: 'g1' }, { id: 'g2' }] }] };
+  const ablage = { objekt: lokal };
+  const sp = {
+    laden: (n) => Promise.resolve({ daten: ablage[n] || null }),
+    sichern: (n, d) => { ablage[n] = d; return Promise.resolve({ erfolg: true }); },
+    einstellungLesen: () => Promise.resolve(null),
+    einstellungSetzen: () => Promise.resolve()
+  };
+  const hochgeladen = [];
+  const dr = {
+    laden: () => Promise.resolve(null),              // Drive ist leer
+    sichern: (d) => { hochgeladen.push(d); return Promise.resolve({ erfolg: true }); },
+    status: () => ({ angemeldet: true })
+  };
+  const sy = Sync.erzeuge({ speicher: sp, drive: dr, name: 'objekt',
+    zusammenfuehren: S.zusammenfuehren,
+    setTimeoutFn: (f) => setTimeout(f, 0), clearTimeoutFn: clearTimeout });
+
+  const r = await sy.einschalten();
+  p('keine Wahl noetig', r.entscheidungNoetig, false);
+  p('und es wird gesagt, warum', r.begruendung, 'In Drive liegt noch nichts.');
+  p('die lokalen Geraete sind noch da', ablage.objekt.objekte[0].geraete.length, 2);
+  p('und es wurde nichts geleert', ablage.objekt.objekte[0].name, 'Zuhause');
+
+  /* Und ohne offene Wahl aendert entscheidung() nichts. */
+  const e = await sy.entscheidung('fern');
+  p('ohne offene Wahl passiert nichts', !!e.fehler, true);
+  p('Geraete weiterhin da', ablage.objekt.objekte[0].geraete.length, 2);
+}
+
+{
+  /* Umgekehrt: Lokal leer, in Drive liegt etwas - dann wird von dort
+     geladen, ohne Rueckfrage. Da ist nichts zu verlieren. */
+  const fern = { schemaVersion: 2, geaendert: '2026-12-17T10:00:00.000Z',
+    objekte: [{ id: 'h', name: 'Von Drive', geraete: [{ id: 'g9' }] }] };
+  const ablage = {};
+  const sp = {
+    laden: (n) => Promise.resolve({ daten: ablage[n] || null }),
+    sichern: (n, d) => { ablage[n] = d; return Promise.resolve({ erfolg: true }); },
+    einstellungLesen: () => Promise.resolve(null),
+    einstellungSetzen: () => Promise.resolve()
+  };
+  const dr = { laden: () => Promise.resolve(fern),
+    sichern: () => Promise.resolve({ erfolg: true }), status: () => ({ angemeldet: true }) };
+  const sy = Sync.erzeuge({ speicher: sp, drive: dr, name: 'objekt',
+    zusammenfuehren: S.zusammenfuehren,
+    setTimeoutFn: (f) => setTimeout(f, 0), clearTimeoutFn: clearTimeout });
+
+  const r = await sy.einschalten();
+  p('ohne lokalen Stand keine Rueckfrage', r.entscheidungNoetig, false);
+  p('und die Begruendung nennt es', r.begruendung, 'Lokal liegt noch nichts.');
+  p('der Stand von Drive ist angekommen', ablage.objekt.objekte[0].name, 'Von Drive');
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

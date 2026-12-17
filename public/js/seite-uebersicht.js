@@ -25,6 +25,7 @@
   /* Einmal abonnieren, nicht bei jedem Neuzeichnen erneut. */
   var driveAbbestellen = null;
   var driveBlatt = null;
+  var driveWahlBlatt = null;
   var I = window.I18N;
   /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
      darum darf die Funktion hier allein stehen. */
@@ -465,6 +466,114 @@
     });
   }
 
+  /**
+   * Die Frage beim allerersten Mal – und nur dann.
+   *
+   * Google verlangt für Drive eine Anmeldung in einem eigenen
+   * Fenster. Wer die wegdrückt, hat etwas gesagt: gerade nicht.
+   * Diese Entscheidung wird gespeichert, damit sie nicht bei jedem
+   * Start erneut gestellt wird. Im Menü unter „Anmelden" lässt sie
+   * sich jederzeit umstoßen.
+   */
+  function driveErstfrage() {
+    var z = window.App.zustand;
+    /* Nur im Browser: Im WebView hängt der Zugriff am Konto des
+       Geräts, da gibt es nichts zu fragen. */
+    if (z.driveArt !== 'web') return Promise.resolve();
+    var sy = z.sync;
+    if (!sy) return Promise.resolve();
+
+    /* Nicht am Schalter festmachen: Der steht ohne gespeicherte
+       Einstellung auf "an", und dann käme die Frage nie. Es zählt,
+       ob schon geantwortet wurde – und ob längst eine Anmeldung
+       besteht, denn die ist selbst die Antwort. */
+    var d = z.drive;
+    var angemeldet = false;
+    if (d && typeof d.status === 'function') {
+      try { angemeldet = !!(d.status() || {}).angemeldet; } catch (e) { angemeldet = false; }
+    }
+    if (angemeldet) return Promise.resolve();
+
+    return window.App.einstellungLesen('driveGefragt', null).then(function (schon) {
+      if (schon) return;
+      var blatt = window.Menue.fenster(document);
+      blatt.zeige(window.Menue.driveFrageHtml(T));
+
+      var knoten = document.querySelector('.drive-blatt');
+      if (!knoten) return;
+      knoten.addEventListener('click', function (e) {
+        var k = e.target.closest ? e.target.closest('[data-drive]') : null;
+        if (!k) return;
+        var was = k.getAttribute('data-drive');
+        blatt.schliessen();
+        /* Gefragt wurde so oder so – beides merken, auch das Ja.
+           Sonst stünde die Frage beim nächsten Start wieder da,
+           obwohl man sie beantwortet hat. */
+        window.App.einstellungSetzen('driveGefragt', was);
+        if (was === 'anmelden') driveAnmeldenUndWaehlen();
+      });
+      /* Wegdrücken zählt als "nur lokal": Wer das Fenster schließt,
+         will gerade nicht anmelden. Die Frage kommt im Menü wieder,
+         wenn er es sich anders überlegt. */
+      var grund = document.querySelector('.menue-grund');
+      if (grund) grund.addEventListener('click', function () {
+        window.App.einstellungSetzen('driveGefragt', 'nurLokal');
+      });
+    });
+  }
+
+  /**
+   * Anmelden und danach klären, welcher Stand gilt.
+   *
+   * Die Reihenfolge ist wichtig: Erst die Anmeldung, dann die
+   * Frage. Vorher weiß niemand, ob in Drive überhaupt etwas liegt.
+   */
+  function driveAnmeldenUndWaehlen() {
+    var d = window.App.zustand.drive;
+    var sy = window.App.zustand.sync;
+    if (!d || !sy) return;
+
+    Promise.resolve()
+      .then(function () { return d.anmelden ? d.anmelden() : null; })
+      .then(function () { return sy.einschalten(); })
+      .then(function (r) {
+        if (r.fehler) { meldung = r.fehler; zeichnen(); return; }
+        if (r.entscheidungNoetig) { driveWahlZeigen(r); return; }
+        /* Kein Konflikt. Die Begründung sagt, warum – vor allem im
+           wichtigsten Fall: In Drive liegt noch nichts, und der
+           Stand von hier bleibt. */
+        meldung = r.begruendung === 'In Drive liegt noch nichts.'
+          ? T('drive.leerAufDrive')
+          : 'Abgleich eingeschaltet. ' + (r.begruendung || '');
+        zeichnen();
+      })
+      .catch(function (e) {
+        meldung = 'Anmeldung fehlgeschlagen: ' + (e && e.message ? e.message : '');
+        zeichnen();
+      });
+  }
+
+  /** Die Wahl zwischen beiden Ständen. */
+  function driveWahlZeigen(w) {
+    if (!driveWahlBlatt) driveWahlBlatt = window.Menue.fenster(document);
+    driveWahlBlatt.zeige(window.Menue.driveWahlHtml(w, T));
+
+    var knoten = document.querySelector('.drive-blatt');
+    if (!knoten) return;
+    knoten.addEventListener('click', function (e) {
+      var k = e.target.closest ? e.target.closest('[data-drive-wahl]') : null;
+      if (!k) return;
+      var wahl = k.getAttribute('data-drive-wahl');
+      driveWahlBlatt.schliessen();
+      var sy = window.App.zustand.sync;
+      Promise.resolve(sy.entscheidung(wahl)).then(function (r) {
+        meldung = r && r.fehler ? r.fehler
+          : 'Übernommen: ' + (r && r.quelle ? r.quelle : wahl);
+        zeichnen();
+      });
+    });
+  }
+
   /** Was das Fenster über die Lage wissen muss. */
   function driveStand() {
     var sy = window.App.zustand.sync;
@@ -577,6 +686,13 @@
       },
       aufNeuLaden: function () { window.location.reload(); },
       aufSprache: function () { zeichnen(); },
+      /* Anmelden endet nicht mit der Anmeldung: Danach steht die
+         Frage an, welcher Stand gilt. Die kann nur die Seite
+         stellen. */
+      aufAnmeldung: function () {
+        window.App.einstellungSetzen('driveGefragt', 'anmelden');
+        driveAnmeldenUndWaehlen();
+      },
       /* Nach einem Wechsel zeigt App.zustand.objekt auf einen anderen
          Haushalt. Die Seite muss den Verweis nachziehen, sonst
          zeichnet sie weiter den alten. */
@@ -613,6 +729,7 @@
         menueBauen();
         zeichnen();
         driveHorcher();
+        return driveErstfrage();
       });
     }).catch(function (e) {
       document.getElementById('huelle').innerHTML =

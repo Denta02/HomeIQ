@@ -521,6 +521,19 @@ function erzeugeSync(optionen) {
     var ergebnis, quelle, konflikte = [], ueberschrieben = null, ueberschriebenQuelle = null;
 
     if (wahl === 'fern') {
+      /* Niemals den lokalen Stand gegen nichts eintauschen. Liegt
+         in Drive nichts, ist "von Drive laden" keine Wahl, sondern
+         ein Datenverlust mit Zustimmung – und die Zustimmung beruht
+         auf der Annahme, dass dort etwas liegt. Lieber die Wahl
+         offen lassen und es sagen. */
+      if (!fern) {
+        return Promise.resolve({
+          fehler: 'In Drive liegt nichts, was geladen werden könnte. ' +
+            'Dein Stand von hier bleibt unangetastet.',
+          entscheidungNoetig: true, lokal: beschreibe(lokal), fern: null,
+          empfehlung: 'lokal'
+        });
+      }
       ergebnis = fern; quelle = 'Drive übernommen';
       ueberschrieben = lokal; ueberschriebenQuelle = 'lokal';
     } else if (wahl === 'zusammen') {

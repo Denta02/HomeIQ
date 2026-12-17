@@ -916,3 +916,42 @@ geplante Abgleich schreibt nur Geändertes – richtig, solange er von
 allein läuft. Wer aber auf den Knopf drückt, will eine Sicherung und
 keine Auskunft, dass es gerade nichts zu tun gibt. `sofortSchreiben`
 nimmt deshalb den aktuellen Stand, wenn kein offener vorliegt.
+
+## Drive: die Anmeldung, und was danach gilt
+
+**Wegdrücken ist eine Antwort.** Google verlangt für Drive eine
+Anmeldung in einem eigenen Fenster. Wer das schließt, hat etwas
+gesagt – nämlich gerade nicht. Die Antwort wird unter
+`driveGefragt` gespeichert, damit die Frage nicht bei jedem Start
+wiederkommt. Im Menü unter „Anmelden" lässt sie sich jederzeit
+umstoßen; deshalb steht dort An- und Abmelden und sonst nichts.
+
+Die Frage hängt ausdrücklich **nicht** am Abgleichsschalter: Der
+steht ohne gespeicherte Einstellung auf „an", und dann käme sie nie.
+Es zählt, ob schon geantwortet wurde – und ob längst eine Anmeldung
+besteht, denn die ist selbst die Antwort.
+
+**Nach der Anmeldung die Frage, welcher Stand gilt.** Liegt auf
+beiden Seiten etwas und unterscheidet es sich, wird gefragt – mit
+Namen, Gerätezahl und Datum je Seite, und der neuere ist als
+„neuer" markiert. Eine Wahl zwischen zwei unbeschrifteten Knöpfen
+wäre keine. Der weichende Stand wird vorher gesichert, und das
+steht auch dabei: Sonst traut sich niemand zu entscheiden.
+
+Dieses Fenster lässt sich nicht wegklicken, ohne zu wählen – anders
+als die erste Frage. Ein offener Abgleich in der Schwebe ist
+schlechter als jede der drei Antworten.
+
+**Leeres Drive löscht nichts.** Das ist die wichtigste Zusage der
+ganzen Funktion, und sie hält an drei Stellen:
+
+* `einschalten()` entscheidet bei leerem Drive von selbst für den
+  lokalen Stand und begründet es – angezeigt wird: „In Drive liegt
+  noch nichts. Dein Stand von hier bleibt und wird hochgeladen."
+* `entscheidung('fern')` weigert sich, wenn auf der Gegenseite
+  nichts liegt. Das ist Absicherung gegen künftige Änderungen, denn
+  so eine Wahl wird heute gar nicht erst angeboten.
+* `zusammenfuehren(lokal, null)` gibt den lokalen Stand zurück.
+
+Geprüft wird das mit zwei Tests, die zählen, wie viele Geräte danach
+noch dastehen – nicht nur, ob kein Fehler kam.
