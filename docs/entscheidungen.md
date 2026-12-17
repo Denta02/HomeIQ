@@ -955,3 +955,22 @@ ganzen Funktion, und sie hält an drei Stellen:
 
 Geprüft wird das mit zwei Tests, die zählen, wie viele Geräte danach
 noch dastehen – nicht nur, ob kein Fehler kam.
+
+## Anmelden heißt: Konto wählen
+
+Mit „Konto wechseln" aus dem Menü entfernt – dort soll zu Drive nur
+An- und Abmelden stehen – war die zweite Adresse unerreichbar
+geworden. `anmelden(false)` schickt Google ein leeres `prompt`; ist
+im Browser genau eine Google-Sitzung offen, nimmt Google die
+stillschweigend, und der Auswahlschirm erscheint nie.
+
+Jedes Anmelden erzwingt jetzt `prompt: 'select_account'`. Der
+Eintrag erscheint ohnehin nur, wenn gerade niemand angemeldet ist –
+wer ihn drückt, meint es also. Der eine zusätzliche Klick für alle
+anderen ist der Preis dafür, dass es für die mit zwei Adressen
+überhaupt geht.
+
+Das stille Erneuern eines abgelaufenen Tokens (`prompt: 'none'`)
+bleibt davon unberührt: Es läuft im Hintergrund und darf niemanden
+behelligen. Beides ist getestet – einmal, dass die Auswahl verlangt
+wird, und einmal, dass das Erneuern es nicht tut.

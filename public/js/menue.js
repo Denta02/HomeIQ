@@ -734,7 +734,14 @@ function erzeugeMenue(einst) {
       case 'haushaltLoeschen':    return haushaltLoeschen();
       case 'speichern':     return speichern();
       case 'laden':         return laden();
-      case 'anmelden':      return anmelden(false);
+      /* Immer mit Kontoauswahl. Der Eintrag erscheint nur, wenn
+         gerade niemand angemeldet ist – wer ihn drückt, meint es
+         also. Und wer zwei Adressen hat, muss wählen können: Ohne
+         'select_account' nimmt Google stillschweigend die einzige
+         offene Sitzung, und die zweite Adresse bliebe unerreichbar.
+         Der eine zusätzliche Klick für alle anderen ist der Preis
+         dafür, dass es überhaupt geht. */
+      case 'anmelden':      return anmelden(true);
       case 'kontoWechseln': return anmelden(true);
       case 'abmelden':      return abmelden();
       case 'sprache':       return spracheSetzen(wert);
