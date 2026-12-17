@@ -42,9 +42,13 @@ function bau(modus, anpassen) {
     if (!da) return null;
     let k = knoten.find(x => x._id === id);
     if (!k) {
-      k = { _id: id, innerHTML: '', value: '', addEventListener() {}, setAttribute() {},
+      k = { _id: id, innerHTML: '', value: '', _griffe: {},
+        addEventListener(art, fn) { (this._griffe[art] = this._griffe[art] || []).push(fn); },
+        loese(art, e) { (this._griffe[art] || []).forEach(fn => fn.call(this, e || { target: this })); },
+        setAttribute() {},
         getAttribute() { return null; }, querySelectorAll() { return []; },
         querySelector() { return null; }, closest() { return null; }, focus() {},
+        setSelectionRange() {}, selectionStart: 0,
         files: [], style: {}, open: false };
       knoten.push(k);
     }
@@ -65,7 +69,8 @@ function bau(modus, anpassen) {
     addEventListener(art, fn) { (horcher[art] = horcher[art] || []).push(fn); } };
 
   ['fristen', 'hersteller', 'selbsthilfe', 'intervalle', 'brennstoff', 'objekt',
-   'speicher', 'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue', 'belegleser', 'typenschild']
+   'speicher', 'sync', 'drive', 'drive-web', 'belege', 'app', 'i18n', 'menue',
+   'belegleser', 'typenschild', 'uebernahme', 'handbuch']
     .forEach(m => new Function('window', 'module', 'document',
       fs.readFileSync(P + 'js/' + m + '.js', 'utf8'))(win, { exports: {} }, win.document));
 
@@ -85,7 +90,28 @@ function bau(modus, anpassen) {
     (horcher.click || []).forEach(fn => fn({ target: ziel, preventDefault() {} }));
   }
 
-  return { win, klick, html: () => mach('huelle').innerHTML, lager };
+  /* Einen Wert von Hand eintragen, wie ein Klick auf den Wert und
+     anschließendes Tippen. */
+  /* Gespeichert wird nicht per Knopf, sondern mit Enter im Feld
+     oder beim Verlassen – also genau das nachstellen. */
+  function eintragen(feldname, wert) {
+    klick('data-direkt', feldname);
+    const feld = mach('direkt_' + feldname);
+    if (!feld) return false;
+    feld.value = wert;
+    feld.loese('keydown', { key: 'Enter', preventDefault() {}, target: feld });
+    return true;
+  }
+
+  /* Vor dem ersten Speichern liegt noch die alte Form im Lager,
+     danach die neue mit objekte[]. Beide Formen lesen. */
+  function geraete() {
+    const d = JSON.parse(lager['homeiq:objekt']);
+    return d.objekte ? d.objekte[0].geraete : d.geraete;
+  }
+
+  return { win, klick, eintragen, geraete, mach,
+    html: () => mach('huelle').innerHTML, lager };
 }
 
 const warte = () => new Promise(r => setTimeout(r, 40));
@@ -158,6 +184,94 @@ for (const modus of ['einfach', 'alles']) {
     p(modus + ': Löschen fragt nach', /data-loeschen-ja/.test(u.html()), true);
     p(modus + ': Gerät noch da', JSON.parse(u.lager['homeiq:objekt']).geraete.length, 2);
   }
+}
+
+/* ================================================================
+ * Die Gewährleistung entsteht, sobald das Kaufdatum dasteht
+ * ================================================================
+ *
+ * Vorher entstand sie ausschließlich beim Speichern eines neuen
+ * Geräts und nur, wenn das Datum zu genau diesem Zeitpunkt gültig
+ * war. Wer es eine Minute später nachtrug, bekam nie einen
+ * Anspruch, obwohl alle Angaben dastanden – und es sagte ihm
+ * niemand.
+ */
+{
+  /* Ein Gerät mit Kaufdatum, aber ohne Anspruch: genau die Lage
+     nach einem von Hand nachgetragenen Datum. */
+  const u = bau('alles', o => {
+    const g = o.geraete[0];
+    g.ansprueche = [];
+    g.kauf.datum = '2026-02-19';
+    g.kauf.art = 'neu';
+    delete g.kauf.anspruchAngelegt;
+  });
+  await warte();
+  p('vorher ohne Anspruch', u.geraete()[0].ansprueche.length, 0);
+
+  u.eintragen('standort', 'Küche');
+  await warte();
+  const g = u.geraete()[0];
+  p('eine Änderung genügt', g.ansprueche.length, 1);
+  p('und es ist die gesetzliche', g.ansprueche[0].art, 'gewaehrleistung_kauf');
+  p('ab Übergabe', g.ansprueche[0].beginn, '2026-02-19');
+  p('mit dem Verkäufer', g.ansprueche[0].gegenueber.rolle, 'verkaeufer');
+  p('Riegel gesetzt', g.kauf.anspruchAngelegt, true);
+  /* Der Mensch soll erfahren, dass sich etwas in seinen Daten
+     geändert hat. */
+  p('und es wird gesagt', /Gewährleistung angelegt/.test(u.html()), true);
+
+  /* Ein zweites Mal darf nichts entstehen. */
+  u.eintragen('standort', 'Keller');
+  await warte();
+  p('kein zweiter beim nächsten Mal', u.geraete()[0].ansprueche.length, 1);
+}
+
+{
+  /* Ohne Kaufdatum entsteht nichts – und sobald es da ist, schon. */
+  const u = bau('alles', o => {
+    const g = o.geraete[0];
+    g.ansprueche = [];
+    g.kauf.datum = '';
+    g.kauf.art = 'neu';
+  });
+  await warte();
+  u.eintragen('standort', 'Büro');
+  await warte();
+  p('ohne Datum kein Anspruch', u.geraete()[0].ansprueche.length, 0);
+  p('und kein Riegel', !!u.geraete()[0].kauf.anspruchAngelegt, false);
+
+  u.eintragen('kaufdatum', '2026-10-27');
+  await warte();
+  p('mit Datum dann doch', u.geraete()[0].ansprueche.length, 1);
+  p('ab diesem Datum', u.geraete()[0].ansprueche[0].beginn, '2026-10-27');
+}
+
+{
+  /* Wer schon einen hat, bekommt keinen zweiten – auch nicht beim
+     ersten Speichern eines Geräts aus der Zeit vor dem Riegel. */
+  const u = bau('alles', o => { delete o.geraete[0].kauf.anspruchAngelegt; });
+  await warte();
+  const vorher = u.geraete()[0].ansprueche.length;
+  u.eintragen('standort', 'Flur');
+  await warte();
+  p('Anzahl unverändert', u.geraete()[0].ansprueche.length, vorher);
+  p('aber Riegel gesetzt', u.geraete()[0].kauf.anspruchAngelegt, true);
+}
+
+{
+  /* Bewusst gelöscht heißt gelöscht: Der Riegel verhindert, dass er
+     beim nächsten Speichern ungefragt zurückkommt. */
+  const u = bau('alles', o => {
+    const g = o.geraete[0];
+    g.ansprueche = [];
+    g.kauf.datum = '2026-02-19';
+    g.kauf.anspruchAngelegt = true;
+  });
+  await warte();
+  u.eintragen('standort', 'Dachboden');
+  await warte();
+  p('gelöscht bleibt gelöscht', u.geraete()[0].ansprueche.length, 0);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

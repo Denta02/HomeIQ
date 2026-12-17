@@ -145,6 +145,29 @@ p('nichts unsicher', g.unsicher, []);
   p('ein Datum fuellt die Uebergabe', nurBeleg.kaufdatum, '2026-12-02');
   p('und laesst den Vertrag leer', nurBeleg.vertragsDatum, '');
 
+  /* Steht nur ein Bestelldatum da – ein Kassenbeleg vom Abholer,
+     eine Bestellbestätigung –, springt es als Übergabe ein. Gar
+     kein Datum wäre schlechter: Dann läuft keine Frist, und das
+     Gerät steht ohne Gewährleistung da. Woher es kommt, wird
+     gesagt. */
+  const nurBestellung = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'G' }], bestelldatumText: '27.10.2026' }));
+  p('Bestelldatum wird zur Uebergabe', nurBestellung.kaufdatum, '2026-10-27');
+  p('und der Vertrag bleibt leer', nurBestellung.vertragsDatum, '');
+  p('mit Hinweis', nurBestellung.unsicher.length, 1);
+  p('der die Herkunft nennt',
+    nurBestellung.unsicher[0].indexOf('Bestelldatum') !== -1, true);
+  p('und die Folge', nurBestellung.unsicher[0].indexOf('später') !== -1, true);
+
+  /* Nur wenn sonst nichts da ist: Liegt ein Beleg- oder Lieferdatum
+     vor, bleibt das Bestelldatum der Vertragsschluss. */
+  const mitBeleg = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'G' }],
+    bestelldatumText: '01.12.2026', kaufdatumText: '02.12.2026' }));
+  p('Belegdatum geht vor', mitBeleg.kaufdatum, '2026-12-02');
+  p('Bestellung bleibt der Vertrag', mitBeleg.vertragsDatum, '2026-12-01');
+  p('und kein Hinweis', mitBeleg.unsicher.length, 0);
+
   /* Genau der Beleg aus der Praxis: drei gleiche Daten mit
      Schrägstrichen, davon eines ein Zahlungsdatum, das gar nicht
      erst geschickt werden soll. */

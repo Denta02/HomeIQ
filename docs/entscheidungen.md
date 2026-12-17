@@ -753,3 +753,34 @@ Das Feld selbst steht jetzt im Fristenblock, dessen Zahlen sich
 ändern, wenn man daran dreht – beschriftet mit „Fristen prüfen zum"
 statt mit einer Zeile, die sagt, was man darf, aber nicht, was
 passiert. Weicht es von heute ab, steht ein Rückweg daneben.
+
+## Die Gewährleistung entsteht, sobald das Kaufdatum dasteht
+
+**Vorher entstand sie nur in der Sekunde des Anlegens.** Der Code
+legte den ersten Anspruch im `neu`-Zweig des Speicherns an, und nur
+wenn `kauf.datum` zu genau diesem Zeitpunkt gültig war. Wer das
+Datum eine Minute später nachtrug – von Hand oder per nachträglichem
+Rechnungsscan –, bekam nie einen Anspruch, obwohl alle Angaben
+dastanden. Der Block zeigte dann „0 laufend" und bot „Anspruch
+hinzufügen" an, dessen Formular auf *Herstellergarantie* stand, nicht
+auf der gesetzlichen Gewährleistung.
+
+Im echten Bestand ließ sich das an den Daten ablesen: Das Feld
+`erstellt` am Kaufbeleg wird auf `kauf.datum || heute` gesetzt. Bei
+den Geräten ohne Anspruch stand dort der heutige Tag – also war das
+Kaufdatum beim Speichern leer.
+
+**Jetzt entsteht sie bei jedem Speichern, sobald ein gültiges
+Kaufdatum da ist**, und der Mensch erfährt es: „Gesetzliche
+Gewährleistung angelegt, ab Übergabe."
+
+**Zwei Riegel gegen ein zweites Mal.** Der erste ist ein schon
+vorhandener Anspruch dieser Art. Der zweite ist `kauf.anspruchAngelegt`
+– ohne ihn käme ein bewusst gelöschter Anspruch beim nächsten
+Speichern ungefragt zurück. Geräte aus der Zeit davor bekommen den
+Riegel beim ersten Speichern gesetzt, ohne dass etwas entsteht.
+
+**Keine Migration über vorhandene Daten.** Der Anspruch entsteht,
+wenn am Gerät das nächste Mal etwas gespeichert wird – nicht beim
+Öffnen der App. Was im Bestand liegt, bleibt unangetastet, bis
+jemand es anfasst.

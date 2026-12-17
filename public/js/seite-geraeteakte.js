@@ -433,6 +433,7 @@
   function scanFestschreiben(g, datei, titel, typ) {
     if (imFormular()) { scanGeraet = g; return; }
     if (datei) dateiAnhaengen(g, datei, titel, typ);
+    anspruchNachziehen(g, datei ? datei.id : null);
     g.geaendert = new Date().toISOString();
     sichern();
   }
@@ -1031,29 +1032,9 @@
       g.kauf.belegDokumentId = scan.datei.id;
     }
 
+    anspruchNachziehen(g, (scan && scan.datei) ? scan.datei.id : null);
+
     if (neu) {
-      /* Aus Kaufdatum, Verkäufer und Kaufart entsteht sofort der
-         erste Anspruch. Sonst müsste ihn jeder von Hand nachtragen,
-         und genau dafür ist die App da. */
-      var v = F.kaufartVorschlag(g.kauf.art);
-      if (v.monate > 0 && F.istGueltigesDatum(g.kauf.datum)) {
-        g.ansprueche = [{
-          id: 'ans_' + Date.now(),
-          art: 'gewaehrleistung_kauf',
-          bezug: 'geraet',
-          bauteil: '',
-          gegenueber: { rolle: 'verkaeufer', name: g.kauf.verkaeufer || '' },
-          beginn: g.kauf.datum,
-          beginnKey: 'uebergabe',
-          beginnBezeichnung: 'Übergabe',
-          dauerMonate: v.monate,
-          endeManuell: null,
-          grundlage: v.grundlage,
-          verlaengerungen: [],
-          belegDokumentId: (scan && scan.datei) ? scan.datei.id : null,
-          aktiv: true
-        }];
-      }
       geraete.push(g);
       aktivIdx = geraete.length - 1;
     } else {
@@ -1200,6 +1181,61 @@
     return '<div class="nachtrag">' +
       '<h3 class="ablaufkopf">Angaben vom Foto ergänzen</h3>' +
       '<div class="nachtragzeile">' + schildBlock() + scanBlock() + '</div></div>';
+  }
+
+  /**
+   * Legt die gesetzliche Gewährleistung an, sobald das Kaufdatum
+   * dasteht – nicht nur in der Sekunde des Anlegens.
+   *
+   * Vorher entstand sie ausschließlich beim Speichern eines neuen
+   * Geräts und nur, wenn das Datum zu genau diesem Zeitpunkt gültig
+   * war. Wer es eine Minute später nachtrug – von Hand oder per
+   * Rechnungsscan –, bekam nie einen Anspruch, obwohl alle Angaben
+   * dastanden. Und es sagte ihm niemand.
+   *
+   * Zweimal darf sie nicht entstehen. Dagegen stehen zwei Riegel:
+   * ein vorhandener Anspruch dieser Art, und `kauf.anspruchAngelegt`
+   * für den Fall, dass jemand ihn bewusst gelöscht hat. Ohne den
+   * zweiten käme er beim nächsten Speichern ungefragt zurück.
+   *
+   * Gibt zurück, ob gerade einer entstanden ist – der Mensch soll
+   * erfahren, dass sich etwas in seinen Daten geändert hat.
+   */
+  function anspruchNachziehen(g, belegId) {
+    if (!g || !g.kauf) return false;
+    if (g.kauf.anspruchAngelegt) return false;
+
+    var schonDa = (g.ansprueche || []).some(function (a) {
+      return a && a.art === 'gewaehrleistung_kauf';
+    });
+    if (schonDa) {
+      /* Beim ersten Speichern eines Geräts aus der Zeit davor den
+         Riegel setzen, damit hier nie ein zweiter entsteht. */
+      g.kauf.anspruchAngelegt = true;
+      return false;
+    }
+
+    var v = F.kaufartVorschlag(g.kauf.art);
+    if (!(v.monate > 0) || !F.istGueltigesDatum(g.kauf.datum)) return false;
+
+    g.ansprueche = (g.ansprueche || []).concat([{
+      id: 'ans_' + Date.now(),
+      art: 'gewaehrleistung_kauf',
+      bezug: 'geraet',
+      bauteil: '',
+      gegenueber: { rolle: 'verkaeufer', name: g.kauf.verkaeufer || '' },
+      beginn: g.kauf.datum,
+      beginnKey: 'uebergabe',
+      beginnBezeichnung: 'Übergabe',
+      dauerMonate: v.monate,
+      endeManuell: null,
+      grundlage: v.grundlage,
+      verlaengerungen: [],
+      belegDokumentId: belegId || g.kauf.belegDokumentId || null,
+      aktiv: true
+    }]);
+    g.kauf.anspruchAngelegt = true;
+    return true;
   }
 
   function leererAnspruch() {
@@ -2664,6 +2700,11 @@
     }
     inlineFeld = null;
     inlineMeldung = null;
+    if (anspruchNachziehen(geraet)) {
+      inlineMeldung = { art: 'hinweis', text: 'Gesetzliche Gewährleistung ' +
+        'angelegt, ab Übergabe. Unter „Gewährleistung und Garantie" ' +
+        'nachzusehen und zu ändern.' };
+    }
     geraet.geaendert = new Date().toISOString();
     sichern();
   }
