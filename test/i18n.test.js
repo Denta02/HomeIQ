@@ -88,7 +88,9 @@ p('Schluessel sind Pfade', schlechteSchluessel, []);
 
 /* Englisch darf nicht einfach der deutsche Text sein. Eigennamen und
    das, was in beiden Sprachen gleich heißt, sind ausgenommen. */
-const gleichErlaubt = ['marke.name', 'menue.gruppe.konto', 'menue.gruppe.app'];
+const gleichErlaubt = ['marke.name', 'menue.gruppe.konto', 'menue.gruppe.app',
+  /* Eigennamen: 'Google Drive' heisst in beiden Sprachen so. */
+  'drive.titel', 'drive.kurz'];
 const unuebersetzt = Object.keys(I.TEXTE.de).filter(function (k) {
   return gleichErlaubt.indexOf(k) === -1 && I.TEXTE.de[k] === I.TEXTE.en[k];
 });

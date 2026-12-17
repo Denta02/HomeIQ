@@ -24,6 +24,7 @@
   var suchText = '';
   /* Einmal abonnieren, nicht bei jedem Neuzeichnen erneut. */
   var driveAbbestellen = null;
+  var driveBlatt = null;
   var I = window.I18N;
   /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
      darum darf die Funktion hier allein stehen. */
@@ -303,7 +304,12 @@
     var dauerhaft = sp ? sp.zustand().dauerhaft : false;
     var driveLage = sy ? sy.zustand().drive : 'aus';
 
-    return window.Menue.kopfHtml(T, false) +
+    /* Der Drive-Knopf steht im Kopf, neben dem Menü – wie in
+       VehicleIQ. Auch wenn Drive gar nicht eingerichtet ist: Dann
+       sagt das Fenster, warum nichts geht. Vorher erschien
+       überhaupt nichts, und man suchte nach einem Schalter, den es
+       nie gab. */
+    return window.Menue.kopfHtml(T, false, driveLage) +
       '<div class="kopf">' +
       '<span class="led' + (dauerhaft ? '' : ' warn') + '"></span>' +
       '<button type="button" class="ort" id="haushalte" aria-haspopup="dialog" aria-label="' +
@@ -316,9 +322,6 @@
       /* Der Schalter steht dort, wo der Zustand steht. Wer sehen
          will, ob abgeglichen wird, und wer es umstellen will,
          schaut an dieselbe Stelle. */
-      '<span id="drivekasten">' +
-        (window.App.zustand.driveArt ? window.Menue.driveZeile(driveLage, T) : '') +
-      '</span>' +
       '</div>';
   }
 
@@ -447,14 +450,91 @@
     var sy = window.App.zustand.sync;
     if (!sy || !sy.abonnieren || driveAbbestellen) return;
     driveAbbestellen = sy.abonnieren(function () {
-      var kasten = document.getElementById('drivekasten');
-      if (!kasten || !window.App.zustand.driveArt) return;
-      kasten.innerHTML = window.Menue.driveZeile(sy.zustand().drive, T);
-      driveVerdrahten();
+      /* Den Knopf im Kopf nachziehen, ohne die Seite neu zu
+         zeichnen – beim Tippen im Suchfeld ginge sonst die
+         Schreibmarke verloren. */
+      var alt = document.getElementById('driveAuf');
+      if (alt) {
+        var huelle = document.createElement('span');
+        huelle.innerHTML = window.Menue.driveKnopf(sy.zustand().drive, T);
+        alt.parentNode.replaceChild(huelle.firstChild, alt);
+        driveVerdrahten();
+      }
+      /* Und das Fenster, falls es offen steht. */
+      if (driveBlatt && driveBlatt.istOffen()) driveBlattZeichnen(true);
     });
   }
 
+  /** Was das Fenster über die Lage wissen muss. */
+  function driveStand() {
+    var sy = window.App.zustand.sync;
+    var z = sy ? sy.zustand() : { drive: 'aus', letzterErfolg: null };
+    var konto = null;
+    var d = window.App.zustand.drive;
+    if (d && typeof d.status === 'function') {
+      try { konto = (d.status() || {}).konto || null; } catch (e) { konto = null; }
+    }
+    return {
+      zustand: z.drive,
+      eingerichtet: !!window.App.zustand.driveArt,
+      konto: konto,
+      zuletzt: z.letzterErfolg ? zeitText(z.letzterErfolg) : null
+    };
+  }
+
+  function zeitText(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    try { return d.toLocaleString(I.aktuell() === 'en' ? 'en-GB' : 'de-DE', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return iso.slice(0, 16).replace('T', ' '); }
+  }
+
+  /**
+   * Zeichnet das Drive-Fenster.
+   *
+   * `neu` heißt: Es steht schon offen und soll nur nachziehen – dann
+   * wird der Inhalt ersetzt, statt das Fenster zu schließen und
+   * wieder zu öffnen. Sonst springt der Fokus, mitten im Umlegen.
+   */
+  function driveBlattZeichnen(nurInhalt) {
+    var html = window.Menue.driveBlattHtml(driveStand(), T);
+    if (nurInhalt) {
+      var offen = document.querySelector('.drive-blatt');
+      if (!offen) return;
+      var huelle = document.createElement('div');
+      huelle.innerHTML = html;
+      var neuBlatt = huelle.querySelector('.drive-blatt');
+      offen.innerHTML = neuBlatt.innerHTML;
+      driveVerdrahten();
+      return;
+    }
+    if (!driveBlatt) driveBlatt = window.Menue.fenster(document);
+    driveBlatt.zeige(html);
+    driveVerdrahten();
+  }
+
   function driveVerdrahten() {
+    /* Nicht zweimal verdrahten: Der Knopf überlebt manches
+       Neuzeichnen. Das Merkmal steht am Knoten selbst, weil es mit
+       ihm verschwindet – eine Liste daneben müsste man aufräumen. */
+    var auf = document.getElementById('driveAuf');
+    if (auf && !auf._verdrahtet) {
+      auf._verdrahtet = true;
+      auf.addEventListener('click', function () { driveBlattZeichnen(false); });
+    }
+
+    var jetzt = document.querySelector('[data-drive="sichern"]');
+    if (jetzt) jetzt.addEventListener('click', function () {
+      var sy = window.App.zustand.sync;
+      if (!sy) return;
+      this.disabled = true;
+      Promise.resolve(sy.sofortSchreiben()).then(function () {
+        driveBlattZeichnen(true);
+      }).catch(function () { driveBlattZeichnen(true); });
+    });
+
     /* Der Umlegschalter im Kopf. Er spiegelt den Zustand und setzt
        ihn – deshalb wird er beim Umlegen sofort gesperrt: Ein
        zweiter Klick, während der erste noch läuft, brächte

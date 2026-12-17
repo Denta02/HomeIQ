@@ -178,15 +178,9 @@ I.setze('de');
    von VehicleIQ. Die Farbe liest man im Vorbeigehen, den Satz, wenn
    man genauer hinsieht. */
 {
-  const t = k => ({
-    'drive.aus': 'Drive nicht verbunden',
-    'drive.abgeschaltet': 'Abgleich aus',
-    'drive.aktuell': 'Drive aktuell',
-    'drive.wartet': 'Drive wartet',
-    'drive.laeuft': 'Drive überträgt',
-    'drive.fehler': 'Drive fehlgeschlagen',
-    'drive.schalter': 'Abgleich mit Drive ein- oder ausschalten'
-  }[k] || k);
+  /* Die echten Texte, nicht nachgebaute: So faellt auf, wenn ein
+     Schluessel fehlt. */
+  const t = T;
 
   p('aktuell ist gruen', M.driveLage('aktuell', t).farbe, 'gut');
   p('wartet ist gelb', M.driveLage('wartet', t).farbe, 'warte');
@@ -208,21 +202,41 @@ I.setze('de');
   p('ohne Verbindung nicht schaltbar', M.driveLage('aus', t).schaltbar, false);
   p('abgeschaltet bleibt schaltbar', M.driveLage('abgeschaltet', t).schaltbar, true);
 
-  const zeileAn = M.driveZeile('aktuell', t);
-  p('Schalter da', /id="driveSchalter"/.test(zeileAn), true);
-  p('und umgelegt', /checked/.test(zeileAn), true);
-  p('Punkt traegt die Farbe', /drivepunkt gut/.test(zeileAn), true);
-  p('Satz steht daneben', /Drive aktuell/.test(zeileAn), true);
+  /* Im Kopf steht nur der Knopf: Punkt, Wolke, Wort. Alles Weitere
+     steht im Fenster dahinter – im Kopf ist kein Platz für einen
+     Satz und einen Schalter nebeneinander. So macht es VehicleIQ. */
+  const knopf = M.driveKnopf('aktuell', t);
+  p('Knopf da', /id="driveAuf"/.test(knopf), true);
+  p('Punkt traegt die Farbe', /drivepunkt gut/.test(knopf), true);
+  p('und ist vorlesbar', /aria-label="Google Drive: Drive aktuell"/.test(knopf), true);
+  p('kein Schalter im Kopf', /driveSchalter/.test(knopf), false);
+  p('Knopf auch ohne Verbindung', /id="driveAuf"/.test(M.driveKnopf('aus', t)), true);
 
-  const zeileAus = M.driveZeile('abgeschaltet', t);
-  p('Schalter da, aber offen', /id="driveSchalter"/.test(zeileAus) && !/checked/.test(zeileAus), true);
+  /* Das Fenster dahinter. */
+  const blatt = M.driveBlattHtml(
+    { zustand: 'aktuell', eingerichtet: true, zuletzt: '17.12.2026, 12:41' }, t);
+  p('Schalter im Fenster', /id="driveSchalter"/.test(blatt), true);
+  p('und umgelegt', /id="driveSchalter" checked/.test(blatt), true);
+  p('Zeitpunkt steht da', /17\.12\.2026, 12:41/.test(blatt), true);
+  p('Jetzt sichern da', /data-drive="sichern"/.test(blatt), true);
+  p('und ein Weg hinaus', /data-menue-zu/.test(blatt), true);
 
-  const ohne = M.driveZeile('aus', t);
-  p('ohne Verbindung kein Schalter', /id="driveSchalter"/.test(ohne), false);
-  p('aber der Hinweis steht da', /Drive nicht verbunden/.test(ohne), true);
+  const aus = M.driveBlattHtml({ zustand: 'abgeschaltet', eingerichtet: true }, t);
+  p('abgeschaltet: Schalter offen',
+    /id="driveSchalter"/.test(aus) && !/driveSchalter checked/.test(aus), true);
+  p('ohne Zeitpunkt der Hinweis', /Noch nicht abgeglichen/.test(aus), true);
 
-  /* Der Schalter braucht eine Beschriftung, die man vorlesen kann. */
-  p('Schalter ist benannt', /aria-label="Abgleich mit Drive/.test(zeileAn), true);
+  /* Nicht eingerichtet heißt: sagen, warum nichts geht – und keinen
+     Schalter zeigen, der nichts schaltet. Genau daran lag es, dass
+     im Browser gar nichts zu sehen war. */
+  const ohne = M.driveBlattHtml({ zustand: 'aus', eingerichtet: false }, t);
+  p('nicht eingerichtet: kein Schalter', /driveSchalter/.test(ohne), false);
+  p('sondern die Begruendung', /nicht eingerichtet/.test(ohne), true);
+
+  const angemeldetNicht = M.driveBlattHtml({ zustand: 'aus', eingerichtet: true }, t);
+  p('eingerichtet, aber nicht verbunden: kein Schalter',
+    /driveSchalter/.test(angemeldetNicht), false);
+  p('sondern der Weg dorthin', /Menü anmelden|im Menü an/.test(angemeldetNicht), true);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

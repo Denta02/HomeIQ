@@ -508,6 +508,37 @@ function bau(opts){
   p('mit Begruendung', typeof r.fehler, 'string');
 }
 
+/* ---------- "Jetzt sichern" schreibt auch ohne offenen Stand ---------- */
+
+/* Der geplante Abgleich schreibt nur Geaendertes - richtig, solange
+   er von allein laeuft. Wer aber auf "Jetzt sichern" drueckt, will
+   eine Sicherung und keine Auskunft, dass es gerade nichts zu tun
+   gibt. */
+{
+  const geschrieben = [];
+  const drive = {
+    laden: () => Promise.resolve(null),
+    sichern: (d) => { geschrieben.push(d); return Promise.resolve({ erfolg: true }); },
+    status: () => ({ angemeldet: true, konto: 'a@b.de' })
+  };
+  const stand = { schemaVersion: 2, objekte: [{ id: 'h', name: 'Heim', geraete: [] }] };
+  const sp = {
+    laden: () => Promise.resolve(stand),
+    sichern: () => Promise.resolve({ erfolg: true }),
+    einstellungLesen: () => Promise.resolve(null),
+    einstellungSetzen: () => Promise.resolve()
+  };
+  const sy = Sync.erzeuge({ speicher: sp, drive: drive, name: 'objekt',
+    zusammenfuehren: S.zusammenfuehren,
+    setTimeoutFn: (f) => setTimeout(f, 0), clearTimeoutFn: clearTimeout });
+
+  await sy.beimStart();
+  await sy.sofortSchreiben();
+  p('ohne offenen Stand wird trotzdem geschrieben', geschrieben.length, 1);
+  p('und zwar der aktuelle Stand',
+    geschrieben[0] && geschrieben[0].objekte[0].name, 'Heim');
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

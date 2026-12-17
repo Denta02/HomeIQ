@@ -99,28 +99,83 @@ function driveLage(zustand, t) {
   };
 }
 
+/** Die Wolke, wie in VehicleIQ. */
+function wolkeSvg() {
+  return '<svg class="wolke" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path fill="currentColor" d="M18.5 19h-12A4.5 4.5 0 0 1 5.2 10.2 ' +
+    '6 6 0 0 1 17 9.3a4.3 4.3 0 0 1 1.5 9.7z"/></svg>';
+}
+
 /**
- * Die Drive-Zeile im Kopf: Punkt, Satz, Umlegschalter.
+ * Der Drive-Knopf im Kopf, neben dem Menü.
  *
- * Der Schalter steht dort, wo der Zustand steht – nicht im Menü.
- * Wer sehen will, ob abgeglichen wird, und wer es umstellen will,
- * schaut an dieselbe Stelle.
+ * Punkt, Wolke, Wort – mehr nicht. Die Farbe liest man im
+ * Vorbeigehen, alles Weitere steht im Fenster dahinter. So macht es
+ * VehicleIQ, und dort hat sich gezeigt, dass im Kopf kein Platz für
+ * einen Satz und einen Schalter nebeneinander ist.
  */
-function driveZeile(zustand, t) {
+function driveKnopf(zustand, t) {
   var L = driveLage(zustand, t);
-  if (!L.schaltbar) {
-    return '<span class="drivezeile aus">' +
-      '<span class="drivepunkt grau" aria-hidden="true"></span>' +
-      '<span class="drivetext">' + esc(L.text) + '</span></span>';
-  }
-  return '<span class="drivezeile">' +
+  return '<button type="button" class="kopf-knopf drive-knopf" id="driveAuf" ' +
+    'aria-haspopup="dialog" title="' + esc(L.text) + '" ' +
+    'aria-label="' + esc(t('drive.titel')) + ': ' + esc(L.text) + '">' +
     '<span class="drivepunkt ' + L.farbe + '" aria-hidden="true"></span>' +
-    '<span class="drivetext">' + esc(L.text) + '</span>' +
-    '<label class="schieber" title="' + esc(t('drive.schalter')) + '">' +
-      '<input type="checkbox" id="driveSchalter"' + (L.an ? ' checked' : '') +
-        ' aria-label="' + esc(t('drive.schalter')) + '">' +
-      '<span class="bahn" aria-hidden="true"></span>' +
-    '</label></span>';
+    wolkeSvg() + '<span class="drive-wort">' + esc(t('drive.kurz')) + '</span>' +
+    '</button>';
+}
+
+/**
+ * Das Fenster hinter dem Knopf.
+ *
+ * `st` beschreibt die Lage: { zustand, zuletzt, konto, eingerichtet }.
+ *
+ * Ist Drive gar nicht eingerichtet, steht das da – und nicht ein
+ * Schalter, der nichts schaltet. Genau das war vorher die
+ * Verwirrung: Ohne Zugangsdaten erschien überhaupt nichts, und man
+ * suchte nach einem Schalter, den es nie gab.
+ */
+function driveBlattHtml(st, t) {
+  var s = st || {};
+  var L = driveLage(s.zustand, t);
+
+  var kopf = '<div class="menue-kopf">' +
+    '<h2>' + wolkeSvg() + ' ' + esc(t('drive.titel')) + '</h2>' +
+    '<button type="button" class="menue-zu" data-menue-zu="1" aria-label="' +
+      esc(t('menue.schliessen')) + '">✕</button></div>';
+
+  var koerper;
+  if (!s.eingerichtet) {
+    koerper = '<p class="drive-erklaerung">' + esc(t('drive.nichtEingerichtet')) + '</p>';
+  } else if (!L.schaltbar) {
+    koerper = '<p class="drive-erklaerung">' + esc(t('drive.was')) + '</p>' +
+      '<p class="drive-erklaerung leise">' + esc(t('drive.erstAnmelden')) + '</p>';
+  } else {
+    koerper = '<p class="drive-erklaerung">' + esc(t('drive.was')) + '</p>' +
+      '<div class="drive-reihe">' +
+        '<span>' + esc(t('drive.automatisch')) + '</span>' +
+        '<label class="schieber" title="' + esc(t('drive.schalter')) + '">' +
+          '<input type="checkbox" id="driveSchalter"' + (L.an ? ' checked' : '') +
+            ' aria-label="' + esc(t('drive.schalter')) + '">' +
+          '<span class="bahn" aria-hidden="true"></span>' +
+        '</label>' +
+      '</div>' +
+      '<p class="drive-zuletzt">' + esc(s.zuletzt
+        ? t('drive.zuletzt', { zeit: s.zuletzt })
+        : t('drive.nochNie')) + '</p>' +
+      (s.konto ? '<p class="drive-zuletzt leise">' +
+        esc(t('menue.angemeldetAls', { konto: s.konto })) + '</p>' : '') +
+      '<button type="button" class="knopf gross" data-drive="sichern">' +
+        wolkeSvg() + ' ' + esc(t('drive.jetzt')) + '</button>';
+  }
+
+  return '<div class="menue-grund" data-menue-zu="1"></div>' +
+    '<div class="menue-blatt drive-blatt" role="dialog" aria-modal="true" ' +
+      'aria-label="' + esc(t('drive.titel')) + '">' +
+      kopf + '<div class="drive-koerper">' + koerper + '</div>' +
+      '<div class="drive-fuss">' +
+        '<button type="button" class="knopf zart breit" data-menue-zu="1">' +
+          esc(t('menue.schliessen')) + '</button>' +
+      '</div></div>';
 }
 
 function gruppen(lage, t) {
@@ -231,7 +286,7 @@ function zeichenSvg() {
  * `heim` false lässt die Marke nicht verlinken – auf der Übersicht
  * führt ein Link auf die eigene Seite nur in die Irre.
  */
-function kopfHtml(t, heim) {
+function kopfHtml(t, heim, driveZustand) {
   var marke = zeichenSvg() +
     '<span class="logo-wort">Home<i>IQ</i></span>';
 
@@ -239,6 +294,8 @@ function kopfHtml(t, heim) {
     (heim === false
       ? '<span class="logo">' + marke + '</span>'
       : '<a class="logo" href="index.html">' + marke + '</a>') +
+    (driveZustand === undefined || driveZustand === null
+      ? '' : driveKnopf(driveZustand, t)) +
     '<button type="button" class="kopf-knopf" id="menueAuf" aria-haspopup="dialog" aria-label="' +
       esc(t('menue.oeffnen')) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
@@ -624,7 +681,10 @@ var Menue = {
   zeichenSvg: zeichenSvg,
   DRIVE_FARBE: DRIVE_FARBE,
   driveLage: driveLage,
-  driveZeile: driveZeile,
+  driveKnopf: driveKnopf,
+  driveBlattHtml: driveBlattHtml,
+  wolkeSvg: wolkeSvg,
+  fenster: fenster,
   kopfHtml: kopfHtml,
   gruppen: gruppen,
   schluessel: schluessel,

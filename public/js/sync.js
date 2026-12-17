@@ -565,8 +565,23 @@ function erzeugeSync(optionen) {
   }
 
   /** Erzwingt den Upload, etwa wenn die App in den Hintergrund geht. */
+  /**
+   * Schreibt sofort – auch wenn nichts offen ist.
+   *
+   * Der geplante Abgleich schreibt nur, was sich geändert hat; das
+   * ist richtig, solange er von allein läuft. Wer aber auf „Jetzt
+   * sichern" drückt, will eine Sicherung und keine Auskunft, dass
+   * es gerade nichts zu tun gibt. Also wird der aktuelle Stand
+   * genommen, wenn kein offener vorliegt.
+   */
   function sofortSchreiben() {
     if (timer) { loesche(timer); timer = null; }
+    if (!offenerStand && speicher && typeof speicher.laden === 'function') {
+      return Promise.resolve(speicher.laden(name)).then(function (jetztStand) {
+        if (jetztStand) offenerStand = jetztStand;
+        return schreiben(1);
+      });
+    }
     return schreiben(1);
   }
 
