@@ -49,6 +49,17 @@ function hole(port, pfad) {
   const akte = await hole(port, '/geraeteakte.html');
   p('zweite Seite erreichbar', akte.status, 200);
 
+  /* Fassung an den eigenen Dateien. Die Kopfzeile allein hilft erst
+     beim naechsten Mal; eine Datei, die schon mit "ein Jahr gueltig"
+     im Browser liegt, wird gar nicht mehr erfragt. Eine andere
+     Adresse dagegen schon. */
+  p('Stylesheet traegt eine Fassung', /css\/homeiq\.css\?v=/.test(start.text), true);
+  p('Module tragen eine Fassung', /js\/app\.js\?v=/.test(start.text), true);
+  p('fremde Adressen bleiben unberuehrt',
+    /accounts\.google\.com\/gsi\/client"/.test(start.text), true);
+  const mitFassung = await hole(port, '/css/homeiq.css?v=irgendwas');
+  p('Datei trotz Fassung auffindbar', mitFassung.status, 200);
+
   /* Zwischenspeicher. Alles, was sich mit einem Deploy aendert, ohne
      den Namen zu wechseln, muss nachgefragt werden. Stand CSS einmal
      ein Jahr im Browser, sah der Nutzer neues Markup mit altem

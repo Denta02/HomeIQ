@@ -173,6 +173,34 @@ const ENDPUNKTE = {
  * Dateien
  * ================================================================ */
 
+/**
+ * Fassung der Mitgelieferten.
+ *
+ * Auf Cloud Run wechselt K_REVISION mit jedem Deploy, lokal nimmt
+ * der Server die Uhrzeit des Starts. Beides aendert sich genau
+ * dann, wenn sich auch die Dateien geaendert haben koennen.
+ */
+const FASSUNG = process.env.K_REVISION || ('lokal-' + Date.now());
+
+/**
+ * Haengt die Fassung an jedes eigene Stylesheet und Modul.
+ *
+ * Die Kopfzeile "nicht zwischenspeichern" hilft erst beim naechsten
+ * Mal: Eine Datei, die schon mit "ein Jahr gueltig" im Browser
+ * liegt, wird gar nicht erst erfragt. Eine andere Adresse wird
+ * dagegen immer geholt. Das ist der einzige Weg, der ohne Zutun des
+ * Nutzers wirkt - und genau darum geht es, denn kein Mensch soll
+ * fuer unseren Fehler den Zwischenspeicher leeren muessen.
+ *
+ * Fremde Adressen bleiben unberuehrt: an das Skript von Google
+ * gehoert unsere Fassung nicht angehaengt.
+ */
+function fassungAnhaengen(text) {
+  return text
+    .replace(/(href=")(css\/[^"?]+\.css)(")/g, '$1$2?v=' + FASSUNG + '$3')
+    .replace(/(src=")(js\/[^"?]+\.js)(")/g, '$1$2?v=' + FASSUNG + '$3');
+}
+
 function dateiAusliefern(pfad, antwort) {
   /* Erst auflösen, dann prüfen: sonst käme man mit ../ aus public
      heraus. */
@@ -189,7 +217,8 @@ function dateiAusliefern(pfad, antwort) {
       antwort.end('Nicht gefunden: ' + pfad);
       return;
     }
-    const endung = path.extname(datei).toLowerCase();
+    let endung = path.extname(datei).toLowerCase();
+    if (endung === '.html') inhalt = Buffer.from(fassungAnhaengen(inhalt.toString('utf8')), 'utf8');
     /* CSS gehoert dazu: fehlt es hier, laedt der Browser nach einem
        Deploy das neue Markup, aber das alte Stylesheet - und zeigt
        etwas, das es so nie gab. Genau das ist beim Drive-Fenster

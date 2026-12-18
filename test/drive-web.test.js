@@ -54,7 +54,8 @@ function gisAttrappe(opts) {
 /* Drive-REST */
 function driveAttrappe(opts) {
   const o = opts || {};
-  const zustand = { datei: o.datei || null, inhalt: o.inhalt || null, uploads: 0, rufe: [] };
+  const zustand = { datei: o.datei || null, inhalt: o.inhalt || null, uploads: 0,
+    rufe: [], ordner: (o.ordner || []).slice(), angelegt: [], verschoben: [] };
   const antwort = (status, koerper) => ({
     ok: status >= 200 && status < 300,
     status,
@@ -74,8 +75,36 @@ function driveAttrappe(opts) {
     if (ersteAbgelaufen) { ersteAbgelaufen = false; return antwort(401, { error: {} }); }
     if (o.statusFehler) return antwort(o.statusFehler, { error: { errors: [{ reason: o.grund || '' }] } });
 
-    if (url.indexOf('/drive/v3/files?q=') === 0 || url.indexOf('files?q=') !== -1) {
+    /* Ordnersuche. Die App fragt nach Name und Elternteil; die
+       Attrappe fuehrt dieselbe Buchhaltung wie Drive, damit das
+       Anlegen nicht bei jedem Aufruf neu passiert. */
+    if (url.indexOf('files?q=') !== -1 && url.indexOf('folder') !== -1) {
+      const name = decodeURIComponent(url).match(/name='([^']+)'/);
+      const eltern = decodeURIComponent(url).match(/'([^']+)' in parents/);
+      const treffer = zustand.ordner.filter((f) =>
+        f.name === (name && name[1]) &&
+        (eltern ? f.parents[0] === eltern[1] : true));
+      return antwort(200, { files: treffer.map((f) => ({ id: f.id, name: f.name })) });
+    }
+    if (url.indexOf('files?q=') !== -1) {
       return antwort(200, { files: zustand.datei ? [zustand.datei] : [] });
+    }
+    /* Ordner anlegen: POST auf den gewoehnlichen Endpunkt, kein Upload. */
+    if (url.indexOf('/drive/v3/files?fields=id') !== -1 && e && e.method === 'POST') {
+      const b = JSON.parse(e.body);
+      const neuer = { id: 'ord' + (zustand.ordner.length + 1), name: b.name,
+        parents: b.parents || [] };
+      zustand.ordner.push(neuer);
+      zustand.angelegt.push(b.name);
+      return antwort(200, { id: neuer.id });
+    }
+    /* Verschieben. */
+    if (url.indexOf('addParents=') !== -1 && e && e.method === 'PATCH') {
+      const ziel = decodeURIComponent(url.match(/addParents=([^&]+)/)[1]);
+      const weg = url.match(/removeParents=([^&]+)/);
+      zustand.verschoben.push({ ziel: ziel, weg: weg ? decodeURIComponent(weg[1]) : null });
+      if (zustand.datei) zustand.datei.parents = [ziel];
+      return antwort(200, { id: zustand.datei && zustand.datei.id });
     }
     if (url.indexOf('alt=media') !== -1) {
       return antwort(200, zustand.inhalt === null ? '' : JSON.stringify(zustand.inhalt));
@@ -293,6 +322,89 @@ p('ohne Anmeldung kein Token',
   const still = u.gis._prompts();
   p('stilles Erneuern fragt nicht',
     still.every(x => x === 'none' || x === undefined || x === ''), true);
+}
+
+/* --- Ordner und Umzug --- */
+{
+  /* Erstes Sichern ohne alles: beide Ordner entstehen, die Datei
+     wird gleich darin angelegt. */
+  const { a, dr } = bau({}, {});
+  await a.anmelden();
+  await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] });
+  p('HomeIQ und Daten angelegt', dr.angelegt, ['HomeIQ', 'Daten']);
+  p('nichts verschoben', dr.verschoben.length, 0);
+}
+
+{
+  /* Zweites Sichern in derselben Sitzung: die Ordner sind bekannt,
+     es wird nicht erneut gesucht oder angelegt. */
+  const { a, dr } = bau({}, {});
+  await a.anmelden();
+  await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] });
+  const nachErstem = dr.angelegt.length;
+  await a.sichern({ geaendert: '2026-12-18T11:00:00.000Z', objekte: [] });
+  p('Ordner nur einmal angelegt', dr.angelegt.length, nachErstem);
+}
+
+{
+  /* Der Umzug: eine Datei aus der Wurzel landet in HomeIQ/Daten,
+     und zwar verschoben, nicht kopiert. */
+  const { a, dr } = bau({}, {
+    datei: { id: 'alt1', modifiedTime: '2026-12-01T00:00:00.000Z', parents: ['root'] }
+  });
+  await a.anmelden();
+  await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] });
+  p('genau ein Umzug', dr.verschoben.length, 1);
+  p('aus der Wurzel heraus', dr.verschoben[0].weg, 'root');
+  p('in den Daten-Ordner', dr.verschoben[0].ziel, dr.ordner[1].id);
+  p('keine zweite Datei angelegt', dr.datei.id, 'alt1');
+}
+
+{
+  /* Liegt sie schon richtig, wird nicht noch einmal verschoben. */
+  const { a, dr } = bau({}, {
+    ordner: [{ id: 'ordA', name: 'HomeIQ', parents: [] },
+             { id: 'ordB', name: 'Daten', parents: ['ordA'] }],
+    datei: { id: 'alt1', modifiedTime: '2026-12-01T00:00:00.000Z', parents: ['ordB'] }
+  });
+  await a.anmelden();
+  await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] });
+  p('kein unnoetiger Umzug', dr.verschoben.length, 0);
+  p('vorhandene Ordner genutzt', dr.angelegt.length, 0);
+}
+
+{
+  /* Laden findet die Datei auch nach dem Umzug: die Suche fragt
+     nach dem Namen, nicht nach dem Platz. */
+  const { a } = bau({}, {
+    ordner: [{ id: 'ordA', name: 'HomeIQ', parents: [] },
+             { id: 'ordB', name: 'Daten', parents: ['ordA'] }],
+    datei: { id: 'alt1', modifiedTime: '2026-12-01T00:00:00.000Z', parents: ['ordB'] },
+    inhalt: { schemaVersion: 2, objekte: [{ name: 'Zuhause' }] }
+  });
+  await a.anmelden();
+  const geladen = await a.laden();
+  p('Datei im Ordner gefunden', geladen.objekte[0].name, 'Zuhause');
+}
+
+{
+  /* Scheitert das Anlegen des Ordners, wird trotzdem gesichert.
+     Ordnung ist kein Grund, einen Stand zu verlieren. */
+  const gis = gisAttrappe({});
+  const dr = driveAttrappe({});
+  const echt = dr.fetch;
+  dr.fetch = async (url, e) => {
+    if (url.indexOf('/drive/v3/files?fields=id') !== -1 && e && e.method === 'POST') {
+      return { ok: false, status: 500, json: async () => ({ error: {} }), text: async () => '' };
+    }
+    return echt(url, e);
+  };
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com', google: gis,
+    fetchFn: dr.fetch, sitzung: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  await a.anmelden();
+  p('gesichert trotz Ordnerfehler',
+    await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] }), true);
+  p('Daten sind oben angekommen', dr.uploads, 1);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

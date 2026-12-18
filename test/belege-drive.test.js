@@ -1,0 +1,196 @@
+'use strict';
+
+/**
+ * Prüft den Belegabgleich gegen einen Speicher und ein Drive aus
+ * Attrappen. Beide verhalten sich wie die echten: der Speicher gibt
+ * Einträge mit `inhalt`, Drive kennt seine Dateien über
+ * appProperties.beleg.
+ */
+
+const path = require('path');
+const BD = require(path.join(__dirname, '..', 'public', 'js', 'belege-drive.js'));
+
+let ok = 0, fehler = 0;
+const p = (n, i, s) => {
+  if (JSON.stringify(i) === JSON.stringify(s)) ok++;
+  else { fehler++; console.log('FEHLER: ' + n + '\n  ist:  ' + JSON.stringify(i) +
+    '\n  soll: ' + JSON.stringify(s)); }
+};
+
+/* ---------- Attrappen ---------- */
+
+function speicher(eintraege) {
+  const d = {};
+  (eintraege || []).forEach((e) => { d[e.id] = e; });
+  return {
+    _d: d,
+    liste: () => Promise.resolve(Object.keys(d).map((k) => d[k])),
+    holen: (id) => Promise.resolve(d[id] || null),
+    ablegen: (id, inhalt, a) => {
+      d[id] = Object.assign({ id, inhalt }, a || {});
+      return Promise.resolve({ erfolg: true, id });
+    }
+  };
+}
+
+function driveAttrappe(dateien, fehlerBei) {
+  const liste = (dateien || []).slice();
+  const tat = { hoch: [], runter: [], weg: [] };
+  return {
+    _tat: tat,
+    _liste: liste,
+    belegListe: () => Promise.resolve(liste.slice()),
+    belegSichern: (belegId) => {
+      if (fehlerBei === belegId) return Promise.reject(new Error('Upload ging schief'));
+      tat.hoch.push(belegId);
+      const id = 'dr-' + belegId;
+      liste.push({ driveId: id, beleg: belegId });
+      return Promise.resolve(id);
+    },
+    belegHolen: (driveId) => {
+      tat.runter.push(driveId);
+      return Promise.resolve('inhalt von ' + driveId);
+    },
+    belegEntfernen: (driveId) => {
+      tat.weg.push(driveId);
+      return Promise.resolve(true);
+    }
+  };
+}
+
+function standMit(dokumente) {
+  return {
+    schemaVersion: 2,
+    objekte: [{ id: 'o1', name: 'Zuhause', geraete: [{ id: 'g1', dokumente: dokumente }] }]
+  };
+}
+
+(async () => {
+
+/* ---------- Dokumente einsammeln ---------- */
+{
+  const stand = {
+    objekte: [
+      { geraete: [{ dokumente: [{ id: 'a' }, { id: 'b' }] }, { dokumente: [{ id: 'c' }] }] },
+      { geraete: [{ dokumente: [{ id: 'b' }] }] }   /* dasselbe an zwei Geräten */
+    ]
+  };
+  p('alle Dokumente', BD.dokumenteAus(stand).map((d) => d.id), ['a', 'b', 'c']);
+  p('leerer Stand', BD.dokumenteAus(null), []);
+  p('Objekt ohne Geräte', BD.dokumenteAus({ objekte: [{}] }), []);
+  p('Dokument ohne Kennung zählt nicht',
+    BD.dokumenteAus({ objekte: [{ geraete: [{ dokumente: [{ titel: 'x' }] }] }] }), []);
+}
+
+/* ---------- Der Plan ---------- */
+{
+  const dok = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const pl = BD.plan(dok, ['a', 'b'], [{ driveId: 'dr-b', beleg: 'b' },
+                                       { driveId: 'dr-c', beleg: 'c' }]);
+  p('a muss hoch', pl.hoch.map((d) => d.id), ['a']);
+  p('c muss runter', pl.runter.map((x) => x.dokument.id), ['c']);
+  p('b bleibt in Ruhe', pl.hoch.concat(pl.runter).some((x) =>
+    (x.id || x.dokument.id) === 'b'), false);
+  p('nichts verwaist', pl.verwaist, []);
+  p('nichts wegzuräumen', pl.weg, []);
+}
+
+{
+  /* Eine Datei in Drive, zu der es kein Dokument mehr gibt: das
+     Gerät wurde gelöscht. */
+  const pl = BD.plan([{ id: 'a' }], ['a'],
+    [{ driveId: 'dr-a', beleg: 'a' }, { driveId: 'dr-alt', beleg: 'weg' }]);
+  p('verwaiste Drive-Datei erkannt', pl.weg, ['dr-alt']);
+}
+
+{
+  /* Nirgends vorhanden: wird benannt, nicht stillschweigend
+     verschluckt. */
+  const pl = BD.plan([{ id: 'x' }], [], []);
+  p('verwaistes Dokument benannt', pl.verwaist.map((d) => d.id), ['x']);
+  p('nicht als Download missverstanden', pl.runter.length, 0);
+}
+
+/* ---------- Der Abgleich ---------- */
+{
+  /* Erster Abgleich: alles Lokale geht hoch, die Kennungen landen
+     im Datensatz. */
+  const dok = [{ id: 'a', dateiname: 'rechnung.pdf', mime: 'application/pdf', driveFileId: null }];
+  const stand = standMit(dok);
+  const dr = driveAttrappe([]);
+  const e = await BD.abgleichen({ belege: speicher([{ id: 'a', inhalt: 'PDF' }]),
+    drive: dr, stand: stand });
+  p('einer hochgeladen', e.hochgeladen, 1);
+  p('ohne Fehler', e.fehler, []);
+  p('Kennung im Datensatz', dok[0].driveFileId, 'dr-a');
+  p('Stand muss gespeichert werden', e.standGeaendert, true);
+}
+
+{
+  /* Zweites Gerät: die Datei liegt in Drive, hier nicht. */
+  const dok = [{ id: 'a', dateiname: 'rechnung.pdf', mime: 'application/pdf' }];
+  const stand = standMit(dok);
+  const sp = speicher([]);
+  const e = await BD.abgleichen({ belege: sp,
+    drive: driveAttrappe([{ driveId: 'dr-a', beleg: 'a' }]), stand: stand });
+  p('einer geladen', e.geladen, 1);
+  p('liegt jetzt lokal', sp._d.a.inhalt, 'inhalt von dr-a');
+  p('Dateiname übernommen', sp._d.a.dateiname, 'rechnung.pdf');
+  p('Kennung nachgetragen', dok[0].driveFileId, 'dr-a');
+}
+
+{
+  /* Gerät gelöscht: die Drive-Datei kommt in den Papierkorb. */
+  const stand = standMit([]);
+  const dr = driveAttrappe([{ driveId: 'dr-alt', beleg: 'weg' }]);
+  const e = await BD.abgleichen({ belege: speicher([]), drive: dr, stand: stand });
+  p('in den Papierkorb gelegt', dr._tat.weg, ['dr-alt']);
+  p('gezählt', e.entfernt, 1);
+}
+
+{
+  /* Nichts zu tun heißt: keine einzige Schreibanfrage. */
+  const stand = standMit([{ id: 'a', driveFileId: 'dr-a' }]);
+  const dr = driveAttrappe([{ driveId: 'dr-a', beleg: 'a' }]);
+  const e = await BD.abgleichen({ belege: speicher([{ id: 'a', inhalt: 'x' }]),
+    drive: dr, stand: stand });
+  p('nichts hochgeladen', dr._tat.hoch, []);
+  p('nichts geladen', dr._tat.runter, []);
+  p('nichts entfernt', dr._tat.weg, []);
+  p('Stand unveraendert', e.standGeaendert, false);
+}
+
+{
+  /* Ein Fehlschlag bricht nicht alles ab: der zweite Beleg geht
+     trotzdem hoch. */
+  const stand = standMit([{ id: 'a' }, { id: 'b' }]);
+  const dr = driveAttrappe([], 'a');
+  const e = await BD.abgleichen({
+    belege: speicher([{ id: 'a', inhalt: 'x' }, { id: 'b', inhalt: 'y' }]),
+    drive: dr, stand: stand });
+  p('der zweite kam durch', dr._tat.hoch, ['b']);
+  p('der erste ist als Fehler vermerkt', e.fehler.length, 1);
+  p('und zwar mit Grund', /Upload ging schief/.test(e.fehler[0]), true);
+}
+
+{
+  /* Zwischen Liste und Zugriff verschwunden: kein Absturz, kein
+     falscher Erfolg. */
+  const stand = standMit([{ id: 'a' }]);
+  const sp = speicher([{ id: 'a', inhalt: 'x' }]);
+  sp.holen = () => Promise.resolve(null);
+  const dr = driveAttrappe([]);
+  const e = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('nichts hochgeladen', dr._tat.hoch, []);
+  p('nicht als Erfolg gezaehlt', e.hochgeladen, 0);
+}
+
+{
+  /* Ohne Drive oder Speicher wird nichts versucht. */
+  const e = await BD.abgleichen({ belege: null, drive: null, stand: standMit([]) });
+  p('sauber abgelehnt', e.fehler.length, 1);
+}
+
+console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
+process.exit(fehler ? 1 : 0);
+})();

@@ -457,7 +457,7 @@
       var alt = document.getElementById('driveAuf');
       if (alt) {
         var huelle = document.createElement('span');
-        huelle.innerHTML = window.Menue.driveKnopf(sy.zustand().drive, T);
+        huelle.innerHTML = window.Menue.driveKnopf(sy.zustand().drive, T, driveStand().konto);
         alt.parentNode.replaceChild(huelle.firstChild, alt);
         driveVerdrahten();
       }
@@ -528,6 +528,26 @@
    * Die Reihenfolge ist wichtig: Erst die Anmeldung, dann die
    * Frage. Vorher weiß niemand, ob in Drive überhaupt etwas liegt.
    */
+  /**
+   * Holt die Belege nach und meldet, was dabei herauskam.
+   *
+   * Still im Erfolgsfall: Dass fünf Fotos hochgeladen wurden, ist
+   * keine Nachricht. Gemeldet wird nur, was der Mensch wissen muss –
+   * Dokumente, hinter denen keine Datei mehr steckt.
+   */
+  function belegeNachziehen() {
+    if (!window.App.belegeAbgleichen) return Promise.resolve();
+    return window.App.belegeAbgleichen().then(function (e) {
+      if (e && e.verwaist && e.verwaist.length) {
+        meldung = e.verwaist.length === 1
+          ? 'Zu einem Dokument fehlt die Datei. Sie liegt weder hier noch in Drive.'
+          : 'Zu ' + e.verwaist.length + ' Dokumenten fehlen die Dateien.';
+        zeichnen();
+      }
+      return e;
+    }).catch(function () { /* Der Abgleich der Daten zählt, nicht dieser. */ });
+  }
+
   function driveAnmeldenUndWaehlen() {
     var d = window.App.zustand.drive;
     var sy = window.App.zustand.sync;
@@ -548,6 +568,10 @@
           ? T('drive.leerAufDrive')
           : 'Abgleich eingeschaltet. ' + (r.begruendung || '');
         zeichnen();
+        /* Jetzt erst die Belege: vorher ist nicht entschieden,
+           welcher Datenstand gilt, und damit auch nicht, welche
+           Dokumente es überhaupt gibt. */
+        belegeNachziehen();
       })
       .catch(function (e) {
         meldung = 'Anmeldung fehlgeschlagen: ' + (e && e.message ? e.message : '');
@@ -572,6 +596,7 @@
         meldung = r && r.fehler ? r.fehler
           : 'Übernommen: ' + (r && r.quelle ? r.quelle : wahl);
         zeichnen();
+        belegeNachziehen();
       });
     });
   }
@@ -589,7 +614,13 @@
       zustand: z.drive,
       eingerichtet: !!window.App.zustand.driveArt,
       konto: konto,
-      zuletzt: z.letzterErfolg ? zeitText(z.letzterErfolg) : null
+      zuletzt: z.letzterErfolg ? zeitText(z.letzterErfolg) : null,
+      /* Der Grund wurde bisher mitgeschrieben und nie gezeigt.
+         "Drive fehlgeschlagen" allein ist keine Auskunft: Der
+         Mensch kann nicht unterscheiden, ob das Netz weg war, die
+         Anmeldung abgelaufen ist oder in Drive ein neuerer Stand
+         liegt - und damit auch nicht, was er tun soll. */
+      fehler: z.drive === 'fehler' ? (z.letzterFehler || null) : null
     };
   }
 
@@ -641,9 +672,11 @@
       var sy = window.App.zustand.sync;
       if (!sy) return;
       this.disabled = true;
-      Promise.resolve(sy.sofortSchreiben()).then(function () {
-        driveBlattZeichnen(true);
-      }).catch(function () { driveBlattZeichnen(true); });
+      Promise.resolve(sy.sofortSchreiben())
+        .then(function () { return belegeNachziehen(); })
+        .then(function () {
+          driveBlattZeichnen(true);
+        }).catch(function () { driveBlattZeichnen(true); });
     });
 
     /* Der Umlegschalter im Kopf. Er spiegelt den Zustand und setzt
