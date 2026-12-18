@@ -534,7 +534,9 @@
     if (!d || !sy) return;
 
     Promise.resolve()
-      .then(function () { return d.anmelden ? d.anmelden() : null; })
+      /* Mit Kontoauswahl, aus demselben Grund wie im Menü: Wer zwei
+         Adressen hat, muss wählen können. */
+      .then(function () { return d.anmelden ? d.anmelden(true) : null; })
       .then(function () { return sy.einschalten(); })
       .then(function (r) {
         if (r.fehler) { meldung = r.fehler; zeichnen(); return; }

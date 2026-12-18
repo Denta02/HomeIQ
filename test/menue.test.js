@@ -292,5 +292,42 @@ I.setze('de');
   p('ohne Zahlen ein Fragezeichen', /\?/.test(M.driveWahlHtml({ lokal: {}, fern: {} }, T)), true);
 }
 
+/* ---------- Anmelden heisst: Konto waehlen ---------- */
+
+/* "Konto wechseln" ist aus dem Menue verschwunden, weil dort zu
+   Drive nur An- und Abmelden stehen soll. Dann muss das Anmelden
+   die Auswahl mitbringen - sonst nimmt Google stillschweigend die
+   einzige offene Sitzung, und wer zwei Adressen hat, kommt an die
+   zweite nie heran. */
+{
+  const gerufen = [];
+  const drive = {
+    anmelden: (erzwingen) => { gerufen.push(erzwingen); return Promise.resolve(); },
+    abmelden: () => Promise.resolve(),
+    status: () => ({ angemeldet: false, konto: null }),
+    kannAbmelden: () => true
+  };
+  const m = M.erzeuge({
+    dok: null, t: T, zustand: () => ({ driveArt: 'web', drive: drive }),
+    drive: () => drive, speicher: null, sync: null,
+    melden: () => {}, zeichnen: () => {}
+  });
+  if (m && typeof m.aktion === 'function') {
+    m.aktion('anmelden');
+    p('Anmelden erzwingt die Kontoauswahl', gerufen[0], true);
+  } else {
+    /* Ohne zugaenglichen Griff wenigstens den Quelltext festnageln:
+       Beide Wege muessen true uebergeben. */
+    const quelle = require('fs').readFileSync(
+      require('path').join(__dirname, '..', 'public', 'js', 'menue.js'), 'utf8');
+    p('Anmelden erzwingt die Kontoauswahl',
+      /case 'anmelden':\s*return anmelden\(true\)/.test(quelle), true);
+    p('Kontowechsel ebenso',
+      /case 'kontoWechseln':\s*return anmelden\(true\)/.test(quelle), true);
+    p('und nirgends mehr ohne Auswahl',
+      /return anmelden\(false\)/.test(quelle), false);
+  }
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

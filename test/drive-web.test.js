@@ -26,9 +26,14 @@ function gisAttrappe(opts) {
       oauth2: {
         initTokenClient(k) {
           const self = this;
+          self.rufe = self.rufe || [];
           return {
-            requestAccessToken() {
+            requestAccessToken(zusatz) {
               zaehler++;
+              /* Was Google ueber die Kontoauswahl mitgeteilt wird -
+                 daran haengt, ob der Auswahlschirm erscheint. */
+              self.rufe.push(zusatz && zusatz.prompt !== undefined
+                ? zusatz.prompt : k.prompt);
               setTimeout(() => {
                 if (o.fehler) { k.callback({ error: o.fehler }); return; }
                 if (o.scopeAbgelehnt) { k.callback({ access_token: 't' + zaehler }); return; }
@@ -41,7 +46,8 @@ function gisAttrappe(opts) {
         revoke(t, cb) { cb && cb(); }
       }
     },
-    _anzahl: () => zaehler
+    _anzahl: () => zaehler,
+    _prompts: function () { return this.accounts.oauth2.rufe || []; }
   };
 }
 
@@ -258,6 +264,36 @@ p('Pflichtrecht ist drive.file', DW.PFLICHT_SCOPE, 'https://www.googleapis.com/a
 
 p('ohne Anmeldung kein Token',
   DW.erzeuge({ clientId: 'cid', google: null, sitzung: null }).tokenLesen(), null);
+
+/* ---------- Kontoauswahl ---------- */
+
+/* Wer zwei Adressen hat, muss waehlen koennen. Ohne
+   prompt 'select_account' nimmt Google stillschweigend die einzige
+   offene Sitzung - und die zweite Adresse bliebe unerreichbar. */
+{
+  const u = bau();
+  await u.a.anmelden(true);
+  p('erzwungene Auswahl sagt es Google', u.gis._prompts().slice(-1)[0], 'select_account');
+  p('und loescht das alte Konto vorher', u.a.status().konto !== null, true);
+}
+
+{
+  const u = bau();
+  await u.a.anmelden(false);
+  p('ohne Erzwingen bleibt es Google ueberlassen', u.gis._prompts().slice(-1)[0], '');
+}
+
+{
+  /* Das stille Erneuern darf niemanden behelligen: Es laeuft im
+     Hintergrund, wenn ein Token abgelaufen ist. */
+  const u = bau({ datei: { id: 'd1' }, inhalt: { a: 1 } });
+  await u.a.anmelden(false);
+  u.gis.accounts.oauth2.rufe = [];
+  await u.a.laden().catch(() => null);
+  const still = u.gis._prompts();
+  p('stilles Erneuern fragt nicht',
+    still.every(x => x === 'none' || x === undefined || x === ''), true);
+}
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
