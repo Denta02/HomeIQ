@@ -40,6 +40,12 @@ function hole(port, pfad) {
   p('als JavaScript', modul.kopf['content-type'].indexOf('text/javascript') === 0, true);
   p('kein Raten des Typs', modul.kopf['x-content-type-options'], 'nosniff');
 
+  /* Die Anmeldung laeuft in einem Popup, das sein Ergebnis
+     zurueckmelden muss. Unter 'same-origin' bliebe ein weisses
+     Fenster stehen, das nie zugeht. */
+  p('Popups duerfen zurueckmelden',
+    start.kopf['cross-origin-opener-policy'], 'same-origin-allow-popups');
+
   const akte = await hole(port, '/geraeteakte.html');
   p('zweite Seite erreichbar', akte.status, 200);
 

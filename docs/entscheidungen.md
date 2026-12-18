@@ -1009,3 +1009,30 @@ Daraus folgt für `KI_LOGIN`:
 Bis diese drei Punkte stehen, bleibt `KI_LOGIN` aus. Der Schutz
 gegen fremde Nutzung der Cloud-Run-Adresse ist so lange allein der
 Tageszähler je IP-Adresse.
+
+## COOP: same-origin-allow-popups statt same-origin
+
+Die Anmeldung bei Google laeuft in einem Popup, das der Seite sein
+Ergebnis zurueckmelden muss. Unter `Cross-Origin-Opener-Policy:
+same-origin` steckt der Browser dieses Popup in eine eigene
+Gruppe; der Rueckweg zur oeffnenden Seite ist gekappt. Sichtbar
+wird das als weisses Fenster auf accounts.google.com/gsi/transform,
+das nie zugeht - kein Fehler in der Konsole, kein Abbruch, es
+haengt einfach.
+
+Google schreibt das so vor: ohne `allow-popups` bricht die
+Kommunikation zwischen den Fenstern.
+
+Was wir dabei aufgeben, ist gering: `same-origin-allow-popups`
+haelt weiterhin jedes fremde Fenster davon ab, auf diese Seite
+zuzugreifen. Nur Popups, die die Seite selbst geoeffnet hat,
+duerfen zurueckmelden. Genau das brauchen wir, und nichts
+darueber hinaus. Cross-Origin-Resource-Policy bleibt auf
+`same-origin`.
+
+Die schaerfere Alternative waere `restrict-properties`. Sie
+erlaubt dem Popup nur postMessage und closed statt des vollen
+Zugriffs, ist aber noch nicht ueberall verfuegbar. Wenn die
+Anmeldung steht, laesst sich das nachtraeglich pruefen - vorher
+nicht, weil ein Fehlschlag dann wieder nur als weisses Fenster
+sichtbar waere.
