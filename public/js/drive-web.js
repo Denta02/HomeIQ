@@ -42,6 +42,15 @@ var PFLICHT_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 var SCOPE = 'openid email ' + PFLICHT_SCOPE;
 var DATEINAME = 'homeiq_daten.json';
 
+/* Ordner wie in VehicleIQ: ein Ordner für die App, darunter die
+   Daten und die Belege getrennt. Eine lose Datei in der Wurzel des
+   Drive geht zwischen allem anderen unter, und beim Löschen weiß
+   niemand, was dazugehört. */
+var ORDNER = 'HomeIQ';
+var ORDNER_DATEN = 'Daten';
+var ORDNER_BELEGE = 'Belege';
+var ORDNER_MIME = 'application/vnd.google-apps.folder';
+
 function erzeugeDriveWeb(optionen) {
   var o = optionen || {};
   var clientId = o.clientId || '';
@@ -252,9 +261,75 @@ function erzeugeDriveWeb(optionen) {
   }
 
   /** Neueste Datendatei oder null. Bei Dubletten gewinnt die jüngste. */
+  /* Gefundene Ordner werden für die Sitzung behalten. Jeder Abgleich
+     bräuchte sonst zwei zusätzliche Suchanfragen, nur um an dieselbe
+     Kennung zu kommen. */
+  var ordnerMerk = {};
+
+  function ordnerSuchen(name, elternId) {
+    var q = "mimeType='" + ORDNER_MIME + "' and name='" + name + "' and trashed=false" +
+      (elternId ? " and '" + elternId + "' in parents" : '');
+    return driveHole('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+      '&spaces=drive&fields=' + encodeURIComponent('files(id,name)'))
+      .then(function (a) { return a.json(); })
+      .then(function (r) { return (r && r.files && r.files[0] && r.files[0].id) || null; });
+  }
+
+  function ordnerAnlegen(name, elternId) {
+    var beschreibung = { name: name, mimeType: ORDNER_MIME };
+    if (elternId) beschreibung.parents = [elternId];
+    return driveHole('https://www.googleapis.com/drive/v3/files?fields=id', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(beschreibung)
+    }).then(function (a) { return a.json(); }).then(function (r) { return r && r.id; });
+  }
+
+  /**
+   * Kennung eines Ordners, notfalls neu angelegt.
+   *
+   * Mit `drive.file` sieht die App nur, was sie selbst erstellt hat.
+   * Ein von Hand angelegter Ordner "HomeIQ" ist für sie unsichtbar –
+   * sie legt dann einen zweiten daneben. Das ist unschön, aber die
+   * Alternative wäre ein Recht auf das ganze Drive, und das ist es
+   * nicht wert.
+   */
+  function ordner(name, elternId) {
+    var schluessel = (elternId || '-') + '/' + name;
+    if (ordnerMerk[schluessel]) return Promise.resolve(ordnerMerk[schluessel]);
+    return ordnerSuchen(name, elternId)
+      .then(function (id) { return id || ordnerAnlegen(name, elternId); })
+      .then(function (id) { if (id) ordnerMerk[schluessel] = id; return id; });
+  }
+
+  /** HomeIQ/<unter>, beide Ebenen angelegt, falls nötig. */
+  function unterOrdner(unter) {
+    return ordner(ORDNER, null).then(function (heim) {
+      if (!heim) throw new Error('Ordner "' + ORDNER + '" ließ sich nicht anlegen.');
+      return ordner(unter, heim);
+    });
+  }
+
+  /**
+   * Schiebt eine Datei in den Zielordner, falls sie noch woanders
+   * liegt. Verschoben wird, nicht kopiert: Eine zweite Datei mit
+   * demselben Namen wäre schlimmer als eine am falschen Platz, weil
+   * dann niemand mehr weiß, welche gilt.
+   */
+  function einordnen(datei, zielId) {
+    if (!datei || !zielId) return Promise.resolve(false);
+    var eltern = datei.parents || [];
+    if (eltern.indexOf(zielId) !== -1) return Promise.resolve(false);
+    var weg = eltern.length ? '&removeParents=' + encodeURIComponent(eltern.join(',')) : '';
+    return driveHole('https://www.googleapis.com/drive/v3/files/' + datei.id +
+      '?addParents=' + encodeURIComponent(zielId) + weg + '&fields=id',
+      { method: 'PATCH' })
+      .then(function () { datei.parents = [zielId]; return true; });
+  }
+
   function dateiSuchen() {
     var q = encodeURIComponent("name='" + dateiname + "' and trashed=false");
-    var felder = encodeURIComponent('files(id,modifiedTime,appProperties)');
+    var felder = encodeURIComponent('files(id,modifiedTime,appProperties,parents)');
     return driveHole('https://www.googleapis.com/drive/v3/files?q=' + q +
       '&spaces=drive&orderBy=' + encodeURIComponent('modifiedTime desc') +
       '&fields=' + felder)
@@ -310,7 +385,17 @@ function erzeugeDriveWeb(optionen) {
     var meinStand = (objekt && objekt.geaendert) ? Date.parse(objekt.geaendert) : NaN;
     if (!Number.isFinite(meinStand)) meinStand = jetzt();
 
-    return dateiSuchen().then(function (datei) {
+    /* Der Ordner ist Ordnung, nicht Inhalt. Laesst er sich nicht
+       anlegen, wird trotzdem gesichert – notfalls dort, wo die Datei
+       bisher lag. Ein verlorener Stand waere der groessere Schaden
+       als eine Datei am falschen Platz. */
+    var ordnerOderNichts = unterOrdner(ORDNER_DATEN)
+      .catch(function () { return null; });
+
+    return Promise.all([dateiSuchen(), ordnerOderNichts])
+      .then(function (beides) {
+      var datei = beides[0];
+      var datenId = beides[1];
       /* Ist Drive neuer, wird nicht überschrieben. sync.js sorgt
          normalerweise dafür, dass das nicht vorkommt – aber ein
          zweites Gerät kann dazwischengefunkt haben. */
@@ -325,6 +410,7 @@ function erzeugeDriveWeb(optionen) {
       if (!datei) {
         beschreibung.name = dateiname;
         beschreibung.mimeType = 'application/json';
+        if (datenId) beschreibung.parents = [datenId];
       }
 
       var form = new FormData();
@@ -335,7 +421,11 @@ function erzeugeDriveWeb(optionen) {
         ? 'https://www.googleapis.com/upload/drive/v3/files/' + datei.id + '?uploadType=multipart'
         : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 
-      return driveHole(url, { method: datei ? 'PATCH' : 'POST', body: form });
+      /* Erst der Inhalt, dann der Platz. Andersherum stünde die Datei
+         nach einem Fehlschlag im neuen Ordner mit altem Inhalt – und
+         der Abgleich sähe aus, als wäre er durchgelaufen. */
+      return driveHole(url, { method: datei ? 'PATCH' : 'POST', body: form })
+        .then(function () { return datei ? einordnen(datei, datenId) : false; });
     }).then(function () { return true; });
   }
 
@@ -349,12 +439,16 @@ function erzeugeDriveWeb(optionen) {
     abmelden: abmelden,
     vorhanden: vorhanden,
     fehlerArt: fehlerArt,
+    ordner: ordner,
+    unterOrdner: unterOrdner,
+    einordnen: einordnen,
     dateiStand: dateiStand
   };
 }
 
 var DriveWeb = {
   SCOPE: SCOPE, PFLICHT_SCOPE: PFLICHT_SCOPE, DATEINAME: DATEINAME,
+  ORDNER: ORDNER, ORDNER_DATEN: ORDNER_DATEN, ORDNER_BELEGE: ORDNER_BELEGE,
   erzeuge: erzeugeDriveWeb
 };
 
