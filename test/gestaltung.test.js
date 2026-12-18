@@ -311,5 +311,36 @@ p('app-icon.svg gleich wie logo.svg', ausKachel, ausLogo);
 p('Menü zeichnet dasselbe', ausMenue, ausLogo);
 p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
 
+/* ---------- Die Rechtsseite traegt keine Luecken mehr ---------- */
+
+/* Sie muss der Markenpruefung von Google standhalten und ist die
+   Seite, auf die der Zustimmungsbildschirm verweist. Eine Fassung
+   mit sichtbaren Platzhaltern darf nicht versehentlich live gehen. */
+{
+  const recht = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'recht.html'), 'utf8');
+  p('keine Platzhalter', /class="luecke"/.test(recht), false);
+  p('kein Warnkasten mehr', /warnkasten/.test(recht), false);
+  p('kein "ergaenzen" uebrig', /ergänzen<\/span>|ergänzen"/.test(recht), false);
+
+  /* Die drei Teile, die Google und das Gesetz erwarten. */
+  p('Datenschutz da', /id="datenschutz"/.test(recht), true);
+  p('Nutzungsbedingungen da', /id="nutzung"/.test(recht), true);
+  p('Impressum da', /id="impressum"/.test(recht), true);
+
+  /* Inhalte, ohne die die Seite ihren Zweck verfehlt. */
+  p('Verantwortlicher benannt', /Brandl IT-Service/.test(recht), true);
+  p('Anschrift da', /84435 Lengdorf/.test(recht), true);
+  p('Kontakt da', /mailto:/.test(recht), true);
+  p('Aufsichtsbehoerde genannt', /Landesamt für\s+Datenschutzaufsicht/.test(recht), true);
+  p('Scope benannt', /drive\.file/.test(recht), true);
+  p('KI-Verarbeitung benannt', /Vertex AI/.test(recht), true);
+  /* Was HomeIQ nicht tut, darf auch nicht drinstehen - abgeschrieben
+     aus VehicleIQ waere genau das passiert. */
+  p('keine Werbung behauptet', /AdMob/.test(recht), false);
+  p('kein OBD behauptet', /OBD/.test(recht), false);
+  p('keine Pro-Version behauptet', /Pro-Version/.test(recht), false);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
