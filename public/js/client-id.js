@@ -11,4 +11,4 @@
  * sollen – siehe die Content-Security-Policy in server.js.
  */
 
-window.HOMEIQ_CLIENT_ID = '';
+window.HOMEIQ_CLIENT_ID = '258276716536-jujtt2lbdikgnvvkh1lc3qoec24rai86.apps.googleusercontent.com';
