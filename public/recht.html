@@ -29,18 +29,10 @@
   .rtext ul { padding-left: 20px; }
   .rtext a { color: var(--akzent); }
 
-  /* Platzhalter sollen weh tun, solange sie drin stehen. Eine
-     Fassung mit sichtbaren Lücken geht nicht versehentlich live. */
-  .luecke {
-    display: inline-block; font-family: var(--mono); font-size: 13px;
-    color: var(--rot); background: var(--rot-t);
-    border-radius: 5px; padding: 1px 7px;
+  .rtext code {
+    font-family: var(--mono); font-size: 13px;
+    background: var(--flaeche); border-radius: 4px; padding: 1px 5px;
   }
-  .warnkasten {
-    background: var(--rot-t); border-left: 4px solid var(--rot);
-    border-radius: 12px; padding: 16px 18px; margin: 18px 0 8px;
-  }
-  .warnkasten p { color: var(--rot); margin: 0; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -48,74 +40,275 @@
   <div id="kopf"></div>
 
   <div class="rtext">
-    <div class="warnkasten">
-      <p><b>Noch nicht veröffentlichungsfähig.</b> Die rot markierten Stellen
-      müssen vor der Veröffentlichung ausgefüllt und die Texte von jemandem
-      geprüft werden, der dafür haftet. Dieses Gerüst ist keine Rechtsberatung.</p>
-    </div>
-
     <h1>Rechtliches</h1>
-    <p>Datenschutz, Nutzungsbedingungen und Impressum zu HomeIQ.</p>
+    <p class="fussnote">HomeIQ · Stand: Dezember 2026 ·
+      <a href="#datenschutz">Datenschutz</a> ·
+      <a href="#nutzung">Nutzungsbedingungen</a> ·
+      <a href="#impressum">Impressum</a></p>
 
-    <h2 id="datenschutz">Datenschutz</h2>
+    <h2 id="datenschutz">Datenschutzerklärung</h2>
 
-    <h3>Wer verarbeitet die Daten</h3>
-    <p>Verantwortlich im Sinne der DSGVO ist <span class="luecke">Name</span>,
-      <span class="luecke">Anschrift</span>,
-      <span class="luecke">E-Mail</span>.</p>
+    <h3>1. Verantwortlicher</h3>
+    <p>Brandl IT-Service<br>
+      Inhaber: Dennis Brandl<br>
+      Brückenstr. 3<br>
+      84435 Lengdorf<br>
+      Deutschland<br>
+      E-Mail: <a href="mailto:dennisbrandl89@gmail.com">dennisbrandl89@gmail.com</a></p>
 
-    <h3>Was die App speichert und wo</h3>
-    <p>HomeIQ speichert die erfassten Geräte, Fristen, Wartungen, Störungen,
-      Lieferungen und hochgeladenen Belege im Speicher des Geräts, auf dem die
-      App läuft. Diese Daten werden nicht an einen Server des Anbieters
-      übertragen.</p>
+    <h3>2. Allgemeines</h3>
+    <p>Diese Erklärung informiert darüber, welche Daten HomeIQ verarbeitet und zu
+      welchem Zweck. Sie gilt für die Webversion und für die Android-App.</p>
+    <p>Die Nutzung erfolgt grundsätzlich lokal auf deinem Gerät. Ein Konto oder
+      eine Anmeldung ist nicht erforderlich; ohne Anmeldung verlassen deine Daten
+      das Gerät nicht. HomeIQ zeigt keine Werbung und bindet keine
+      Analysedienste ein.</p>
+    <p>Zusätzliche Verarbeitungen entstehen erst, wenn du dich mit einem
+      Google-Konto anmeldest oder eine der KI-Funktionen ausdrücklich auslöst.</p>
+
+    <h3>3. Welche Daten werden verarbeitet?</h3>
+
+    <h3>a) Haushalts- und Gerätedaten</h3>
+    <p>Mit HomeIQ kannst du speichern:</p>
     <ul>
-      <li>Gerätedaten und Fristen liegen im lokalen Speicher des Browsers
-        beziehungsweise der App.</li>
-      <li>Hochgeladene Dateien – Rechnungen, Handbücher – liegen in einer
-        lokalen Datenbank auf demselben Gerät.</li>
-      <li>Wird der Abgleich mit Google Drive eingeschaltet, legt HomeIQ eine
-        Datei im Drive-Konto der Nutzerin oder des Nutzers ab. Diese Datei
-        liegt in deren eigenem Konto; der Anbieter hat darauf keinen Zugriff.</li>
+      <li>Haushalte und Objekte (Name, Art, Adresse, Baujahr, Nutzung)</li>
+      <li>Geräte (Name, Kategorie, Standort, Hersteller, Modell, Serien- und
+        weitere Gerätenummern, Notizen)</li>
+      <li>Kaufangaben (Datum der Übergabe und des Vertragsschlusses, Verkäufer,
+        Preis, Art des Kaufs)</li>
+      <li>Gewährleistungs- und Garantieansprüche mit Fristen</li>
+      <li>Wartungsaufgaben, Störungsmeldungen und Lieferungen</li>
+      <li>Verbrauchswerte für Brennstoffe</li>
+      <li>Belege und Dokumente, die du anhängst (Fotos oder PDF-Dateien), sowie
+        Verweise auf Handbücher</li>
+    </ul>
+    <p>Diese Daten werden standardmäßig ausschließlich lokal gespeichert – im
+      Speicher des Browsers beziehungsweise der App. Ein Zugriff durch uns findet
+      nicht statt.</p>
+
+    <h3>b) Kamera und Dateiauswahl</h3>
+    <p>Für das Scannen von Rechnungen und Typenschildern öffnet HomeIQ die
+      Dateiauswahl deines Geräts; auf dem Telefon kannst du dort direkt die Kamera
+      wählen. Das geschieht nur, wenn du eine Scan-Funktion aktiv startest.</p>
+    <p>Ein so gewähltes Foto wird zur Texterkennung übertragen (siehe Punkt&nbsp;d).
+      Gespeichert wird es nur, wenn es als Beleg am Gerät hängen bleibt – dann
+      lokal und, bei eingeschaltetem Abgleich, zusätzlich in deinem Google Drive.</p>
+
+    <h3>c) Google-Drive-Abgleich</h3>
+    <p>HomeIQ bietet optional einen Abgleich über Google Drive an. Wenn du ihn
+      einschaltest:</p>
+    <ul>
+      <li>erfolgt die Anmeldung über dein Google-Konto</li>
+      <li>werden deine Haushalts- und Gerätedaten als Datei in deinem Google Drive
+        gespeichert</li>
+      <li>werden angehängte Belege und Dokumente als einzelne Dateien dort
+        gespeichert</li>
+      <li>verarbeitet Google die Daten eigenverantwortlich nach seinen eigenen
+        Datenschutzbestimmungen</li>
+    </ul>
+    <p>HomeIQ verwendet ausschließlich die Berechtigung
+      <code>drive.file</code>. Damit besteht Zugriff nur auf Dateien, die die App
+      selbst erstellt hat – nicht auf deine übrigen Drive-Inhalte. Der Abgleich
+      wird erst nach ausdrücklicher Bestätigung eingeschaltet und kann jederzeit
+      beendet werden.</p>
+
+    <h3>d) KI-Funktionen</h3>
+    <p>Drei Funktionen übermitteln Daten an Google Cloud Vertex AI, und nur, wenn
+      du sie auslöst:</p>
+    <ul>
+      <li><b>Rechnung scannen:</b> Das gewählte Foto oder PDF wird übertragen, um
+        Gerätedaten, Kaufdatum, Verkäufer und Preis auszulesen.</li>
+      <li><b>Typenschild lesen:</b> Das gewählte Foto wird übertragen, um
+        Hersteller, Modell und Gerätenummern auszulesen.</li>
+      <li><b>Handbuch suchen:</b> Hersteller, Modell und vorhandene Gerätenummern
+        werden übertragen. Für diese Funktion führt Google zusätzlich eine
+        Websuche durch. Anschließend ruft unser Server die gefundenen Adressen
+        einmal auf, um zu prüfen, ob sie erreichbar sind und ob dort eine
+        PDF-Datei oder eine Seite liegt.</li>
+    </ul>
+    <p>Die Verarbeitung findet in der Europäischen Union statt. Übertragene Fotos
+      und Angaben werden von uns nicht gespeichert; das Ergebnis wird dir zur
+      Übernahme vorgeschlagen und erst durch dein Zutun in deine Daten
+      übernommen.</p>
+    <p>Um Missbrauch zu begrenzen, zählt unser Server die Anfragen je
+      IP-Adresse und Tag. Dieser Zähler steht nur im Arbeitsspeicher und ist mit
+      dem nächsten Neustart des Dienstes verschwunden.</p>
+
+    <h3>e) Google-Anmeldedienste (Webversion)</h3>
+    <p>Für die Anmeldung bindet die Webversion die Google Identity Services ein.
+      Dabei werden technisch bedingt deine IP-Adresse und Angaben zu deinem
+      Browser an Google übermittelt. Ohne Anmeldung wird dieser Dienst zwar
+      geladen, aber nicht genutzt.</p>
+
+    <h3>f) Speicherung auf dem Endgerät</h3>
+    <p>HomeIQ legt Daten im lokalen Speicher des Browsers ab
+      (<code>localStorage</code>) und Belege in der lokalen Datenbank
+      (<code>IndexedDB</code>). Es handelt sich um technisch erforderliche
+      Speicherung für die angeforderte Funktion; Tracking findet nicht statt.</p>
+
+    <h3>4. Rechtsgrundlagen</h3>
+    <ul>
+      <li>Lokale Speicherung der Haushalts- und Gerätedaten – Art.&nbsp;6 Abs.&nbsp;1
+        lit.&nbsp;b DSGVO (Bereitstellung der App)</li>
+      <li>Speicherung im lokalen Gerätespeicher – §&nbsp;25 Abs.&nbsp;2 Nr.&nbsp;2
+        TDDDG (technisch erforderlich)</li>
+      <li>Google-Drive-Abgleich – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO
+        (Einwilligung)</li>
+      <li>KI-Funktionen – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO (Einwilligung)</li>
+      <li>Zähler zur Missbrauchsbegrenzung – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO
+        (Betrieb und Sicherheit)</li>
+      <li>Server-Logfiles und IP-Adressen – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO
+        (Betrieb und Sicherheit)</li>
+    </ul>
+    <p>Erteilte Einwilligungen kannst du jederzeit mit Wirkung für die Zukunft
+      widerrufen, indem du die betreffende Funktion nicht weiter nutzt
+      beziehungsweise den Abgleich ausschaltest. Die Rechtmäßigkeit der bis dahin
+      erfolgten Verarbeitung bleibt unberührt.</p>
+
+    <h3>5. Weitergabe an Dritte</h3>
+    <p>Es erfolgt keine Weitergabe personenbezogener Daten an Dritte, außer:</p>
+    <ul>
+      <li>soweit dies technisch für den Google-Drive-Abgleich erforderlich ist</li>
+      <li>soweit dies für die KI-Funktionen erforderlich ist (Übermittlung an
+        Google Cloud Vertex AI, nur bei aktiver Nutzung, siehe Punkt&nbsp;d)</li>
+      <li>bei der Handbuchsuche gegenüber der Internetseite, deren Adresse
+        gefunden wurde: Unser Server ruft sie einmal auf, um sie zu prüfen</li>
+      <li>oder wenn eine gesetzliche Verpflichtung besteht</li>
+    </ul>
+    <p>Ein Verkauf personenbezogener Daten findet nicht statt.</p>
+
+    <h3>6. Datenübermittlung in Drittländer</h3>
+    <p>Die Anfragen an Google Cloud Vertex AI werden in der Europäischen Union
+      verarbeitet; eine Übermittlung in ein Drittland ist dafür nicht vorgesehen.
+      Soweit Google im Rahmen seiner Dienste dennoch Unterauftragsverarbeiter
+      außerhalb der EU einsetzt, gilt: Google&nbsp;LLC ist nach dem EU-US Data
+      Privacy Framework zertifiziert, es liegt also ein Angemessenheitsbeschluss
+      der Europäischen Kommission vor. Die Zertifizierung ist einsehbar unter
+      <a href="https://www.dataprivacyframework.gov/" rel="noopener noreferrer"
+      target="_blank">dataprivacyframework.gov</a>.</p>
+
+    <h3>7. Berechtigungen</h3>
+    <ul>
+      <li><b>Kamera beziehungsweise Dateiauswahl</b> – Aufnahme oder Auswahl von
+        Fotos für die Scan-Funktionen und für Belege</li>
+      <li><b>Internet</b> – Abgleich mit Google Drive und KI-Funktionen</li>
     </ul>
 
-    <h3>Google Drive</h3>
-    <p>Der Abgleich ist freiwillig und standardmäßig aus. Wird er eingeschaltet,
-      fragt Google nach der Erlaubnis für den Zugriff. HomeIQ fordert dabei nur
-      die Berechtigungen an, die es für die eigene Datei braucht. Die Anmeldung
-      lässt sich jederzeit über das Menü beenden; dabei wird der Zugriff
-      zurückgezogen. Für die Verarbeitung im Google-Konto gilt die
-      Datenschutzerklärung von Google.</p>
+    <h3>8. Datensicherheit</h3>
+    <p>Es werden angemessene technische und organisatorische Maßnahmen
+      eingesetzt, um Daten vor Verlust und unbefugtem Zugriff zu schützen. Die
+      Verbindung zu unserem Server erfolgt ausschließlich verschlüsselt über
+      HTTPS. Dabei werden technisch bedingt IP-Adressen verarbeitet und
+      gegebenenfalls kurzzeitig in Server-Logs gespeichert (Art.&nbsp;6 Abs.&nbsp;1
+      lit.&nbsp;f DSGVO).</p>
 
-    <h3>Rechtsgrundlage, Dauer, Rechte</h3>
-    <p><span class="luecke">Rechtsgrundlage ergänzen</span> ·
-      <span class="luecke">Speicherdauer ergänzen</span> ·
-      <span class="luecke">Hinweis auf Auskunft, Berichtigung, Löschung,
-      Widerspruch und Beschwerderecht ergänzen</span></p>
-    <p>Alle lokal gespeicherten Daten lassen sich in der App über
-      <i>Menü → Konto löschen</i> entfernen.</p>
+    <h3>9. Speicherung und Löschung</h3>
+    <p>Deine lokal gespeicherten Daten kannst du jederzeit selbst löschen:</p>
+    <ul>
+      <li>in der App unter „Daten zurücksetzen"</li>
+      <li>durch Löschen der App beziehungsweise der Browserdaten</li>
+      <li>oder durch Entfernen der von HomeIQ angelegten Dateien aus deinem
+        Google Drive</li>
+    </ul>
+    <p>Server-Logfiles werden nach kurzer Zeit automatisch gelöscht. Darüber
+      hinaus speichern wir keine personenbezogenen Daten auf unseren Servern.</p>
 
-    <h3>Server und Zugriffsdaten</h3>
-    <p><span class="luecke">Angaben zum Hosting und zu Server-Logdateien
-      ergänzen</span></p>
+    <h3>10. Deine Rechte</h3>
+    <p>Du hast im Rahmen der geltenden Datenschutzgesetze insbesondere das Recht
+      auf Auskunft (Art.&nbsp;15 DSGVO), Berichtigung (Art.&nbsp;16), Löschung
+      (Art.&nbsp;17), Einschränkung der Verarbeitung (Art.&nbsp;18),
+      Datenübertragbarkeit (Art.&nbsp;20), Widerspruch (Art.&nbsp;21) und Widerruf
+      einer erteilten Einwilligung (Art.&nbsp;7 Abs.&nbsp;3).</p>
+    <p>Darüber hinaus besteht das Recht, sich bei einer Aufsichtsbehörde zu
+      beschweren (Art.&nbsp;77 DSGVO). Zuständig ist das Bayerische Landesamt für
+      Datenschutzaufsicht, Promenade 18, 91522 Ansbach.</p>
+    <p>Eine automatisierte Entscheidungsfindung mit rechtlicher Wirkung oder ein
+      Profiling im Sinne des Art.&nbsp;22 DSGVO findet nicht statt. Die
+      KI-Funktionen erzeugen ausschließlich unverbindliche Vorschläge, die du vor
+      der Übernahme prüfen solltest.</p>
+    <p>HomeIQ richtet sich nicht an Kinder. Wir erheben nicht wissentlich Daten
+      von Personen unter 16 Jahren.</p>
+
+    <h3>11. Änderungen dieser Erklärung</h3>
+    <p>Wird HomeIQ um Funktionen erweitert, die weitere Daten verarbeiten, wird
+      diese Erklärung entsprechend angepasst. Maßgeblich ist die jeweils hier
+      veröffentlichte Fassung.</p>
 
     <h2 id="nutzung">Nutzungsbedingungen</h2>
-    <p><span class="luecke">Nutzungsbedingungen ergänzen</span></p>
-    <p>Unabhängig davon gilt für die angezeigten Fristen: Alle Angaben zu
-      Gewährleistung, Garantie, Wartungsintervallen und gesetzlichen Pflichten
-      sind Orientierungswerte und ersetzen keine Rechtsberatung. Maßgeblich sind
-      die Belege, die vertraglichen Vereinbarungen und die jeweils geltende
-      Fassung der Gesetze und Normen. Einzelne Einträge im Wartungskatalog sind
-      noch nicht abschließend geprüft.</p>
+
+    <h3>1. Geltungsbereich</h3>
+    <p>Diese Bedingungen gelten für die Nutzung von HomeIQ als Webanwendung und
+      als Android-App, angeboten von Brandl IT-Service, Inhaber Dennis Brandl.</p>
+
+    <h3>2. Was HomeIQ ist</h3>
+    <p>HomeIQ hilft dir dabei, Geräte im Haushalt zu erfassen und Fristen im Blick
+      zu behalten – Gewährleistung, Garantie, Wartung. Die Nutzung ist kostenlos.</p>
+
+    <h3>3. Keine Rechtsberatung</h3>
+    <p>HomeIQ berechnet Fristen anhand der von dir eingegebenen Daten und
+      allgemeiner gesetzlicher Regeln. Diese Angaben sind Hinweise zur
+      Orientierung und <b>keine Rechtsberatung</b>. Ob ein Anspruch tatsächlich
+      besteht und bis wann er geltend gemacht werden kann, hängt vom Einzelfall
+      ab. Im Zweifel wende dich an eine Rechtsanwältin oder einen Rechtsanwalt
+      oder an eine Verbraucherzentrale.</p>
+
+    <h3>4. KI-Funktionen</h3>
+    <p>Die Scan- und Suchfunktionen erzeugen Vorschläge. Sie können Werte falsch
+      lesen oder ein unpassendes Handbuch finden. Prüfe sie, bevor du sie
+      übernimmst. Für Schäden, die aus ungeprüft übernommenen Vorschlägen
+      entstehen, wird keine Haftung übernommen.</p>
+
+    <h3>5. Deine Daten, deine Verantwortung</h3>
+    <p>Deine Daten liegen auf deinem Gerät und – wenn du den Abgleich
+      einschaltest – in deinem Google Drive. Für die Sicherung bist du selbst
+      verantwortlich. Geht das Gerät verloren oder löschst du die Browserdaten,
+      sind nicht abgeglichene Daten verloren; wir können sie nicht
+      wiederherstellen, weil wir sie nicht haben.</p>
+
+    <h3>6. Verfügbarkeit</h3>
+    <p>HomeIQ wird ohne Zusicherung einer bestimmten Verfügbarkeit angeboten. Der
+      Betrieb kann jederzeit eingestellt oder geändert werden. Die lokal
+      gespeicherten Daten bleiben davon unberührt und lassen sich exportieren.</p>
+
+    <h3>7. Haftung</h3>
+    <p>Für Vorsatz und grobe Fahrlässigkeit sowie bei Verletzung von Leben,
+      Körper oder Gesundheit wird nach den gesetzlichen Vorschriften gehaftet.
+      Im Übrigen ist die Haftung auf die Verletzung wesentlicher Vertragspflichten
+      beschränkt und der Höhe nach auf den vertragstypischen, vorhersehbaren
+      Schaden begrenzt.</p>
+
+    <h3>8. Änderungen</h3>
+    <p>Diese Bedingungen können angepasst werden, wenn sich der Funktionsumfang
+      ändert. Maßgeblich ist die jeweils hier veröffentlichte Fassung.</p>
+
+    <h3>9. Anwendbares Recht</h3>
+    <p>Es gilt das Recht der Bundesrepublik Deutschland. Zwingende
+      Verbraucherschutzvorschriften des Staates, in dem du deinen gewöhnlichen
+      Aufenthalt hast, bleiben unberührt.</p>
 
     <h2 id="impressum">Impressum</h2>
-    <p>Angaben gemäß § 5 DDG:</p>
-    <p><span class="luecke">Name</span><br>
-      <span class="luecke">Anschrift</span><br>
-      <span class="luecke">E-Mail</span><br>
-      <span class="luecke">Telefon, falls vorhanden</span><br>
-      <span class="luecke">Umsatzsteuer-ID, falls vorhanden</span></p>
-    <p>Verantwortlich für den Inhalt: <span class="luecke">Name</span></p>
+
+    <h3>Angaben gemäß § 5 DDG</h3>
+    <p>Brandl IT-Service<br>
+      Inhaber: Dennis Brandl<br>
+      Brückenstr. 3<br>
+      84435 Lengdorf<br>
+      Deutschland</p>
+
+    <h3>Kontakt</h3>
+    <p>E-Mail: <a href="mailto:dennisbrandl89@gmail.com">dennisbrandl89@gmail.com</a></p>
+
+    <h3>Verantwortlich für den Inhalt</h3>
+    <p>Dennis Brandl, Anschrift wie oben</p>
+
+    <h3>Haftungsausschluss</h3>
+    <p>Die Inhalte dieser App wurden mit größtmöglicher Sorgfalt erstellt. Für
+      die Richtigkeit, Vollständigkeit und Aktualität der Inhalte kann jedoch
+      keine Gewähr übernommen werden.</p>
+
+    <h3>Verbraucherstreitbeilegung</h3>
+    <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren
+      vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
 
     <p class="fussnote"><a href="index.html">Zurück zur Übersicht</a></p>
   </div>
