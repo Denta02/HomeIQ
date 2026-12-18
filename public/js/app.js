@@ -316,8 +316,45 @@
     return teile.join(' · ');
   }
 
+  /**
+   * Gleicht die Belege mit Drive ab.
+   *
+   * Die Gerätedaten gehen als eine JSON-Datei nach Drive, die
+   * Belege einzeln in HomeIQ/Belege. Dieser Abgleich holt, was
+   * fehlt, und räumt weg, was zu keinem Dokument mehr gehört.
+   *
+   * Nicht Teil von sync.js: Dort geht es um zwei Stände derselben
+   * Datei und um die Frage, welcher gilt. Ein Beleg wird nie
+   * geändert, nur angelegt oder gelöscht – da gibt es nichts zu
+   * entscheiden, nur abzugleichen.
+   *
+   * Wird nichts verändert, kostet der Aufruf eine Abfrage und
+   * sonst nichts. Darum ist er gefahrlos mehrfach aufrufbar.
+   */
+  function belegeAbgleichen() {
+    var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [], fehler: [] };
+    if (!window.BelegeDrive) return Promise.resolve(leer);
+    if (!zustand.belege || !zustand.drive || !zustand.bestand) return Promise.resolve(leer);
+    if (!zustand.drive.belegListe) return Promise.resolve(leer);   /* Android kann das noch nicht */
+
+    var st = zustand.drive.status && zustand.drive.status();
+    if (!st || !st.angemeldet) return Promise.resolve(leer);
+
+    return window.BelegeDrive.abgleichen({
+      belege: zustand.belege,
+      drive: zustand.drive,
+      stand: zustand.bestand
+    }).then(function (e) {
+      /* Die Drive-Kennungen stehen jetzt im Datensatz. Sie gehören
+         gespeichert, sonst sucht das nächste Gerät von vorn. */
+      if (e.standGeaendert) return speichern().then(function () { return e; });
+      return e;
+    });
+  }
+
   window.App = {
     starten: starten,
+    belegeAbgleichen: belegeAbgleichen,
     haushalte: haushalte,
     haushaltWechseln: haushaltWechseln,
     haushaltAnlegen: haushaltAnlegen,

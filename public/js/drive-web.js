@@ -327,6 +327,92 @@ function erzeugeDriveWeb(optionen) {
       .then(function () { datei.parents = [zielId]; return true; });
   }
 
+  /* ---------------- Belege ----------------
+     Einzelne Dateien in HomeIQ/Belege. Zugeordnet werden sie ueber
+     appProperties.beleg – der Dateiname taugt nicht dafuer: Zwei
+     Rechnungen heissen schnell beide "rechnung.pdf", und der Mensch
+     darf sie in Drive auch umbenennen, ohne dass die Zuordnung
+     verlorengeht. */
+
+  function belegListe() {
+    return unterOrdner(ORDNER_BELEGE).then(function (ordnerId) {
+      var q = "'" + ordnerId + "' in parents and trashed=false";
+      return driveHole('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+        '&spaces=drive&pageSize=1000&fields=' +
+        encodeURIComponent('files(id,name,appProperties,size)'))
+        .then(function (a) { return a.json(); })
+        .then(function (r) {
+          return ((r && r.files) || []).map(function (f) {
+            return {
+              driveId: f.id,
+              beleg: (f.appProperties && f.appProperties.beleg) || null,
+              name: f.name,
+              groesseBytes: Number(f.size) || 0
+            };
+          });
+        });
+    });
+  }
+
+  function belegSuchen(belegId) {
+    var q = "appProperties has { key='beleg' and value='" + belegId + "' } and trashed=false";
+    return driveHole('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+      '&spaces=drive&fields=' + encodeURIComponent('files(id)'))
+      .then(function (a) { return a.json(); })
+      .then(function (r) { return (r && r.files && r.files[0] && r.files[0].id) || null; });
+  }
+
+  /** Legt einen Beleg ab oder ersetzt ihn. Gibt die Drive-Kennung. */
+  function belegSichern(belegId, inhalt, angaben) {
+    var a = angaben || {};
+    var mime = a.mime || (inhalt && inhalt.type) || 'application/octet-stream';
+
+    return Promise.all([belegSuchen(belegId), unterOrdner(ORDNER_BELEGE)])
+      .then(function (beides) {
+        var vorhanden = beides[0];
+        var ordnerId = beides[1];
+
+        var beschreibung = { appProperties: { beleg: String(belegId) } };
+        if (!vorhanden) {
+          beschreibung.name = a.dateiname || String(belegId);
+          beschreibung.mimeType = mime;
+          if (ordnerId) beschreibung.parents = [ordnerId];
+        }
+
+        var form = new FormData();
+        form.append('metadata',
+          new Blob([JSON.stringify(beschreibung)], { type: 'application/json' }));
+        form.append('file', inhalt instanceof Blob ? inhalt : new Blob([inhalt], { type: mime }));
+
+        var url = vorhanden
+          ? 'https://www.googleapis.com/upload/drive/v3/files/' + vorhanden +
+            '?uploadType=multipart&fields=id'
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+
+        return driveHole(url, { method: vorhanden ? 'PATCH' : 'POST', body: form })
+          .then(function (antwort) { return antwort.json(); })
+          .then(function (r) { return (r && r.id) || vorhanden; });
+      });
+  }
+
+  function belegHolen(driveId) {
+    return driveHole('https://www.googleapis.com/drive/v3/files/' + driveId + '?alt=media')
+      .then(function (a) { return a.blob ? a.blob() : a.text(); });
+  }
+
+  /**
+   * In den Papierkorb, nicht endgueltig loeschen. Loescht jemand ein
+   * Geraet versehentlich, sind die Rechnungen dreissig Tage lang in
+   * Drive zurueckholbar. Endgueltig waere endgueltig.
+   */
+  function belegEntfernen(driveId) {
+    return driveHole('https://www.googleapis.com/drive/v3/files/' + driveId + '?fields=id', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trashed: true })
+    }).then(function () { return true; });
+  }
+
   function dateiSuchen() {
     var q = encodeURIComponent("name='" + dateiname + "' and trashed=false");
     var felder = encodeURIComponent('files(id,modifiedTime,appProperties,parents)');
@@ -442,6 +528,11 @@ function erzeugeDriveWeb(optionen) {
     ordner: ordner,
     unterOrdner: unterOrdner,
     einordnen: einordnen,
+    belegListe: belegListe,
+    belegSuchen: belegSuchen,
+    belegSichern: belegSichern,
+    belegHolen: belegHolen,
+    belegEntfernen: belegEntfernen,
     dateiStand: dateiStand
   };
 }

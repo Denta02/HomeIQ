@@ -1,0 +1,219 @@
+'use strict';
+
+/**
+ * HomeIQ – Belege zwischen Gerät und Drive abgleichen
+ * ==================================================================
+ *
+ * Die Gerätedaten liegen als eine JSON-Datei in Drive. Die Belege
+ * nicht: Fotos und PDF-Dateien gehören nicht in ein JSON, das bei
+ * jeder Änderung vollständig neu hochgeladen wird. Sie liegen
+ * deshalb einzeln in HomeIQ/Belege.
+ *
+ * Die Verbindung zwischen beiden Welten ist die Kennung des
+ * Dokuments. Sie steht
+ *   - im Datensatz des Geräts  (dokumente[].id)
+ *   - als Schlüssel in der IndexedDB
+ *   - in Drive unter appProperties.beleg
+ *
+ * Darum kann jede Seite jederzeit sagen, was ihr fehlt, ohne eine
+ * Liste mitzuführen, die veralten könnte.
+ *
+ * Was dieses Modul NICHT tut: es entscheidet nichts über den
+ * Inhalt. Welche Datei gilt, steht nicht zur Debatte – ein Beleg
+ * wird nie geändert, nur angelegt oder gelöscht. Deshalb gibt es
+ * hier auch keinen Konflikt zweier Stände wie bei den Daten.
+ */
+
+/**
+ * Sammelt alle Dokumente aus einem Datenstand.
+ *
+ * Rückgabe: [{ id, driveFileId, dateiname, mime }]
+ *
+ * Doppelte Kennungen kommen vor, wenn dasselbe Dokument an zwei
+ * Geräten hängt. Es wird nur einmal zurückgegeben, sonst würde es
+ * auch zweimal hochgeladen.
+ */
+function dokumenteAus(stand) {
+  var gesehen = {};
+  var raus = [];
+  var objekte = (stand && stand.objekte) || [];
+
+  objekte.forEach(function (o) {
+    ((o && o.geraete) || []).forEach(function (g) {
+      ((g && g.dokumente) || []).forEach(function (d) {
+        if (!d || !d.id || gesehen[d.id]) return;
+        gesehen[d.id] = true;
+        raus.push(d);
+      });
+    });
+  });
+  return raus;
+}
+
+/**
+ * Was zu tun ist.
+ *
+ * `dokumente`  die Dokumenteinträge aus dem Datenstand
+ * `lokaleIds`  Kennungen der Dateien, die auf diesem Gerät liegen
+ * `fern`       [{ driveId, beleg }] – was in HomeIQ/Belege liegt
+ *
+ * Rückgabe: { hoch, runter, weg, verwaist }
+ *   hoch      Dokumente, deren Datei hier liegt und in Drive fehlt
+ *   runter    Dokumente, deren Datei in Drive liegt und hier fehlt
+ *   weg       Drive-Kennungen ohne Dokument – kommen in den Papierkorb
+ *   verwaist  Dokumente, deren Datei nirgends liegt
+ *
+ * `verwaist` wird nicht behandelt, sondern nur benannt. Die Datei
+ * ist weg; das stillschweigend zu verschlucken hieße, dem Menschen
+ * ein Dokument anzuzeigen, hinter dem nichts steckt.
+ */
+function plan(dokumente, lokaleIds, fern) {
+  var hier = {};
+  (lokaleIds || []).forEach(function (id) { hier[id] = true; });
+
+  var dort = {};
+  (fern || []).forEach(function (f) {
+    if (f && f.beleg) dort[f.beleg] = f.driveId;
+  });
+
+  var gebraucht = {};
+  var hoch = [], runter = [], verwaist = [];
+
+  (dokumente || []).forEach(function (d) {
+    gebraucht[d.id] = true;
+    var istHier = !!hier[d.id];
+    var istDort = !!dort[d.id];
+
+    if (istHier && !istDort) hoch.push(d);
+    else if (!istHier && istDort) runter.push({ dokument: d, driveId: dort[d.id] });
+    else if (!istHier && !istDort) verwaist.push(d);
+  });
+
+  var weg = (fern || []).filter(function (f) {
+    return f && f.beleg && !gebraucht[f.beleg];
+  }).map(function (f) { return f.driveId; });
+
+  return { hoch: hoch, runter: runter, weg: weg, verwaist: verwaist };
+}
+
+/**
+ * Führt den Plan aus.
+ *
+ * `o.belege`  der Belegspeicher (public/js/belege.js)
+ * `o.drive`   der Drive-Adapter mit belegListe/belegSichern/
+ *             belegHolen/belegEntfernen
+ * `o.stand`   der Datenstand; wird bei Erfolg ergänzt (driveFileId)
+ *
+ * Rückgabe: { hochgeladen, geladen, entfernt, verwaist, fehler,
+ *             standGeaendert }
+ *
+ * `standGeaendert` sagt dem Aufrufer, ob er speichern muss: die
+ * Drive-Kennungen werden in den Datensatz geschrieben, damit ein
+ * zweites Gerät die Datei zuordnen kann, ohne zu suchen.
+ *
+ * Ein einzelner Fehlschlag bricht nicht alles ab. Zehn Belege
+ * hochzuladen und am dritten aufzugeben, hieße, die ersten beiden
+ * ohne Not noch einmal zu machen.
+ */
+function abgleichen(o) {
+  var belege = o.belege;
+  var drive = o.drive;
+  var stand = o.stand;
+
+  var ergebnis = {
+    hochgeladen: 0, geladen: 0, entfernt: 0,
+    verwaist: [], fehler: [], standGeaendert: false
+  };
+
+  if (!belege || !drive || !stand) {
+    ergebnis.fehler.push('Abgleich ohne Speicher, Drive oder Daten angefordert.');
+    return Promise.resolve(ergebnis);
+  }
+
+  var dokumente = dokumenteAus(stand);
+
+  return Promise.all([belege.liste(), drive.belegListe()])
+    .then(function (beides) {
+      var lokaleIds = (beides[0] || []).map(function (e) { return e.id; });
+      var p = plan(dokumente, lokaleIds, beides[1] || []);
+      ergebnis.verwaist = p.verwaist.map(function (d) { return d.id; });
+
+      var schritte = [];
+
+      p.hoch.forEach(function (d) {
+        schritte.push(function () {
+          return belege.holen(d.id).then(function (eintrag) {
+            /* Zwischen Liste und Zugriff kann die Datei verschwinden –
+               etwa weil ein anderer Tab aufgeräumt hat. */
+            if (!eintrag || !eintrag.inhalt) return;
+            return drive.belegSichern(d.id, eintrag.inhalt, {
+              dateiname: d.dateiname || eintrag.dateiname || d.id,
+              mime: d.mime || eintrag.mime
+            }).then(function (driveId) {
+              ergebnis.hochgeladen++;
+              if (driveId && d.driveFileId !== driveId) {
+                d.driveFileId = driveId;
+                ergebnis.standGeaendert = true;
+              }
+            });
+          });
+        });
+      });
+
+      p.runter.forEach(function (x) {
+        schritte.push(function () {
+          return drive.belegHolen(x.driveId).then(function (inhalt) {
+            if (!inhalt) return;
+            return belege.ablegen(x.dokument.id, inhalt, {
+              dateiname: x.dokument.dateiname,
+              mime: x.dokument.mime,
+              groesseBytes: x.dokument.groesseBytes
+            }).then(function (a) {
+              if (a && a.erfolg === false) {
+                ergebnis.fehler.push('Beleg ' + x.dokument.id + ': ' + a.fehler);
+                return;
+              }
+              ergebnis.geladen++;
+              if (x.dokument.driveFileId !== x.driveId) {
+                x.dokument.driveFileId = x.driveId;
+                ergebnis.standGeaendert = true;
+              }
+            });
+          });
+        });
+      });
+
+      p.weg.forEach(function (driveId) {
+        schritte.push(function () {
+          return drive.belegEntfernen(driveId).then(function () {
+            ergebnis.entfernt++;
+          });
+        });
+      });
+
+      /* Nacheinander, nicht alles auf einmal: Ein Dutzend Fotos
+         gleichzeitig hochzuladen bringt auf einer Mobilverbindung
+         nichts und lässt Drive mit 429 antworten. */
+      return schritte.reduce(function (kette, schritt) {
+        return kette.then(function () {
+          return schritt().catch(function (e) {
+            ergebnis.fehler.push(e && e.message ? e.message : String(e));
+          });
+        });
+      }, Promise.resolve());
+    })
+    .then(function () { return ergebnis; })
+    .catch(function (e) {
+      ergebnis.fehler.push(e && e.message ? e.message : String(e));
+      return ergebnis;
+    });
+}
+
+var BelegeDrive = {
+  dokumenteAus: dokumenteAus,
+  plan: plan,
+  abgleichen: abgleichen
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = BelegeDrive;
+if (typeof window !== 'undefined') window.BelegeDrive = BelegeDrive;

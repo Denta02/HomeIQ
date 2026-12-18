@@ -1036,3 +1036,37 @@ Zugriffs, ist aber noch nicht ueberall verfuegbar. Wenn die
 Anmeldung steht, laesst sich das nachtraeglich pruefen - vorher
 nicht, weil ein Fehlschlag dann wieder nur als weisses Fenster
 sichtbar waere.
+
+## Belege einzeln nach Drive, nicht ins JSON
+
+Die Gerätedaten gehen als eine Datei nach Drive. Belege nicht:
+Fotos und PDF-Dateien in ein JSON zu packen, das bei jeder
+Änderung vollständig neu hochgeladen wird, waere bei zwanzig
+Rechnungen ein Upload von Megabytes fuer eine geaenderte
+Jahreszahl. Sie liegen deshalb einzeln in HomeIQ/Belege.
+
+Verbunden werden beide Welten ueber die Kennung des Dokuments.
+Sie steht im Datensatz (dokumente[].id), als Schluessel in der
+IndexedDB und in Drive unter appProperties.beleg. Nicht ueber den
+Dateinamen: Zwei Rechnungen heissen schnell beide
+"rechnung.pdf", und der Mensch darf eine Datei in Drive auch
+umbenennen, ohne dass die Zuordnung zerbricht.
+
+Kein Konflikt zweier Staende wie bei den Daten. Ein Beleg wird
+nie geaendert, nur angelegt oder geloescht - da ist nichts zu
+entscheiden, nur abzugleichen. Darum liegt das in einem eigenen
+Modul und nicht in sync.js, wo es um die Frage geht, welcher
+Stand gilt.
+
+Geloeschtes kommt in den Papierkorb von Drive, nicht weg.
+Loescht jemand versehentlich ein Geraet, sind die Rechnungen
+dreissig Tage lang zurueckholbar. Endgueltig waere endgueltig.
+
+Ein Dokument, dessen Datei weder hier noch in Drive liegt, wird
+benannt statt verschwiegen. Ein Eintrag, hinter dem nichts
+steckt, ist schlimmer als eine Fehlermeldung.
+
+Android kann das noch nicht: Die Bruecke bietet nur driveLaden
+und driveSichern fuer die eine Datei. Der Abgleich prueft das
+(`drive.belegListe` vorhanden) und tut dort nichts, statt zu
+scheitern.
