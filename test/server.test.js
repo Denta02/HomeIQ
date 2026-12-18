@@ -43,6 +43,21 @@ function hole(port, pfad) {
   const akte = await hole(port, '/geraeteakte.html');
   p('zweite Seite erreichbar', akte.status, 200);
 
+  /* Zwischenspeicher. Alles, was sich mit einem Deploy aendert, ohne
+     den Namen zu wechseln, muss nachgefragt werden. Stand CSS einmal
+     ein Jahr im Browser, sah der Nutzer neues Markup mit altem
+     Stylesheet - beim Drive-Fenster wurden daraus Riesenwolken. */
+  const stil = await hole(port, '/css/homeiq.css');
+  p('Stylesheet ausgeliefert', stil.status, 200);
+  p('Stylesheet wird nachgefragt',
+    /no-cache/.test(stil.kopf['cache-control'] || ''), true);
+  p('Stylesheet nicht ein Jahr festgehalten',
+    /max-age=31536000/.test(stil.kopf['cache-control'] || ''), false);
+  p('Seite wird nachgefragt',
+    /no-cache/.test(start.kopf['cache-control'] || ''), true);
+  p('Modul wird nachgefragt',
+    /no-cache/.test(modul.kopf['cache-control'] || ''), true);
+
   /* Endpunkte */
   const g = await hole(port, '/api/gesundheit');
   p('Gesundheit antwortet', g.status, 200);

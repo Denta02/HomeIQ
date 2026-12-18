@@ -346,5 +346,16 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('keine Pro-Version behauptet', /Pro-Version/.test(recht), false);
 }
 
+/* ---------- Die Wolke hat eine Grundgroesse ---------- */
+
+/* Ohne sie fuellt das SVG seinen Platz aus, sobald irgendwo die
+   genauere Regel fehlt oder das Stylesheet veraltet ist. */
+{
+  const css = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'css', 'homeiq.css'), 'utf8');
+  p('Grundregel fuer .wolke vorhanden',
+    /^\.wolke\s*\{[^}]*width:/m.test(css), true);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

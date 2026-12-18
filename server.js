@@ -183,7 +183,12 @@ function dateiAusliefern(pfad, antwort) {
       return;
     }
     const endung = path.extname(datei).toLowerCase();
-    const istSeite = endung === '.html' || endung === '.js';
+    /* CSS gehoert dazu: fehlt es hier, laedt der Browser nach einem
+       Deploy das neue Markup, aber das alte Stylesheet - und zeigt
+       etwas, das es so nie gab. Genau das ist beim Drive-Fenster
+       passiert. Bilder und Schriften duerfen lange liegen bleiben,
+       die aendern sich mit eigenem Namen. */
+    const istSeite = endung === '.html' || endung === '.js' || endung === '.css';
     antwort.writeHead(200, mitSchutz({
       'Content-Type': TYPEN[endung] || 'application/octet-stream',
       /* Seiten und Module nicht zwischenspeichern, sonst sehen
