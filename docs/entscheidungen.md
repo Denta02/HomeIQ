@@ -1070,3 +1070,42 @@ Android kann das noch nicht: Die Bruecke bietet nur driveLaden
 und driveSichern fuer die eine Datei. Der Abgleich prueft das
 (`drive.belegListe` vorhanden) und tut dort nichts, statt zu
 scheitern.
+
+## Fassung an den eigenen Dateien
+
+Die Kopfzeile "nicht zwischenspeichern" repariert nichts, was
+schon im Browser liegt. Eine Datei, die einmal mit einem Jahr
+Gueltigkeit ausgeliefert wurde, wird gar nicht mehr erfragt - der
+Server bekommt keine Gelegenheit, seine Meinung mitzuteilen.
+Genau das war beim Drive-Fenster zu sehen: neues Markup, altes
+Stylesheet, riesige Wolken und ein Haekchen statt eines
+Schiebeschalters.
+
+Darum traegt jede eigene CSS- und JS-Adresse in der ausgelieferten
+Seite jetzt eine Fassung: css/homeiq.css?v=<Revision>. Eine andere
+Adresse wird immer geholt. Auf Cloud Run ist die Fassung
+K_REVISION und wechselt mit jedem Deploy, lokal die Startzeit des
+Servers.
+
+Der Punkt ist nicht Bequemlichkeit. Niemandem laesst sich sagen,
+er solle den Zwischenspeicher leeren - die meisten wissen nicht
+wie, und die uebrigen sollten es nicht muessen.
+
+Fremde Adressen bleiben unberuehrt; an das Skript von Google
+gehoert unsere Fassung nicht angehaengt.
+
+## Der Grund eines gescheiterten Abgleichs gehoert ins Fenster
+
+sync.js schrieb letzterFehler seit jeher mit, und niemand zeigte
+ihn an. Sichtbar war nur ein roter Punkt mit "Drive
+fehlgeschlagen". Daran laesst sich nicht unterscheiden, ob das
+Netz weg war, die Anmeldung abgelaufen ist oder in Drive ein
+neuerer Stand liegt - und damit auch nicht, was zu tun ist.
+
+Der Grund steht jetzt im Drive-Fenster, unter allem anderen: Wer
+es oeffnet, will zuerst wissen, wo er steht, und erst dann, was
+schiefging.
+
+Der Knopf im Kopf nennt im Hinweis zusaetzlich das Konto. Damit
+beantwortet schon das Darueberfahren die haeufigste Frage an
+diesen Knopf: Bin ich verbunden, und mit wem?

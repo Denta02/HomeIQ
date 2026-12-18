@@ -518,3 +518,13 @@ textarea { resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Der Grund eines gescheiterten Abgleichs. Rot, aber kein Alarm:
+   Die Lage ist aergerlich, nicht gefaehrlich - die Daten liegen
+   weiterhin auf dem Geraet. */
+.drive-fehler {
+  margin-top: 12px; padding: 10px 12px;
+  background: var(--rot-t); border-left: 3px solid var(--rot);
+  border-radius: 8px; color: var(--rot);
+  font-size: 13.5px; line-height: 1.5;
+}

@@ -329,5 +329,31 @@ I.setze('de');
   }
 }
 
+/* ---------- Der Grund eines Fehlschlags ---------- */
+
+/* "Drive fehlgeschlagen" allein ist keine Auskunft: Netz weg,
+   Anmeldung abgelaufen und neuerer Stand in Drive verlangen
+   verschiedene Reaktionen. */
+{
+  const mit = M.driveBlattHtml({ zustand: 'fehler', eingerichtet: true,
+    konto: 'a@b.de', zuletzt: 'gestern',
+    fehler: 'In Drive liegt ein neuerer Stand. Nicht überschrieben.' }, T);
+  p('Grund steht im Fenster', /neuerer Stand/.test(mit), true);
+  p('und ist als Fehler ausgezeichnet', /class="drive-fehler"/.test(mit), true);
+
+  const ohne = M.driveBlattHtml({ zustand: 'aktuell', eingerichtet: true,
+    konto: 'a@b.de', zuletzt: 'gerade eben', fehler: null }, T);
+  p('ohne Fehler kein Kasten', /drive-fehler/.test(ohne), false);
+}
+
+/* ---------- Bin ich verbunden? ---------- */
+
+{
+  const mit = M.driveKnopf('aktuell', T, 'dennis@example.de');
+  p('Konto im Hinweis', /dennis@example\.de/.test(mit), true);
+  const ohne = M.driveKnopf('aus', T, null);
+  p('ohne Konto kein Gedankenstrich', / – /.test(ohne), false);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

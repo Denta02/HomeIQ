@@ -457,7 +457,7 @@
       var alt = document.getElementById('driveAuf');
       if (alt) {
         var huelle = document.createElement('span');
-        huelle.innerHTML = window.Menue.driveKnopf(sy.zustand().drive, T);
+        huelle.innerHTML = window.Menue.driveKnopf(sy.zustand().drive, T, driveStand().konto);
         alt.parentNode.replaceChild(huelle.firstChild, alt);
         driveVerdrahten();
       }
@@ -614,7 +614,13 @@
       zustand: z.drive,
       eingerichtet: !!window.App.zustand.driveArt,
       konto: konto,
-      zuletzt: z.letzterErfolg ? zeitText(z.letzterErfolg) : null
+      zuletzt: z.letzterErfolg ? zeitText(z.letzterErfolg) : null,
+      /* Der Grund wurde bisher mitgeschrieben und nie gezeigt.
+         "Drive fehlgeschlagen" allein ist keine Auskunft: Der
+         Mensch kann nicht unterscheiden, ob das Netz weg war, die
+         Anmeldung abgelaufen ist oder in Drive ein neuerer Stand
+         liegt - und damit auch nicht, was er tun soll. */
+      fehler: z.drive === 'fehler' ? (z.letzterFehler || null) : null
     };
   }
 

@@ -114,11 +114,15 @@ function wolkeSvg() {
  * VehicleIQ, und dort hat sich gezeigt, dass im Kopf kein Platz für
  * einen Satz und einen Schalter nebeneinander ist.
  */
-function driveKnopf(zustand, t) {
+function driveKnopf(zustand, t, konto) {
   var L = driveLage(zustand, t);
+  /* Mit Konto im Hinweis beantwortet schon das Darueberfahren die
+     erste Frage, die man an diesen Knopf hat: Bin ich verbunden,
+     und mit wem? Ohne das muesste man dafuer das Fenster oeffnen. */
+  var hinweis = konto ? L.text + ' – ' + konto : L.text;
   return '<button type="button" class="kopf-knopf drive-knopf" id="driveAuf" ' +
-    'aria-haspopup="dialog" title="' + esc(L.text) + '" ' +
-    'aria-label="' + esc(t('drive.titel')) + ': ' + esc(L.text) + '">' +
+    'aria-haspopup="dialog" title="' + esc(hinweis) + '" ' +
+    'aria-label="' + esc(t('drive.titel')) + ': ' + esc(hinweis) + '">' +
     '<span class="drivepunkt ' + L.farbe + '" aria-hidden="true"></span>' +
     wolkeSvg() + '<span class="drive-wort">' + esc(t('drive.kurz')) + '</span>' +
     '</button>';
@@ -166,6 +170,13 @@ function driveBlattHtml(st, t) {
         esc(t('menue.angemeldetAls', { konto: s.konto })) + '</p>' : '') +
       '<button type="button" class="knopf gross" data-drive="sichern">' +
         wolkeSvg() + ' ' + esc(t('drive.jetzt')) + '</button>';
+  }
+
+  /* Der Grund steht unter allem anderen, nicht als Erstes: Wer das
+     Fenster oeffnet, will meist wissen, wo er steht, und erst dann,
+     was schiefging. */
+  if (s.fehler) {
+    koerper += '<p class="drive-fehler" role="status">' + esc(s.fehler) + '</p>';
   }
 
   return '<div class="menue-grund" data-menue-zu="1"></div>' +
@@ -350,7 +361,7 @@ function zeichenSvg() {
  * `heim` false lässt die Marke nicht verlinken – auf der Übersicht
  * führt ein Link auf die eigene Seite nur in die Irre.
  */
-function kopfHtml(t, heim, driveZustand) {
+function kopfHtml(t, heim, driveZustand, driveKonto) {
   var marke = zeichenSvg() +
     '<span class="logo-wort">Home<i>IQ</i></span>';
 
@@ -359,7 +370,7 @@ function kopfHtml(t, heim, driveZustand) {
       ? '<span class="logo">' + marke + '</span>'
       : '<a class="logo" href="index.html">' + marke + '</a>') +
     (driveZustand === undefined || driveZustand === null
-      ? '' : driveKnopf(driveZustand, t)) +
+      ? '' : driveKnopf(driveZustand, t, driveKonto)) +
     '<button type="button" class="kopf-knopf" id="menueAuf" aria-haspopup="dialog" aria-label="' +
       esc(t('menue.oeffnen')) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
