@@ -335,6 +335,10 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('Aufsichtsbehoerde genannt', /Landesamt für\s+Datenschutzaufsicht/.test(recht), true);
   p('Scope benannt', /drive\.file/.test(recht), true);
   p('KI-Verarbeitung benannt', /Vertex AI/.test(recht), true);
+  /* Die KI haengt an der Anmeldung - das muss dastehen, sonst
+     verspricht die Erklaerung mehr Anonymitaet als die App bietet. */
+  p('Anmeldepflicht der KI benannt',
+    /KI-Funktionen setzen eine Anmeldung/.test(recht), true);
   /* Was HomeIQ nicht tut, darf auch nicht drinstehen - abgeschrieben
      aus VehicleIQ waere genau das passiert. */
   p('keine Werbung behauptet', /AdMob/.test(recht), false);
