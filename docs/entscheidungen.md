@@ -974,3 +974,38 @@ Das stille Erneuern eines abgelaufenen Tokens (`prompt: 'none'`)
 bleibt davon unberührt: Es läuft im Hintergrund und darf niemanden
 behelligen. Beides ist getestet – einmal, dass die Auswahl verlangt
 wird, und einmal, dass das Erneuern es nicht tut.
+
+## KI nur mit Anmeldung, lokal nur zum Weiterarbeiten
+
+Die beiden Betriebsarten sind nicht gleichwertig, und das ist Absicht.
+
+Ohne Anmeldung führt HomeIQ Geräte, Fristen und Belege vollständig
+weiter – auch ohne Internet. Das ist der Zweck der Erstfrage: Wer
+"Nur auf diesem Gerät" wählt oder gerade offline ist, verliert
+nichts an der eigentlichen Verwaltung.
+
+Die KI-Funktionen hängen dagegen an der Anmeldung. Sie kosten bei
+Vertex AI Geld, und später entscheidet die Kaufprüfung über Google
+Play, ob jemand sie nutzen darf. Beides braucht ein Konto. Wer in
+dem Moment offline ist, verzichtet auf das Scannen und trägt von
+Hand ein – die Alternative wäre eine Warteschlange für später
+auszuführende Scans, und die verkompliziert die App um ein
+Vielfaches für einen seltenen Fall.
+
+Daraus folgt für `KI_LOGIN`:
+
+* `KI_LOGIN=an` und die Umgebungsvariable `HOMEIQ_CLIENT_ID` müssen
+  zusammen gesetzt werden. Ohne die ID lehnt `pruefeAnmeldung()`
+  jede Anfrage ab, auch die eigene.
+* Vorher muss die Android-Brücke `tokenLesen` anbieten. Nur
+  `drive-web.js` hat es; über `window.HomeIQBruecke` kommt sonst
+  kein Token an, und die KI wäre in der App tot, obwohl der Nutzer
+  angemeldet ist.
+* Die native Anmeldung auf Android muss die Web-Client-ID als
+  Server-Client-ID angeben. `pruefeAnmeldung()` vergleicht `aud`
+  mit der hinterlegten Client-ID; ein Token der Android-Client-ID
+  fiele durch.
+
+Bis diese drei Punkte stehen, bleibt `KI_LOGIN` aus. Der Schutz
+gegen fremde Nutzung der Cloud-Run-Adresse ist so lange allein der
+Tageszähler je IP-Adresse.
