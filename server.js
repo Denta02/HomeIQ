@@ -102,7 +102,14 @@ const SCHUTZ = {
   /* Die App braucht nichts davon. Was nicht erlaubt ist, kann auch
      nicht versehentlich erfragt werden. */
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-  'Cross-Origin-Opener-Policy': 'same-origin',
+  /* "allow-popups" ist nötig, nicht bequem: Die Anmeldung bei
+     Google läuft in einem Popup, das der Seite sein Ergebnis
+     zurückmelden muss. Unter 'same-origin' steckt der Browser das
+     Popup in eine eigene Gruppe, der Rückweg ist gekappt, und der
+     Mensch sieht ein weißes Fenster auf accounts.google.com, das
+     nie zugeht. Fremde Fenster kommen weiterhin nicht an diese
+     Seite heran - nur Popups, die sie selbst geöffnet hat. */
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Cross-Origin-Resource-Policy': 'same-origin'
 };
 
