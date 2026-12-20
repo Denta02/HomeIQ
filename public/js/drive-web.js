@@ -629,6 +629,11 @@ function erzeugeDriveWeb(optionen) {
     stand: stand,
     status: status,
     tokenLesen: tokenLesen,
+    /* Der stille Versuch, von aussen anstossbar: beim Start soll
+       erst leise probiert werden, bevor jemand ein Fenster sieht. */
+    stillAnmelden: function () {
+      return tokenHolen(true).then(function (t) { return !!t; });
+    },
     anmelden: anmelden,
     abmelden: abmelden,
     vorhanden: vorhanden,
