@@ -102,14 +102,32 @@ const SCHUTZ = {
   /* Die App braucht nichts davon. Was nicht erlaubt ist, kann auch
      nicht versehentlich erfragt werden. */
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-  /* "allow-popups" ist nötig, nicht bequem: Die Anmeldung bei
-     Google läuft in einem Popup, das der Seite sein Ergebnis
-     zurückmelden muss. Unter 'same-origin' steckt der Browser das
-     Popup in eine eigene Gruppe, der Rückweg ist gekappt, und der
-     Mensch sieht ein weißes Fenster auf accounts.google.com, das
-     nie zugeht. Fremde Fenster kommen weiterhin nicht an diese
-     Seite heran - nur Popups, die sie selbst geöffnet hat. */
-  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  /* Hier steht mit Absicht KEINE Cross-Origin-Opener-Policy.
+     Weder 'same-origin' noch 'same-origin-allow-popups'.
+
+     Die Anmeldung bei Google laeuft in einem Popup. Googles Skript
+     beobachtet dessen window.closed, um zu merken, ob der Mensch
+     abgebrochen hat. Jede COOP-Angabe laesst Chrome diesen Zugriff
+     melden - "policy would block the window.closed call" - und der
+     stille Versuch beim Start endet sofort mit popup_closed. Das
+     Fenster blitzt auf und ist wieder weg.
+
+     Mit 'same-origin-allow-popups' war das Verhalten nicht besser;
+     erst ohne Kopfzeile laeuft es. VehicleIQ sendet seit jeher
+     keine, und dort funktioniert die Anmeldung beim Start. Das ist
+     der einzige Unterschied zwischen beiden Apps an dieser Stelle.
+
+     Was aufgegeben wird: COOP schirmt das eigene Fenster gegen
+     fremde Fenster ab, die einen Griff darauf haben - eine Huerde
+     gegen Spectre-artige Angriffe. Die App ist ohnehin nicht
+     cross-origin-isoliert und nutzt keine Schnittstelle, die das
+     verlangt. Eine Schutzschicht, die die Anmeldung verhindert,
+     schuetzt niemanden; sie sorgt nur dafuer, dass gar nichts
+     benutzt wird.
+
+     Alles andere bleibt scharf: CSP, frame-ancestors, nosniff,
+     Referrer-Policy, Permissions-Policy, HSTS und die
+     Resource-Policy unten. */
   'Cross-Origin-Resource-Policy': 'same-origin'
 };
 

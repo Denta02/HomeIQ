@@ -40,11 +40,15 @@ function hole(port, pfad) {
   p('als JavaScript', modul.kopf['content-type'].indexOf('text/javascript') === 0, true);
   p('kein Raten des Typs', modul.kopf['x-content-type-options'], 'nosniff');
 
-  /* Die Anmeldung laeuft in einem Popup, das sein Ergebnis
-     zurueckmelden muss. Unter 'same-origin' bliebe ein weisses
-     Fenster stehen, das nie zugeht. */
-  p('Popups duerfen zurueckmelden',
-    start.kopf['cross-origin-opener-policy'], 'same-origin-allow-popups');
+  /* Gar keine COOP. Jede Angabe laesst Chrome den Zugriff auf
+     window.closed melden, und der stille Anmeldeversuch endet
+     sofort mit popup_closed. VehicleIQ sendet auch keine, und dort
+     funktioniert die Anmeldung beim Start. */
+  p('keine Opener-Policy', start.kopf['cross-origin-opener-policy'], undefined);
+  /* Der Rest bleibt scharf - die Lockerung gilt genau einer Kopfzeile. */
+  p('Resource-Policy bleibt', start.kopf['cross-origin-resource-policy'], 'same-origin');
+  p('Typ wird nicht geraten', start.kopf['x-content-type-options'], 'nosniff');
+  p('CSP steht', /default-src/.test(start.kopf['content-security-policy'] || ''), true);
 
   const akte = await hole(port, '/geraeteakte.html');
   p('zweite Seite erreichbar', akte.status, 200);
@@ -130,9 +134,12 @@ p('connect-src nennt nur Eigenes und Google',
 p('connect-src erlaubt kein *', verbindung.indexOf('*'), -1);
 
 ['X-Content-Type-Options','Referrer-Policy','X-Frame-Options','Permissions-Policy',
- 'Cross-Origin-Opener-Policy','Cross-Origin-Resource-Policy'].forEach(k => {
+ 'Cross-Origin-Resource-Policy'].forEach(k => {
   p('Kopfzeile ' + k, typeof S.SCHUTZ[k], 'string');
 });
+/* Und eine, die es bewusst nicht gibt: siehe die Begruendung im
+   Server. Sie wieder einzufuehren bricht die Anmeldung. */
+p('keine Opener-Policy', 'Cross-Origin-Opener-Policy' in S.SCHUTZ, false);
 p('Kamera und Mikrofon abgeschaltet',
   /camera=\(\)/.test(S.SCHUTZ['Permissions-Policy']) &&
   /microphone=\(\)/.test(S.SCHUTZ['Permissions-Policy']), true);
