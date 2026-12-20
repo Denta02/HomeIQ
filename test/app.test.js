@@ -171,6 +171,77 @@ function fenster(lager) {
   p('aber weiterhin beschaedigte Daten und Belege',
     typeof w4.App.lageText(), 'string');
 
+    /* --- Anmeldung beim Start nachholen --- */
+
+  /* Wer schon einmal angemeldet war und den Abgleich eingeschaltet
+     hat, soll die App oeffnen und verbunden sein. Zugriffstoken
+     leben eine Stunde, der Abgleich soll ueber Tage laufen. */
+  function driveFalle(o) {
+    const t = { still: 0, laut: 0 };
+    return {
+      _t: t,
+      status: () => ({ angemeldet: !!o.angemeldet, konto: o.konto || null }),
+      stillAnmelden: () => { t.still++; return Promise.resolve(!!o.stillKlappt); },
+      anmelden: () => { t.laut++; return o.lautKlappt === false
+        ? Promise.reject(new Error('blockiert')) : Promise.resolve(true); }
+    };
+  }
+
+  {
+    const w = fenster({});
+    await w.App.starten();
+    const dr = driveFalle({ konto: 'a@b.de', stillKlappt: true });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.istAktiv = () => true;
+    p('still geklappt', await w.App.anmeldungNachholen(), true);
+    p('leise versucht', dr._t.still, 1);
+    p('kein Fenster noetig', dr._t.laut, 0);
+  }
+
+  {
+    const w = fenster({});
+    await w.App.starten();
+    const dr = driveFalle({ konto: 'a@b.de', stillKlappt: false });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.istAktiv = () => true;
+    p('dann eben mit Fenster', await w.App.anmeldungNachholen(), true);
+    p('erst leise', dr._t.still, 1);
+    p('dann laut', dr._t.laut, 1);
+  }
+
+  {
+    /* Blockiert der Browser das Fenster, bleibt es eben aus. Kein
+       Absturz, kein Fehler - der Schalter bleibt der Weg. */
+    const w = fenster({});
+    await w.App.starten();
+    const dr = driveFalle({ konto: 'a@b.de', stillKlappt: false, lautKlappt: false });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.istAktiv = () => true;
+    p('still gescheitert, nicht geplatzt', await w.App.anmeldungNachholen(), false);
+  }
+
+  {
+    /* Wer nie angemeldet war, bekommt beim Oeffnen nichts vorgesetzt. */
+    const w = fenster({});
+    await w.App.starten();
+    const dr = driveFalle({ konto: null });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.istAktiv = () => true;
+    p('nie angemeldet: nichts', await w.App.anmeldungNachholen(), false);
+    p('nicht einmal leise', dr._t.still, 0);
+  }
+
+  {
+    /* "Nur auf diesem Geraet" wird respektiert. */
+    const w = fenster({});
+    await w.App.starten();
+    const dr = driveFalle({ konto: 'a@b.de', stillKlappt: true });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.istAktiv = () => false;
+    p('abgeschaltet bleibt abgeschaltet', await w.App.anmeldungNachholen(), false);
+    p('nichts versucht', dr._t.still + dr._t.laut, 0);
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();

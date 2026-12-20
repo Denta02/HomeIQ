@@ -1182,3 +1182,27 @@ Der Klick auf den Schalter ist aber genau der erlaubte Moment.
 Fehlt die Anmeldung, meldet er jetzt zuerst an und schaltet danach
 ein. Lehnt der Mensch ab, geht der Schalter zurueck und sagt,
 woran es lag.
+
+## Beim Start die Anmeldung nachholen
+
+Zugriffstoken leben eine Stunde, der Abgleich soll aber ueber Tage
+hinweg einfach laufen. Wer die App oeffnet, will nicht jedes Mal
+etwas anklicken, nur weil die Stunde um ist.
+
+Beim Start wird deshalb erst leise versucht (prompt: 'none', drei
+Sekunden Frist). Klappt das nicht, wird gefragt - wie in
+VehicleIQ. Die fruehere Zurueckhaltung an dieser Stelle war
+falsch: Sie bedeutete, dass man bei jedem Oeffnen der App
+abgemeldet war, obwohl man den Abgleich eingeschaltet hat.
+
+Zwei Bedingungen muessen erfuellt sein, sonst passiert nichts:
+
+* Es ist ein Konto bekannt. Wer sich nie angemeldet hat, bekommt
+  beim Oeffnen der App kein Google-Fenster vorgesetzt.
+* Der Abgleich ist eingeschaltet. "Nur auf diesem Geraet" wird
+  respektiert.
+
+Blockiert der Browser das Fenster - was er bei einem Popup ohne
+Zutun darf -, bleibt es aus. Kein Fehler, keine Meldung; der
+Schalter bleibt der Weg, und der funktioniert, weil ein Klick
+dahintersteht.

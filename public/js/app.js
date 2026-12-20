@@ -136,6 +136,8 @@
       : Promise.resolve();
 
     return belegeFertig.then(function () {
+      return anmeldungNachholen();
+    }).then(function () {
       return zustand.sync.beimStart(vorgabe);
     }).then(function (r) {
       zustand.bestand = r.daten;
@@ -317,6 +319,46 @@
   }
 
   /**
+   * Holt beim Start die Anmeldung nach, wenn der Mensch schon
+   * einmal angemeldet war und den Abgleich eingeschaltet hat.
+   *
+   * Erst leise. Zugriffstoken leben eine Stunde, der Abgleich soll
+   * aber über Tage hinweg einfach laufen – wer die App öffnet, will
+   * nicht jedes Mal etwas anklicken.
+   *
+   * Klappt es leise nicht, wird gefragt. Das ist der Punkt, an dem
+   * VehicleIQ es genauso hält. Ein Fenster ohne Zutun kann der
+   * Browser blockieren; dann bleibt es eben aus, und der Mensch
+   * meldet sich über den Schalter an. Schaden entsteht keiner.
+   *
+   * Nur mit beiden Bedingungen: Wer nie angemeldet war oder "nur
+   * auf diesem Gerät" gewählt hat, bekommt beim Öffnen der App
+   * nichts vorgesetzt.
+   */
+  function anmeldungNachholen() {
+    var dr = zustand.drive;
+    if (!dr || !dr.status) return Promise.resolve(false);
+
+    var st = dr.status();
+    if (st.angemeldet) return Promise.resolve(true);
+    if (!st.konto) return Promise.resolve(false);
+    if (zustand.sync && zustand.sync.istAktiv && !zustand.sync.istAktiv()) {
+      return Promise.resolve(false);
+    }
+
+    var leise = dr.stillAnmelden
+      ? dr.stillAnmelden().catch(function () { return false; })
+      : Promise.resolve(false);
+
+    return leise.then(function (geschafft) {
+      if (geschafft || !dr.anmelden) return geschafft;
+      return Promise.resolve(dr.anmelden())
+        .then(function () { return true; })
+        .catch(function () { return false; });
+    });
+  }
+
+  /**
    * Gleicht die Belege mit Drive ab.
    *
    * Die Gerätedaten gehen als eine JSON-Datei nach Drive, die
@@ -355,6 +397,7 @@
   window.App = {
     starten: starten,
     belegeAbgleichen: belegeAbgleichen,
+    anmeldungNachholen: anmeldungNachholen,
     haushalte: haushalte,
     haushaltWechseln: haushaltWechseln,
     haushaltAnlegen: haushaltAnlegen,
