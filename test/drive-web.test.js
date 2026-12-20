@@ -35,6 +35,10 @@ function gisAttrappe(opts) {
               self.rufe.push(zusatz && zusatz.prompt !== undefined
                 ? zusatz.prompt : k.prompt);
               setTimeout(() => {
+                /* Google meldet ein Nein ueber error_callback, nicht
+                   ueber callback - genau das kam beim Start an. */
+                if (o.fehlerTyp) { k.error_callback({ type: o.fehlerTyp }); return; }
+                if (o.stumm) return;   /* gar keine Antwort */
                 if (o.fehler) { k.callback({ error: o.fehler }); return; }
                 if (o.scopeAbgelehnt) { k.callback({ access_token: 't' + zaehler }); return; }
                 k.callback({ access_token: 't' + zaehler });
@@ -405,6 +409,50 @@ p('ohne Anmeldung kein Token',
   p('gesichert trotz Ordnerfehler',
     await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] }), true);
   p('Daten sind oben angekommen', dr.uploads, 1);
+}
+
+/* --- Der stille Versuch kennt kein Scheitern --- */
+{
+  /* Google antwortet mit popup_closed: kein Token ohne Dialog.
+     Das ist beim Start der Normalfall fuer jeden, der sich nie
+     angemeldet hat - und darf keinen Fehler erzeugen. */
+  const gis = gisAttrappe({ fehlerTyp: 'popup_closed' });
+  const dr = driveAttrappe({});
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com', google: gis,
+    fetchFn: dr.fetch, sitzung: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  let gefangen = null;
+  await a.laden().catch((e) => { gefangen = e; });
+  p('als Lage gemeldet, nicht als Ausfall', gefangen && gefangen.nichtAngemeldet, true);
+  p('und so einsortiert', DW.fehlerArt ? DW.fehlerArt(gefangen) : a.fehlerArt(gefangen), 'anmeldung');
+  p('kein Netzaufruf versucht', dr.rufe.length, 0);
+}
+
+{
+  /* Beim ausdruecklichen Anmelden bleibt ein Abbruch ein Fehler:
+     Dort hat der Mensch geklickt und erwartet eine Antwort. */
+  const gis = gisAttrappe({ fehlerTyp: 'popup_closed' });
+  const dr = driveAttrappe({});
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com', google: gis,
+    fetchFn: dr.fetch, sitzung: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  let gefangen = null;
+  await a.anmelden().catch((e) => { gefangen = e; });
+  p('Abbruch wird gemeldet', /abgebrochen/.test(gefangen && gefangen.message), true);
+  p('aber nicht als fehlende Anmeldung', !!(gefangen && gefangen.nichtAngemeldet), false);
+}
+
+{
+  /* Google antwortet gar nicht. Ohne Frist haengt der Start fuer
+     immer und die Seite wird nie fertig. */
+  const gis = gisAttrappe({ stumm: true });
+  const dr = driveAttrappe({});
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com', google: gis,
+    fetchFn: dr.fetch, sitzung: sitzungAttrappe(), jetzt: () => 1750000000000,
+    stillFristMs: 20 });
+  const begonnen = Date.now();
+  let gefangen = null;
+  await a.laden().catch((e) => { gefangen = e; });
+  p('gibt auf statt zu haengen', gefangen && gefangen.nichtAngemeldet, true);
+  p('und zwar zuegig', Date.now() - begonnen < 1000, true);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

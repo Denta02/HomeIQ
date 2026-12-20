@@ -601,6 +601,58 @@ function bau(opts){
   p('der Stand von Drive ist angekommen', ablage.objekt.objekte[0].name, 'Von Drive');
 }
 
+/* --- Nicht angemeldet ist kein Fehler --- */
+
+/* Beim Start versucht die App still ein Token zu bekommen. Dass
+   Google ohne Dialog keines hergibt, ist fuer jeden der Normalfall,
+   der sich nie angemeldet hat. Ein roter Kasten waere dafuer die
+   falsche Antwort - es ist nichts kaputt. */
+{
+  const ohne = () => {
+    const e = new Error('Nicht bei Google angemeldet.');
+    e.nichtAngemeldet = true;
+    return Promise.reject(e);
+  };
+  const dr = driveAttrappe();
+  dr.laden = ohne;
+  const { sy } = bau({ drive: dr });
+  const r = await sy.beimStart({ geaendert: '2026-12-01T00:00:00.000Z', objekte: [] });
+  p('kein Fehlerzustand', sy.zustand().drive, 'abgeschaltet');
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+  p('Grund benannt', r.quelle, 'nur lokal (nicht angemeldet)');
+  p('lokale Daten unangetastet', !!r.daten, true);
+}
+
+{
+  /* Ein echter Ausfall bleibt einer. */
+  const dr = driveAttrappe();
+  dr.laden = () => Promise.reject(new Error('Netz weg'));
+  const { sy } = bau({ drive: dr });
+  const r = await sy.beimStart({ geaendert: '2026-12-01T00:00:00.000Z', objekte: [] });
+  p('Fehler bleibt Fehler', sy.zustand().drive, 'fehler');
+  p('mit Grund', /Netz weg/.test(sy.zustand().letzterFehler), true);
+  p('und eigener Quelle', r.quelle, 'nur lokal (Drive nicht erreichbar)');
+}
+
+{
+  /* Beim Schreiben hilft Wiederholen nicht, wenn niemand angemeldet
+     ist. Der Vermerk muss aber stehen bleiben, sonst geht der Stand
+     verloren. */
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  dr.sichern = () => {
+    const e = new Error('Nicht bei Google angemeldet.');
+    e.nichtAngemeldet = true;
+    return Promise.reject(e);
+  };
+  await sy.aenderung({ name: 'Haus', geraete: [] });
+  await u.lauf(2000);
+  p('nicht wiederholt', sy.zustand().versuch, 0);
+  p('kein Fehlerzustand', sy.zustand().drive, 'abgeschaltet');
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+  p('Vermerk bleibt offen', (await sy.vermerkLesen()).offen, true);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

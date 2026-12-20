@@ -233,6 +233,22 @@ function erzeugeSync(optionen) {
       )
       .then(function (ergebnis) {
         if (ergebnis.fehler) {
+          /* Nicht angemeldet ist kein Ausfall. Beim Start versucht
+             die App still ein Token zu bekommen; dass Google ohne
+             Dialog keines hergibt, ist für jeden der Normalfall,
+             der sich hier nie angemeldet hat. Ein roter Kasten
+             beim Öffnen der Seite wäre dafür die falsche Antwort –
+             es ist nichts kaputt, es fehlt nur die Anmeldung. */
+          if (ergebnis.fehler.nichtAngemeldet) {
+            lage.drive = 'abgeschaltet';
+            lage.letzterFehler = null;
+            melden();
+            return {
+              daten: lokal, quelle: 'nur lokal (nicht angemeldet)', konflikte: [],
+              defekt: lokalErgebnis.defekt, offenerVermerk: vermerk.offen
+            };
+          }
+
           lage.drive = 'fehler';
           lage.letzterFehler = 'Drive beim Start nicht erreichbar: ' + ergebnis.fehler.message;
           melden();
@@ -364,6 +380,20 @@ function erzeugeSync(optionen) {
       })
       .catch(function (e) {
         laeuft = false;
+
+        /* Fehlt die Anmeldung, hilft kein Wiederholen: Dreimal mit
+           wachsender Pause zu scheitern ändert nichts daran, dass
+           niemand angemeldet ist. Der Vermerk bleibt stehen, der
+           Stand ist also nicht verloren – er geht hoch, sobald
+           sich jemand anmeldet. */
+        if (e.nichtAngemeldet) {
+          lage.drive = 'abgeschaltet';
+          lage.letzterFehler = null;
+          lage.versuch = 0;
+          melden();
+          return;
+        }
+
         lage.letzterFehler = 'Drive: ' + e.message;
         if (versuch < maxVersuche && setze) {
           lage.drive = 'wartet';
