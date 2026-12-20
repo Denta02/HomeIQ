@@ -86,7 +86,30 @@ function erzeugeDriveWeb(optionen) {
   var jetzt = o.jetzt || function () { return Date.now(); };
 
   var sitzung = o.sitzung || (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+  /* Zwei Ablagen mit verschiedener Lebensdauer.
+     Das Token gehört in die Sitzung: Es ist ein Schlüssel, lebt
+     eine Stunde und hat nichts im dauerhaften Speicher zu suchen.
+     Dass jemand angemeldet WAR und mit welchem Konto, muss dagegen
+     den Neustart überleben – sonst weiß die App beim Öffnen nicht
+     mehr, dass sie die Anmeldung nachholen soll, und tut gar
+     nichts. Genau daran lag es. */
+  var dauer = o.dauerhaft ||
+    (typeof localStorage !== 'undefined' ? localStorage : null);
   var merker = {};
+  var dauerMerker = {};
+
+  function dauerSetzen(k, v) {
+    if (dauer) { try { dauer.setItem(k, v); return; } catch (e) { /* gesperrt */ } }
+    dauerMerker[k] = v;
+  }
+  function dauerLesen(k) {
+    if (dauer) { try { return dauer.getItem(k); } catch (e) { /* gesperrt */ } }
+    return Object.prototype.hasOwnProperty.call(dauerMerker, k) ? dauerMerker[k] : null;
+  }
+  function dauerLoeschen(k) {
+    if (dauer) { try { dauer.removeItem(k); } catch (e) { /* gesperrt */ } }
+    delete dauerMerker[k];
+  }
   function merkeSetzen(k, v) {
     if (sitzung) { try { sitzung.setItem(k, v); return; } catch (e) { /* gesperrt */ } }
     merker[k] = v;
@@ -211,7 +234,7 @@ function erzeugeDriveWeb(optionen) {
       return a.json();
     }).then(function (info) {
       konto = (info && info.email) ? String(info.email).toLowerCase() : null;
-      if (konto) merkeSetzen('homeiq_konto', konto);
+      if (konto) dauerSetzen('homeiq_konto', konto);
       return konto;
     }).catch(function () { return null; });
   }
@@ -222,7 +245,7 @@ function erzeugeDriveWeb(optionen) {
     konto = null;
     merkeLoeschen('homeiq_token');
     merkeLoeschen('homeiq_token_bis');
-    merkeLoeschen('homeiq_konto');
+    dauerLoeschen('homeiq_konto');
     gueltigBis = 0;
     var g = gisHolen();
     if (alt && g && g.accounts && g.accounts.oauth2 && g.accounts.oauth2.revoke) {
@@ -276,7 +299,10 @@ function erzeugeDriveWeb(optionen) {
 
   function status() {
     var lebt = tokenGueltig();
-    if (!konto) konto = merkeLesen('homeiq_konto');
+    /* Auch aus der Sitzung lesen: Wer sich vor dieser Änderung
+       angemeldet hat, hat das Konto noch dort liegen. */
+    if (!konto) konto = dauerLesen('homeiq_konto') || merkeLesen('homeiq_konto');
+    if (konto && !dauerLesen('homeiq_konto')) dauerSetzen('homeiq_konto', konto);
     return {
       angemeldet: lebt,
       konto: konto,

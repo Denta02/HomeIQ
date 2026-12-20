@@ -342,10 +342,22 @@
     var st = dr.status();
     if (st.angemeldet) return Promise.resolve(true);
     if (!st.konto) return Promise.resolve(false);
-    if (zustand.sync && zustand.sync.istAktiv && !zustand.sync.istAktiv()) {
-      return Promise.resolve(false);
-    }
 
+    /* Den gespeicherten Schalter lesen, nicht istAktiv(): Diese
+       Funktion läuft vor beimStart, und bis dahin steht dort nur
+       die Vorgabe "an". Wer "nur auf diesem Gerät" gewählt hat,
+       bekäme sonst doch ein Anmeldefenster. */
+    var schalter = zustand.sync && zustand.sync.schalterLesen
+      ? Promise.resolve(zustand.sync.schalterLesen()).catch(function () { return true; })
+      : Promise.resolve(true);
+
+    return schalter.then(function (an) {
+      if (!an) return false;
+      return nachholen(dr);
+    });
+  }
+
+  function nachholen(dr) {
     var leise = dr.stillAnmelden
       ? dr.stillAnmelden().catch(function () { return false; })
       : Promise.resolve(false);
