@@ -1275,6 +1275,29 @@ nur die Vorgabe "an" - wer "nur auf diesem Geraet" gewaehlt hat,
 haette trotzdem ein Fenster bekommen. Gelesen wird jetzt der
 gespeicherte Schalter.
 
+## Vermerk "hier arbeitet jemand mit Drive"
+
+Dass die Anmeldung beim Start nachgeholt werden soll, hing am
+gespeicherten Konto. Das Konto wird aber ueber einen zweiten
+Aufruf geholt (userinfo), und der darf scheitern - dann bleibt
+nichts zurueck, und der naechste Start faengt wieder bei null an.
+
+Darum ein eigener Vermerk im dauerhaften Speicher, gesetzt
+unmittelbar nach erfolgreicher Anmeldung und vor dem Abruf der
+Adresse. Er beantwortet genau eine Frage: War hier schon einmal
+jemand mit Drive zugange? Die Adresse ist davon unabhaengig; sie
+wird nur fuer die Anzeige gebraucht.
+
+Abmelden loescht beides. Sonst kaeme beim naechsten Start wieder
+ein Anmeldefenster fuer jemanden, der sich gerade abgemeldet hat.
+
+Henne und Ei: Auf einem Geraet, das vor dieser Aenderung benutzt
+wurde, steht der Vermerk noch nicht. Dort muss man sich einmal
+ueber den Schalter anmelden; ab dem naechsten Start laeuft es von
+selbst. Nachtraeglich erraten laesst sich das nicht - es gibt
+keine Spur im dauerhaften Speicher, aus der hervorginge, dass
+jemand Drive benutzt hat.
+
 ## Der Anmeldebalken als Auffangnetz
 
 Die automatische Anmeldung beim Start kann scheitern, ohne dass
