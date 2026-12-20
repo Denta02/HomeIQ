@@ -572,6 +572,48 @@ p('ohne Anmeldung kein Token',
   p('Konto vergessen', bleibt.getItem('homeiq_konto'), null);
 }
 
+{
+  /* Der Abruf der Adresse scheitert. Trotzdem muss haengenbleiben,
+     dass hier jemand mit Drive arbeitet - sonst faengt der naechste
+     Start wieder bei null an. */
+  const bleibt = sitzungAttrappe();
+  const dr = driveAttrappe({});
+  const echt = dr.fetch;
+  dr.fetch = async (url, e) => {
+    if (url.indexOf('oauth2/v3/userinfo') !== -1) {
+      return { ok: false, status: 500, json: async () => ({}), text: async () => '' };
+    }
+    return echt(url, e);
+  };
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: dr.fetch,
+    sitzung: sitzungAttrappe(), dauerhaft: bleibt, jetzt: () => 1750000000000 });
+  await a.anmelden();
+  p('Adresse fehlt', a.status().konto, null);
+  p('Verbindung trotzdem vermerkt', a.status().verbunden, true);
+}
+
+{
+  /* Frisches Geraet: nichts vermerkt, also nichts nachzuholen. */
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitzungAttrappe(), dauerhaft: sitzungAttrappe(),
+    jetzt: () => 1750000000000 });
+  p('nichts vermerkt', a.status().verbunden, false);
+}
+
+{
+  /* Abmelden loescht auch den Vermerk - sonst kaeme beim naechsten
+     Start wieder ein Anmeldefenster. */
+  const bleibt = sitzungAttrappe();
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitzungAttrappe(), dauerhaft: bleibt, jetzt: () => 1750000000000 });
+  await a.anmelden();
+  await a.abmelden();
+  p('Vermerk weg', a.status().verbunden, false);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();

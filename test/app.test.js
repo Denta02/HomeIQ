@@ -180,7 +180,8 @@ function fenster(lager) {
     const t = { still: 0, laut: 0 };
     return {
       _t: t,
-      status: () => ({ angemeldet: !!o.angemeldet, konto: o.konto || null }),
+      status: () => ({ angemeldet: !!o.angemeldet, konto: o.konto || null,
+        verbunden: o.verbunden !== undefined ? o.verbunden : !!o.konto }),
       stillAnmelden: () => { t.still++; return Promise.resolve(!!o.stillKlappt); },
       anmelden: () => { t.laut++; return o.lautKlappt === false
         ? Promise.reject(new Error('blockiert')) : Promise.resolve(true); }
@@ -243,6 +244,18 @@ function fenster(lager) {
     w.App.zustand.sync.schalterLesen = () => Promise.resolve(false);
     p('abgeschaltet bleibt abgeschaltet', await w.App.anmeldungNachholen(), false);
     p('nichts versucht', dr._t.still + dr._t.laut, 0);
+  }
+
+    {
+    /* Ohne Adresse, aber mit Vermerk: Es wird nachgeholt. Die
+       Adresse haengt an einem zweiten Aufruf, der scheitern darf. */
+    const w = fenster({});
+    await w.App.starten();
+    const dr = driveFalle({ konto: null, verbunden: true, stillKlappt: true });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
+    p('Vermerk reicht', await w.App.anmeldungNachholen(), true);
+    p('leise versucht', dr._t.still, 1);
   }
 
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');

@@ -221,7 +221,15 @@ function erzeugeDriveWeb(optionen) {
        angemeldet. */
     if (erzwingeAuswahl) { token = null; konto = null; }
     return tokenHolen(false, !!erzwingeAuswahl)
-      .then(function () { return kontoLaden(); })
+      .then(function () {
+        /* Sofort vermerken, vor dem Abruf der Adresse. Das Konto
+           wird ueber einen zweiten Aufruf geholt, und der kann
+           scheitern – dann bliebe ohne diese Zeile nichts zurueck,
+           was beim naechsten Start sagt, dass hier jemand mit
+           Drive arbeitet. Die App faenge jedes Mal bei null an. */
+        dauerSetzen('homeiq_verbunden', '1');
+        return kontoLaden();
+      })
       .then(function () { return true; });
   }
 
@@ -246,6 +254,7 @@ function erzeugeDriveWeb(optionen) {
     merkeLoeschen('homeiq_token');
     merkeLoeschen('homeiq_token_bis');
     dauerLoeschen('homeiq_konto');
+    dauerLoeschen('homeiq_verbunden');
     gueltigBis = 0;
     var g = gisHolen();
     if (alt && g && g.accounts && g.accounts.oauth2 && g.accounts.oauth2.revoke) {
@@ -305,6 +314,11 @@ function erzeugeDriveWeb(optionen) {
     if (konto && !dauerLesen('homeiq_konto')) dauerSetzen('homeiq_konto', konto);
     return {
       angemeldet: lebt,
+      /* War hier schon einmal jemand mit Drive zugange? Beantwortet
+         die Frage, ob der Start eine Anmeldung nachholen soll.
+         Getrennt von `konto`, weil die Adresse an einem zweiten
+         Aufruf haengt, der scheitern darf. */
+      verbunden: !!(dauerLesen('homeiq_verbunden') || dauerLesen('homeiq_konto')),
       konto: konto,
       fehler: vorhanden() ? null : 'Google Identity Services nicht verfügbar.',
       bruecke: vorhanden()

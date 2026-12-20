@@ -341,7 +341,11 @@
 
     var st = dr.status();
     if (st.angemeldet) return Promise.resolve(true);
-    if (!st.konto) return Promise.resolve(false);
+    /* `verbunden` statt `konto`: Die Adresse wird ueber einen
+       zweiten Aufruf geholt und fehlt, wenn der scheitert. Dass
+       hier jemand mit Drive arbeitet, steht dagegen fest, sobald
+       er sich einmal angemeldet hat. */
+    if (!st.verbunden && !st.konto) return Promise.resolve(false);
 
     /* Den gespeicherten Schalter lesen, nicht istAktiv(): Diese
        Funktion läuft vor beimStart, und bis dahin steht dort nur
