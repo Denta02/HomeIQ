@@ -640,6 +640,10 @@ function erzeugeSync(optionen) {
     beimStart: beimStart,
     aenderung: aenderung,
     istAktiv: istAktiv,
+    /* Der gespeicherte Stand des Schalters, noch bevor beimStart
+       gelaufen ist. Wer vorher nach istAktiv() fragt, bekommt nur
+       die Vorgabe und damit eine falsche Antwort. */
+    schalterLesen: schalterLesen,
     abschalten: abschalten,
     einschalten: einschalten,
     entscheidung: entscheidung,

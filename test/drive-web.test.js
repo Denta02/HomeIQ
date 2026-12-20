@@ -526,6 +526,52 @@ p('ohne Anmeldung kein Token',
     1750000000000 + 3540 * 1000);
 }
 
+/* --- Das Konto ueberlebt den Neustart --- */
+{
+  /* Der eigentliche Grund, warum beim Start nichts passierte: Das
+     Konto lag in der Sitzung und war nach dem Schliessen des
+     Browsers weg. Ohne Konto versucht die App gar nichts. */
+  const bleibt = sitzungAttrappe();          /* steht fuer localStorage */
+  const sitz1 = sitzungAttrappe();
+  const a1 = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitz1, dauerhaft: bleibt, jetzt: () => 1750000000000 });
+  await a1.anmelden();
+  await a1.konto ? a1.konto() : null;
+
+  /* Neue Sitzung, dieselbe Maschine. */
+  const a2 = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitzungAttrappe(), dauerhaft: bleibt, jetzt: () => 1750000000000 });
+  p('Konto ist noch bekannt', !!a2.status().konto, true);
+  p('Token aber nicht', a2.status().angemeldet, false);
+}
+
+{
+  /* Wer sich vor dieser Aenderung angemeldet hat, hat das Konto
+     noch in der Sitzung liegen. Es wird uebernommen statt
+     verworfen. */
+  const sitz = sitzungAttrappe();
+  sitz.setItem('homeiq_konto', 'alt@example.de');
+  const bleibt = sitzungAttrappe();
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitz, dauerhaft: bleibt, jetzt: () => 1750000000000 });
+  p('altes Konto gefunden', a.status().konto, 'alt@example.de');
+  p('und dauerhaft uebernommen', bleibt.getItem('homeiq_konto'), 'alt@example.de');
+}
+
+{
+  /* Abmelden raeumt beide Ablagen. */
+  const bleibt = sitzungAttrappe();
+  bleibt.setItem('homeiq_konto', 'wer@example.de');
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitzungAttrappe(), dauerhaft: bleibt, jetzt: () => 1750000000000 });
+  await a.abmelden();
+  p('Konto vergessen', bleibt.getItem('homeiq_konto'), null);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();

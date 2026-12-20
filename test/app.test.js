@@ -192,7 +192,7 @@ function fenster(lager) {
     await w.App.starten();
     const dr = driveFalle({ konto: 'a@b.de', stillKlappt: true });
     w.App.zustand.drive = dr;
-    w.App.zustand.sync.istAktiv = () => true;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
     p('still geklappt', await w.App.anmeldungNachholen(), true);
     p('leise versucht', dr._t.still, 1);
     p('kein Fenster noetig', dr._t.laut, 0);
@@ -203,7 +203,7 @@ function fenster(lager) {
     await w.App.starten();
     const dr = driveFalle({ konto: 'a@b.de', stillKlappt: false });
     w.App.zustand.drive = dr;
-    w.App.zustand.sync.istAktiv = () => true;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
     p('dann eben mit Fenster', await w.App.anmeldungNachholen(), true);
     p('erst leise', dr._t.still, 1);
     p('dann laut', dr._t.laut, 1);
@@ -216,7 +216,7 @@ function fenster(lager) {
     await w.App.starten();
     const dr = driveFalle({ konto: 'a@b.de', stillKlappt: false, lautKlappt: false });
     w.App.zustand.drive = dr;
-    w.App.zustand.sync.istAktiv = () => true;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
     p('still gescheitert, nicht geplatzt', await w.App.anmeldungNachholen(), false);
   }
 
@@ -226,18 +226,21 @@ function fenster(lager) {
     await w.App.starten();
     const dr = driveFalle({ konto: null });
     w.App.zustand.drive = dr;
-    w.App.zustand.sync.istAktiv = () => true;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
     p('nie angemeldet: nichts', await w.App.anmeldungNachholen(), false);
     p('nicht einmal leise', dr._t.still, 0);
   }
 
   {
-    /* "Nur auf diesem Geraet" wird respektiert. */
+    /* "Nur auf diesem Geraet" wird respektiert - und zwar nach dem
+       gespeicherten Schalter, nicht nach der Vorgabe. Diese
+       Funktion laeuft vor beimStart; istAktiv() stuende dort noch
+       auf "an" und wuerde doch ein Fenster oeffnen. */
     const w = fenster({});
     await w.App.starten();
     const dr = driveFalle({ konto: 'a@b.de', stillKlappt: true });
     w.App.zustand.drive = dr;
-    w.App.zustand.sync.istAktiv = () => false;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(false);
     p('abgeschaltet bleibt abgeschaltet', await w.App.anmeldungNachholen(), false);
     p('nichts versucht', dr._t.still + dr._t.laut, 0);
   }

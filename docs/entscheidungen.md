@@ -1243,3 +1243,34 @@ Alles andere bleibt: CSP, frame-ancestors, nosniff,
 Referrer-Policy, Permissions-Policy, HSTS, Resource-Policy. Die
 Lockerung gilt genau einer Kopfzeile, und ein Test haelt fest,
 dass sie fehlt.
+
+## Das Konto gehoert in den dauerhaften Speicher, das Token nicht
+
+Beim Start passierte nichts: kein stiller Versuch, kein Fenster,
+keine Anmeldung. Der Grund war nicht COOP und nicht der
+Popup-Blocker, sondern eine Zeile weiter oben.
+
+Token und Konto lagen beide im sessionStorage. Der ist nach dem
+Schliessen des Browsers leer. Beim naechsten Start fand
+anmeldungNachholen() also kein Konto, schloss daraus "war nie
+angemeldet" und kehrte sofort um - noch bevor irgendetwas
+versucht wurde.
+
+VehicleIQ merkt sich denselben Umstand als drive_verbunden im
+localStorage. Das ist der Unterschied, der zaehlte.
+
+Jetzt zwei Ablagen mit verschiedener Lebensdauer:
+
+* Das Token bleibt in der Sitzung. Es ist ein Schluessel, lebt
+  eine Stunde und hat im dauerhaften Speicher nichts zu suchen.
+* Das Konto wandert in den localStorage. Dass jemand angemeldet
+  war und mit welcher Adresse, muss den Neustart ueberleben.
+
+Ein Konto, das noch aus der alten Fassung in der Sitzung liegt,
+wird uebernommen statt verworfen. Abmelden raeumt beide Ablagen.
+
+Dazu ein zweiter Fehler derselben Art: anmeldungNachholen() fragte
+sync.istAktiv(), laeuft aber vor beimStart. Bis dahin steht dort
+nur die Vorgabe "an" - wer "nur auf diesem Geraet" gewaehlt hat,
+haette trotzdem ein Fenster bekommen. Gelesen wird jetzt der
+gespeicherte Schalter.
