@@ -1147,3 +1147,38 @@ stillen Versuch sofort ein sichtbarer Anmeldedialog. Ein Popup
 ohne Zutun des Nutzers wird von Browsern blockiert, und wer die
 App nur kurz oeffnen will, bekommt ungefragt einen
 Google-Anmeldeschirm. Hier wartet die App auf den Klick.
+
+## Ein abgelaufenes Token ist keine Anmeldung
+
+Zugriffstoken von Google leben etwa eine Stunde. Gespeichert wurde
+bisher nur das Token, nicht seine Laufzeit. Folge: Nach einer
+Stunde meldete die Oberflaeche weiter "Angemeldet als ...", jeder
+Zugriff lief in ein 401, und der stille Nachholversuch liess ein
+Fenster aufblitzen, das niemand zuordnen konnte.
+
+Jetzt wird expires_in mitgeschrieben, abzueglich einer Minute,
+damit nicht genau an der Grenze gescheitert wird. Ein abgelaufenes
+Token wird gar nicht erst mitgeschickt. Antwortet Drive trotzdem
+mit 401, fliegt es sofort raus - sonst wiederholt sich dasselbe
+Spiel bei jedem Aufruf.
+
+Ein Token aus einer aelteren Fassung hat keine vermerkte Grenze.
+Es bekommt eine Chance, statt den Menschen grundlos abzumelden;
+scheitert es, raeumt der Zugriff auf.
+
+Das Konto bleibt gespeichert, auch wenn das Token weg ist. Der
+Mensch war angemeldet, und beim naechsten Mal soll dieselbe
+Adresse vorgeschlagen werden.
+
+## Der Schalter meldet selbst an
+
+Ein Anmeldefenster darf nur aufgehen, wenn ein Mensch etwas
+angeklickt hat; beim Laden der Seite blockiert der Browser es.
+Darum liess sich der Abgleich bisher nur ueber das Menue
+einschalten: Der Schalter versuchte zu sichern, scheiterte an der
+fehlenden Anmeldung und legte sich wieder um.
+
+Der Klick auf den Schalter ist aber genau der erlaubte Moment.
+Fehlt die Anmeldung, meldet er jetzt zuerst an und schaltet danach
+ein. Lehnt der Mensch ab, geht der Schalter zurueck und sagt,
+woran es lag.

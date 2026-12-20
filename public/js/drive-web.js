@@ -102,6 +102,8 @@ function erzeugeDriveWeb(optionen) {
 
   var token = null;
   var konto = null;
+  /* null = noch nicht nachgesehen, 0 = keine Grenze bekannt. */
+  var gueltigBis = null;
 
   function vorhanden() {
     var g = gisHolen();
@@ -171,6 +173,14 @@ function erzeugeDriveWeb(optionen) {
 
           token = antwort.access_token;
           merkeSetzen('homeiq_token', token);
+          /* Google nennt die Laufzeit (meist 3600 Sekunden). Ohne
+             sie halten wir ein totes Token fuer eine gueltige
+             Anmeldung, zeigen "Angemeldet als ..." und laufen bei
+             jedem Zugriff in ein 401. Eine Minute Abzug, damit
+             nicht genau an der Grenze gescheitert wird. */
+          var dauer = Number(antwort.expires_in) || 3600;
+          gueltigBis = jetzt() + Math.max(0, dauer - 60) * 1000;
+          merkeSetzen('homeiq_token_bis', String(gueltigBis));
           ja(token);
         },
         error_callback: function (fehler) {
@@ -211,7 +221,9 @@ function erzeugeDriveWeb(optionen) {
     token = null;
     konto = null;
     merkeLoeschen('homeiq_token');
+    merkeLoeschen('homeiq_token_bis');
     merkeLoeschen('homeiq_konto');
+    gueltigBis = 0;
     var g = gisHolen();
     if (alt && g && g.accounts && g.accounts.oauth2 && g.accounts.oauth2.revoke) {
       try { g.accounts.oauth2.revoke(alt, function () {}); } catch (e) { /* egal */ }
@@ -227,15 +239,46 @@ function erzeugeDriveWeb(optionen) {
    * Adressen geht es nie.
    */
   function tokenLesen() {
+    return tokenGueltig() ? token : null;
+  }
+
+  /**
+   * Das gespeicherte Token, sofern es noch leben kann.
+   *
+   * Ein abgelaufenes Token wird gleich vergessen. Es mitzuschicken
+   * kostet einen Aufruf, bringt ein 401 und loest den stillen
+   * Nachholversuch aus – samt dem kurz aufblitzenden Fenster, das
+   * niemand zuordnen kann.
+   */
+  function tokenGueltig() {
     if (!token) token = merkeLesen('homeiq_token');
-    return token || null;
+    if (!token) return false;
+    if (gueltigBis === null) {
+      var g = Number(merkeLesen('homeiq_token_bis'));
+      gueltigBis = g > 0 ? g : 0;
+    }
+    /* Ohne vermerkte Grenze stammt das Token aus einer aelteren
+       Fassung. Es bekommt eine Chance; scheitert es, raeumt der
+       Zugriff auf. */
+    if (!gueltigBis) return true;
+    if (jetzt() < gueltigBis) return true;
+    tokenVergessen();
+    return false;
+  }
+
+  /** Token weg, Konto bleibt – der Mensch war ja angemeldet. */
+  function tokenVergessen() {
+    token = null;
+    gueltigBis = 0;
+    merkeLoeschen('homeiq_token');
+    merkeLoeschen('homeiq_token_bis');
   }
 
   function status() {
-    if (!token) token = merkeLesen('homeiq_token');
+    var lebt = tokenGueltig();
     if (!konto) konto = merkeLesen('homeiq_konto');
     return {
-      angemeldet: !!token,
+      angemeldet: lebt,
       konto: konto,
       fehler: vorhanden() ? null : 'Google Identity Services nicht verfügbar.',
       bruecke: vorhanden()
@@ -278,7 +321,7 @@ function erzeugeDriveWeb(optionen) {
        ist das kein Ausfall, sondern schlicht: nicht angemeldet.
        Der Unterschied entscheidet, was der Mensch zu sehen
        bekommt – ein roter Kasten oder ein Knopf zum Anmelden. */
-    var zuerst = token
+    var zuerst = tokenGueltig()
       ? senden()
       : tokenHolen(true).then(function (t) {
           if (!t) throw nichtAngemeldet();
@@ -287,6 +330,11 @@ function erzeugeDriveWeb(optionen) {
 
     return zuerst.then(function (antwort) {
       if (antwort.status !== 401) return antwort;
+      /* Das gespeicherte Token taugt nicht mehr. Es wegzuwerfen ist
+         wichtiger als der Nachholversuch: Bleibt es liegen, meldet
+         die Oberflaeche weiter "angemeldet", und jeder Zugriff
+         laeuft erneut in ein 401 samt aufblitzendem Fenster. */
+      tokenVergessen();
       return tokenHolen(true).then(function (t) {
         if (!t) throw nichtAngemeldet();
         return senden();
