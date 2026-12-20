@@ -1297,3 +1297,26 @@ ueber den Schalter anmelden; ab dem naechsten Start laeuft es von
 selbst. Nachtraeglich erraten laesst sich das nicht - es gibt
 keine Spur im dauerhaften Speicher, aus der hervorginge, dass
 jemand Drive benutzt hat.
+
+## Der Anmeldebalken als Auffangnetz
+
+Die automatische Anmeldung beim Start kann scheitern, ohne dass
+etwas kaputt ist:
+
+Der stille Versuch (prompt: 'none') braucht Zugriff auf die
+Google-Sitzung ueber Drittanbieter-Cookies. Sperrt der Browser
+sie, findet das Fenster keine Sitzung, schliesst sofort und
+meldet popup_closed - das Aufblitzen unter einer Sekunde.
+
+Das Fenster danach kann der Popup-Blocker abfangen, weil kein
+Klick dahintersteht.
+
+Beides laesst sich von hier aus nicht erzwingen, die
+Ratlosigkeit danach schon. Dafuer der Balken: Ist der Abgleich
+eingeschaltet und niemand angemeldet, steht er oben mit dem
+Konto, das gemeint ist, und einem Knopf. Ein Klick darf ein
+Fenster oeffnen, und das ist der ganze Unterschied.
+
+Wer das nicht will, kann in den Einstellungen seines Browsers
+Pop-ups fuer diese Seite erlauben; dann greift auch der Versuch
+beim Start. Vorschreiben laesst sich das niemandem.
