@@ -1010,7 +1010,10 @@ Bis diese drei Punkte stehen, bleibt `KI_LOGIN` aus. Der Schutz
 gegen fremde Nutzung der Cloud-Run-Adresse ist so lange allein der
 Tageszähler je IP-Adresse.
 
-## COOP: same-origin-allow-popups statt same-origin
+## COOP: same-origin-allow-popups statt same-origin (ueberholt)
+
+> Diese Entscheidung gilt nicht mehr. Siehe "Gar keine
+> Cross-Origin-Opener-Policy" am Ende.
 
 Die Anmeldung bei Google laeuft in einem Popup, das der Seite sein
 Ergebnis zurueckmelden muss. Unter `Cross-Origin-Opener-Policy:
@@ -1206,3 +1209,37 @@ Blockiert der Browser das Fenster - was er bei einem Popup ohne
 Zutun darf -, bleibt es aus. Kein Fehler, keine Meldung; der
 Schalter bleibt der Weg, und der funktioniert, weil ein Klick
 dahintersteht.
+
+
+## Gar keine Cross-Origin-Opener-Policy
+
+Weder `same-origin` noch `same-origin-allow-popups`.
+
+Die Anmeldung bei Google laeuft in einem Popup; Googles Skript
+beobachtet dessen window.closed, um einen Abbruch zu erkennen.
+Jede COOP-Angabe laesst Chrome diesen Zugriff melden - "policy
+would block the window.closed call" -, und der stille Versuch
+beim Start endet sofort mit popup_closed. Das Fenster blitzt auf
+und ist wieder weg.
+
+Entschieden hat der Vergleich: VehicleIQ sendet seit jeher keine
+solche Kopfzeile, und dort funktioniert die Anmeldung beim Start -
+gleicher Browser, gleiches Konto, gleicher Code fuer das Token.
+Der Unterschied war diese eine Zeile.
+
+Zwischendurch stand hier, COOP sei unschuldig, weil die Anmeldung
+ueber den Schalter funktioniert. Das war ein Fehlschluss: Der
+Klickweg ueberlebt, weil GIS auf postMessage ausweicht; der stille
+Weg haengt an window.closed und tut es nicht.
+
+Was aufgegeben wird: COOP schirmt das eigene Fenster gegen fremde
+Fenster mit einem Griff darauf ab - eine Huerde gegen
+Spectre-artige Angriffe. Die App ist ohnehin nicht
+cross-origin-isoliert und braucht keine Schnittstelle, die das
+verlangt. Eine Schutzschicht, die die Anmeldung verhindert,
+schuetzt niemanden.
+
+Alles andere bleibt: CSP, frame-ancestors, nosniff,
+Referrer-Policy, Permissions-Policy, HSTS, Resource-Policy. Die
+Lockerung gilt genau einer Kopfzeile, und ein Test haelt fest,
+dass sie fehlt.
