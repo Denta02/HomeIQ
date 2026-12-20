@@ -528,3 +528,15 @@ textarea { resize: vertical; }
   border-radius: 8px; color: var(--rot);
   font-size: 13.5px; line-height: 1.5;
 }
+
+/* Der Balken, der zum Anmelden auffordert. Auffaellig genug, um
+   nicht uebersehen zu werden, aber kein Fehler: Es ist nichts
+   kaputt, es fehlt nur ein Klick. */
+.anmeldebalken {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 16px; padding: 12px 14px;
+  background: var(--gelb-t); border-left: 3px solid var(--gelb);
+  border-radius: 10px; font-size: 14px; line-height: 1.5;
+}
+.anmeldebalken span { flex: 1 1 220px; }
+.anmeldebalken .knopf { flex: 0 0 auto; }

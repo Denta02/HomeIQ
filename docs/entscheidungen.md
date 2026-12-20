@@ -1206,3 +1206,35 @@ Blockiert der Browser das Fenster - was er bei einem Popup ohne
 Zutun darf -, bleibt es aus. Kein Fehler, keine Meldung; der
 Schalter bleibt der Weg, und der funktioniert, weil ein Klick
 dahintersteht.
+
+## Automatische Anmeldung beim Start ist nicht erzwingbar
+
+Zwei Huerden, beide ausserhalb unseres Codes:
+
+Der stille Versuch (prompt: 'none') braucht Zugriff auf die
+Google-Sitzung ueber Drittanbieter-Cookies. Sperrt der Browser
+sie - inzwischen die Regel -, findet das Fenster keine Sitzung,
+schliesst sofort und meldet popup_closed. Das ist das
+Aufblitzen unter einer Sekunde.
+
+Das Fenster danach blockiert der Popup-Blocker, weil kein Klick
+dahintersteht. Also sieht der Mensch gar nichts mehr und ist
+nicht angemeldet.
+
+COOP ist nicht die Ursache, auch wenn die Konsole es nahelegt.
+Die Anmeldung ueber den Schalter funktioniert mit derselben
+Kopfzeile; waere der Fenstergriff gekappt, wuerde auch sie
+scheitern. GIS weicht auf postMessage aus, das Token kommt an.
+Die Warnung ist Laerm. Deshalb bleibt
+Cross-Origin-Opener-Policy auf same-origin-allow-popups und wird
+nicht auf unsafe-none gelockert - das waere Sicherheit gegen
+nichts eingetauscht.
+
+Was bleibt, ist ein Klick. Dafuer der Balken: Ist der Abgleich
+eingeschaltet und niemand angemeldet, steht er oben mit dem
+Konto, das gemeint ist, und einem Knopf. Ein Klick darf ein
+Fenster oeffnen, und das ist der ganze Unterschied.
+
+Wer das nicht will, kann in den Einstellungen seines Browsers
+Pop-ups fuer diese Seite erlauben; dann greift auch der Versuch
+beim Start. Vorschreiben laesst sich das niemandem.

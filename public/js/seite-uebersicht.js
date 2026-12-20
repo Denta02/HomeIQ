@@ -338,6 +338,7 @@
 
     var html =
       kopfzeile() +
+      anmeldeHinweis() +
       (meldung ? '<p class="meldung hinweis">' + esc(meldung) + '</p>' : '') +
       (leer ? '' : brennpunkt(liste) + bilanz(liste)) +
 
@@ -543,6 +544,34 @@
    * Google ist ein Popup, und Popups ohne Zutun des Menschen
    * blockiert der Browser.
    */
+  /**
+   * Sichtbarer Hinweis, wenn der Abgleich eingeschaltet ist, aber
+   * niemand angemeldet.
+   *
+   * Beim Start kann sich die App nicht von selbst anmelden: Der
+   * stille Versuch braucht Zugriff auf die Google-Sitzung über
+   * Drittanbieter-Cookies, die viele Browser sperren, und ein
+   * Fenster ohne Klick blockiert der Popup-Blocker. Beides ist
+   * nicht zu umgehen – wohl aber die Ratlosigkeit danach.
+   *
+   * Darum ein Knopf. Ein Klick darf ein Fenster öffnen, und das
+   * ist der ganze Unterschied.
+   */
+  function anmeldeHinweis() {
+    var sy = window.App.zustand.sync;
+    var dr = window.App.zustand.drive;
+    if (!sy || !dr || !dr.status) return '';
+    if (sy.istAktiv && !sy.istAktiv()) return '';
+
+    var st = dr.status();
+    if (st.angemeldet || !st.konto) return '';
+
+    return '<div class="anmeldebalken">' +
+      '<span>' + esc(T('drive.sitzungAbgelaufen', { konto: st.konto })) + '</span>' +
+      '<button type="button" class="knopf" data-drive="neuanmelden">' +
+      esc(T('menue.anmelden')) + '</button></div>';
+  }
+
   function angemeldetSein() {
     var dr = window.App.zustand.drive;
     if (!dr) return Promise.resolve(false);
@@ -703,6 +732,19 @@
        ihn – deshalb wird er beim Umlegen sofort gesperrt: Ein
        zweiter Klick, während der erste noch läuft, brächte
        Schalterstellung und Wirklichkeit auseinander. */
+    var neu = document.querySelector('[data-drive="neuanmelden"]');
+    if (neu) neu.addEventListener('click', function () {
+      this.disabled = true;
+      angemeldetSein().then(function (geht) {
+        meldung = geht ? null : T('drive.anmeldungNoetig');
+        zeichnen();
+        if (geht) belegeNachziehen();
+      }).catch(function () {
+        meldung = T('drive.anmeldungNoetig');
+        zeichnen();
+      });
+    });
+
     var schalter = document.getElementById('driveSchalter');
     if (schalter) schalter.addEventListener('change', function () {
       var sy = window.App.zustand.sync;
