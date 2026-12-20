@@ -1109,3 +1109,41 @@ schiefging.
 Der Knopf im Kopf nennt im Hinweis zusaetzlich das Konto. Damit
 beantwortet schon das Darueberfahren die haeufigste Frage an
 diesen Knopf: Bin ich verbunden, und mit wem?
+
+## Der stille Anmeldeversuch kennt kein Scheitern
+
+Beim Start versucht die App, ohne Dialog ein Token zu bekommen
+(prompt: 'none'). Gibt Google keines her, meldet es das ueber
+error_callback mit type "popup_closed". Das wurde bisher wie jeder
+andere Fehler behandelt: roter Kasten beim Oeffnen der Seite,
+"Drive beim Start nicht erreichbar: Anmeldung abgebrochen:
+popup_closed".
+
+Es ist aber kein Ausfall. Fuer jeden, der sich nie angemeldet hat,
+ist es der Normalfall - und fuer alle anderen heisst es, dass die
+Berechtigung abgelaufen ist. In beiden Faellen ist nichts kaputt,
+es fehlt nur die Anmeldung, und die holt man mit einem Klick.
+
+Darum:
+
+* Der stille Versuch loest mit null auf statt abzulehnen. Nur der
+  ausdrueckliche Anmeldeversuch kennt noch einen Abbruch - dort hat
+  der Mensch geklickt und erwartet eine Antwort.
+* Fehlt das Token, wirft der Zugriff einen Fehler mit dem Merkmal
+  `nichtAngemeldet`. Erkannt wird er am Merkmal, nicht am Wortlaut.
+* sync.js setzt dann "abgeschaltet" statt "fehler" und laesst
+  letzterFehler leer.
+* Beim Schreiben wird nicht wiederholt. Dreimal mit wachsender
+  Pause zu scheitern aendert nichts daran, dass niemand angemeldet
+  ist. Der Vermerk bleibt offen, der Stand geht also hoch, sobald
+  sich jemand anmeldet.
+
+Dazu eine Frist von drei Sekunden fuer den stillen Versuch, wie in
+VehicleIQ. Google meldet sich nicht immer - weder mit Erfolg noch
+mit Fehler -, und ohne Grenze haengt der Start daran.
+
+Nicht uebernommen aus VehicleIQ: Dort folgt auf den gescheiterten
+stillen Versuch sofort ein sichtbarer Anmeldedialog. Ein Popup
+ohne Zutun des Nutzers wird von Browsern blockiert, und wer die
+App nur kurz oeffnen will, bekommt ungefragt einen
+Google-Anmeldeschirm. Hier wartet die App auf den Klick.

@@ -42,6 +42,12 @@ var PFLICHT_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 var SCOPE = 'openid email ' + PFLICHT_SCOPE;
 var DATEINAME = 'homeiq_daten.json';
 
+/* Wie lange der stille Anmeldeversuch bekommt. Google meldet sich
+   nicht immer – weder mit Erfolg noch mit Fehler. Ohne diese Grenze
+   haengt der Start daran, und der Mensch sieht eine Seite, die nicht
+   fertig wird. Drei Sekunden, wie in VehicleIQ. */
+var STILL_FRIST_MS = 3000;
+
 /* Ordner wie in VehicleIQ: ein Ordner für die App, darunter die
    Daten und die Belege getrennt. Eine lose Datei in der Wurzel des
    Drive geht zwischen allem anderen unter, und beim Löschen weiß
@@ -56,6 +62,9 @@ function erzeugeDriveWeb(optionen) {
   var clientId = o.clientId || '';
   var scope = o.scope || SCOPE;
   var dateiname = o.dateiname || DATEINAME;
+  /* Einstellbar, damit der Zeitablauf prüfbar ist, ohne dass ein
+     Test drei Sekunden wartet. */
+  var stillFristMs = o.stillFristMs || STILL_FRIST_MS;
 
   /**
    * Google Identity Services wird mit `async` geladen und ist beim
@@ -115,12 +124,38 @@ function erzeugeDriveWeb(optionen) {
     }
 
     return new Promise(function (aufloesen, ablehnen) {
+      /* Der stille Versuch kennt keinen Fehlschlag, nur ein Nein.
+         Er laeuft beim Start ohne Zutun des Menschen; dass Google
+         ohne Dialog kein Token hergibt, ist der Normalfall fuer
+         jeden, der sich nie angemeldet hat. Das als Fehler zu
+         behandeln hiesse, beim Oeffnen der Seite einen roten
+         Kasten zu zeigen, an dem nichts kaputt ist. */
+      var erledigt = false;
+      function nein() {
+        if (erledigt) return;
+        erledigt = true;
+        aufloesen(null);
+      }
+      function ja(wert) {
+        if (erledigt) return;
+        erledigt = true;
+        aufloesen(wert);
+      }
+      function schiefgegangen(e) {
+        if (erledigt) return;
+        erledigt = true;
+        if (still) { aufloesen(null); return; }
+        ablehnen(e);
+      }
+
+      if (still) setTimeout(nein, stillFristMs);
+
       var klient = gisHolen().accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: scope,
         prompt: still ? 'none' : (erzwingeAuswahl ? 'select_account' : ''),
         callback: function (antwort) {
-          if (antwort.error) { ablehnen(new Error(String(antwort.error))); return; }
+          if (antwort.error) { schiefgegangen(new Error(String(antwort.error))); return; }
 
           /* Der Nutzer kann im Google-Dialog das Häkchen für Drive
              weglassen. Dann ist das Token gültig, aber wertlos –
@@ -130,16 +165,17 @@ function erzeugeDriveWeb(optionen) {
             ? gisHolen().accounts.oauth2.hasGrantedAllScopes(antwort, PFLICHT_SCOPE)
             : true;
           if (!alleErteilt) {
-            ablehnen(new Error('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.'));
+            schiefgegangen(new Error('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.'));
             return;
           }
 
           token = antwort.access_token;
           merkeSetzen('homeiq_token', token);
-          aufloesen(token);
+          ja(token);
         },
         error_callback: function (fehler) {
-          ablehnen(new Error('Anmeldung abgebrochen: ' + ((fehler && fehler.type) || 'unbekannt')));
+          schiefgegangen(new Error('Anmeldung abgebrochen: ' +
+            ((fehler && fehler.type) || 'unbekannt')));
         }
       });
       klient.requestAccessToken();
@@ -213,6 +249,17 @@ function erzeugeDriveWeb(optionen) {
    * geholt und wiederholt – Zugriffstoken laufen nach etwa einer
    * Stunde ab, und das soll den Nutzer nichts angehen.
    */
+  /**
+   * Kein Fehler im eigentlichen Sinn, sondern eine Lage: Es liegt
+   * keine gueltige Anmeldung vor. Der Aufrufer erkennt sie am
+   * Merkmal, nicht am Wortlaut – Texte aendern sich.
+   */
+  function nichtAngemeldet() {
+    var e = new Error('Nicht bei Google angemeldet.');
+    e.nichtAngemeldet = true;
+    return e;
+  }
+
   function driveHole(url, einstellungen) {
     if (!token) token = merkeLesen('homeiq_token');
 
@@ -227,11 +274,23 @@ function erzeugeDriveWeb(optionen) {
       return hole(url, neu);
     };
 
-    var zuerst = token ? senden() : tokenHolen(true).then(senden);
+    /* Ohne Token wird still eines geholt. Gibt Google keines her,
+       ist das kein Ausfall, sondern schlicht: nicht angemeldet.
+       Der Unterschied entscheidet, was der Mensch zu sehen
+       bekommt – ein roter Kasten oder ein Knopf zum Anmelden. */
+    var zuerst = token
+      ? senden()
+      : tokenHolen(true).then(function (t) {
+          if (!t) throw nichtAngemeldet();
+          return senden();
+        });
 
     return zuerst.then(function (antwort) {
       if (antwort.status !== 401) return antwort;
-      return tokenHolen(true).then(senden);
+      return tokenHolen(true).then(function (t) {
+        if (!t) throw nichtAngemeldet();
+        return senden();
+      });
     }).then(function (antwort) {
       if (antwort.ok) return antwort;
       return antwort.json().catch(function () { return null; }).then(function (koerper) {
@@ -253,6 +312,7 @@ function erzeugeDriveWeb(optionen) {
    */
   function fehlerArt(e) {
     if (!e) return 'unbekannt';
+    if (e.nichtAngemeldet) return 'anmeldung';
     if (/ratelimit/i.test(e.grund || '')) return 'unbekannt';   // kurze Drosselung, kein Rechteproblem
     if (/quota|storage/i.test(e.grund || '')) return 'speicher';
     if (e.status === 401 || e.status === 403) return 'berechtigung';
