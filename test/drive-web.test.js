@@ -41,7 +41,7 @@ function gisAttrappe(opts) {
                 if (o.stumm) return;   /* gar keine Antwort */
                 if (o.fehler) { k.callback({ error: o.fehler }); return; }
                 if (o.scopeAbgelehnt) { k.callback({ access_token: 't' + zaehler }); return; }
-                k.callback({ access_token: 't' + zaehler });
+                k.callback({ access_token: 't' + zaehler, expires_in: o.laufzeit || 3600 });
               }, 0);
             }
           };
@@ -453,6 +453,77 @@ p('ohne Anmeldung kein Token',
   await a.laden().catch((e) => { gefangen = e; });
   p('gibt auf statt zu haengen', gefangen && gefangen.nichtAngemeldet, true);
   p('und zwar zuegig', Date.now() - begonnen < 1000, true);
+}
+
+/* --- Ein abgelaufenes Token ist keine Anmeldung --- */
+{
+  /* Genau die Lage aus der Konsole: Ein Token liegt noch im
+     Speicher, Drive antwortet mit 401, und die Oberflaeche meldet
+     trotzdem "Angemeldet als ...". */
+  const sitz = sitzungAttrappe();
+  sitz.setItem('homeiq_token', 'altes-token');
+  sitz.setItem('homeiq_token_bis', String(1750000000000 - 1000));
+  sitz.setItem('homeiq_konto', 'dennis@example.de');
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({ fehlerTyp: 'popup_closed' }),
+    fetchFn: driveAttrappe({}).fetch, sitzung: sitz, jetzt: () => 1750000000000 });
+  const st = a.status();
+  p('gilt nicht als angemeldet', st.angemeldet, false);
+  p('Konto bleibt bekannt', st.konto, 'dennis@example.de');
+  p('und ist aus dem Speicher geraeumt', sitz.getItem('homeiq_token'), null);
+}
+
+{
+  /* Mit Laufzeit gilt es. */
+  const sitz = sitzungAttrappe();
+  sitz.setItem('homeiq_token', 'frisches-token');
+  sitz.setItem('homeiq_token_bis', String(1750000000000 + 600000));
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitz, jetzt: () => 1750000000000 });
+  p('gueltiges Token zaehlt', a.status().angemeldet, true);
+}
+
+{
+  /* Aus einer aelteren Fassung ohne vermerkte Grenze: bekommt eine
+     Chance, statt den Menschen grundlos abzumelden. */
+  const sitz = sitzungAttrappe();
+  sitz.setItem('homeiq_token', 'token-ohne-grenze');
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitz, jetzt: () => 1750000000000 });
+  p('alte Fassung wird nicht ausgesperrt', a.status().angemeldet, true);
+}
+
+{
+  /* Antwortet Drive mit 401 und der stille Nachholversuch scheitert,
+     wird das Token weggeworfen - sonst blitzt bei jedem Zugriff
+     wieder ein Fenster auf. */
+  const sitz = sitzungAttrappe();
+  sitz.setItem('homeiq_token', 'totes-token');
+  sitz.setItem('homeiq_token_bis', String(1750000000000 + 600000));
+  const dr = driveAttrappe({});
+  dr.fetch = async () => ({ ok: false, status: 401,
+    json: async () => ({ error: {} }), text: async () => '' });
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({ fehlerTyp: 'popup_closed' }), fetchFn: dr.fetch,
+    sitzung: sitz, jetzt: () => 1750000000000 });
+  let gefangen = null;
+  await a.laden().catch((e) => { gefangen = e; });
+  p('als fehlende Anmeldung gemeldet', gefangen && gefangen.nichtAngemeldet, true);
+  p('Token weggeworfen', sitz.getItem('homeiq_token'), null);
+  p('danach nicht mehr angemeldet', a.status().angemeldet, false);
+}
+
+{
+  /* Die Laufzeit aus Googles Antwort wird vermerkt. */
+  const sitz = sitzungAttrappe();
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({ laufzeit: 3600 }), fetchFn: driveAttrappe({}).fetch,
+    sitzung: sitz, jetzt: () => 1750000000000 });
+  await a.anmelden();
+  p('Grenze vermerkt', Number(sitz.getItem('homeiq_token_bis')),
+    1750000000000 + 3540 * 1000);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

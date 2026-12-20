@@ -535,6 +535,26 @@
    * keine Nachricht. Gemeldet wird nur, was der Mensch wissen muss –
    * Dokumente, hinter denen keine Datei mehr steckt.
    */
+  /**
+   * Stellt sicher, dass eine Anmeldung vorliegt – notfalls durch
+   * Anmelden.
+   *
+   * Nur aus einem Klick heraus aufrufen. Das Anmeldefenster von
+   * Google ist ein Popup, und Popups ohne Zutun des Menschen
+   * blockiert der Browser.
+   */
+  function angemeldetSein() {
+    var dr = window.App.zustand.drive;
+    if (!dr) return Promise.resolve(false);
+    var st = dr.status && dr.status();
+    if (st && st.angemeldet) return Promise.resolve(true);
+    if (!dr.anmelden) return Promise.resolve(false);
+    return Promise.resolve(dr.anmelden()).then(function () {
+      var neu = dr.status && dr.status();
+      return !!(neu && neu.angemeldet);
+    });
+  }
+
   function belegeNachziehen() {
     if (!window.App.belegeAbgleichen) return Promise.resolve();
     return window.App.belegeAbgleichen().then(function (e) {
@@ -695,16 +715,33 @@
         sy.abschalten().then(zeichnen);
         return;
       }
-      sy.einschalten().then(function (r) {
-        meldung = r.fehler ? r.fehler
-          : (r.entscheidungNoetig
-            ? 'Beide Seiten haben sich geändert. Die Auswahl triffst du in der Geräteakte.'
-            : 'Abgleich eingeschaltet. ' + (r.begruendung || ''));
-        zeichnen();
-      }).catch(function () {
-        meldung = 'Abgleich ließ sich nicht einschalten.';
-        zeichnen();
-      });
+      /* Ohne Anmeldung zuerst anmelden. Dieser Klick ist der
+         richtige Moment dafür: Ein Anmeldefenster darf nur
+         aufgehen, wenn ein Mensch etwas angeklickt hat. Beim Laden
+         der Seite blockiert der Browser es – deshalb ließ sich der
+         Abgleich bisher nur über das Menü einschalten. */
+      angemeldetSein()
+        .then(function (geht) {
+          if (!geht) {
+            meldung = T('drive.anmeldungNoetig');
+            schalter.checked = false;
+            zeichnen();
+            return null;
+          }
+          return sy.einschalten().then(function (r) {
+            meldung = r.fehler ? r.fehler
+              : (r.entscheidungNoetig
+                ? 'Beide Seiten haben sich geändert. Die Auswahl triffst du in der Geräteakte.'
+                : 'Abgleich eingeschaltet. ' + (r.begruendung || ''));
+            zeichnen();
+            return belegeNachziehen();
+          });
+        })
+        .catch(function (e) {
+          meldung = (e && e.message) || 'Abgleich ließ sich nicht einschalten.';
+          schalter.checked = false;
+          zeichnen();
+        });
     });
   }
 
