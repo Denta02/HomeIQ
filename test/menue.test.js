@@ -275,9 +275,13 @@ I.setze('de');
      niemand zu entscheiden. */
   p('die Sicherung wird zugesagt', /gesichert/.test(w), true);
 
-  /* Kein data-menue-zu: Die Wahl laesst sich nicht wegklicken,
-     ohne sie zu treffen. Sonst bliebe der Abgleich in der Schwebe. */
-  p('nicht wegklickbar', /data-menue-zu/.test(w), false);
+  /* Frueher gab es hier bewusst kein data-menue-zu: Die Wahl sollte
+     sich nicht wegklicken lassen, damit der Abgleich nicht in der
+     Schwebe bleibt. Das war falsch herum gedacht. Ein Fenster ohne
+     sichtbaren Ausgang ist eine Falle fuer jeden, der Escape nicht
+     kennt, und in der Schwebe bleibt nichts: Ohne Entscheidung
+     bleibt der Abgleich aus, und die Seite sagt das. */
+  p('es gibt einen Ausgang', /data-menue-zu/.test(w), true);
 
   const andersherum = M.driveWahlHtml({
     lokal: { name: 'A', geraete: 1, geaendert: '2026-01-01T00:00:00.000Z' },
@@ -382,6 +386,22 @@ I.setze('de');
     empfehlung: 'fern'
   }, T);
   p('nichts gesperrt', /disabled/.test(w), false);
+}
+
+/* ---------- Der Wahldialog ist von den anderen zu unterscheiden ---------- */
+
+/* Drei Dialoge hiessen drive-blatt. Wer mit querySelector nach
+   einem suchte, bekam irgendeinen - in der Praxis das darunter
+   liegende Drive-Fenster, und die Klicks liefen ins Leere. */
+{
+  const wahl = M.driveWahlHtml({
+    lokal: { name: 'A', geraete: 7, geaendert: '2026-12-21T00:00:00Z' },
+    fern: { name: 'B', geraete: 7, geaendert: '2026-12-21T01:00:00Z' },
+    empfehlung: 'fern' }, T);
+  const blatt = M.driveBlattHtml({ zustand: 'aktuell', eingerichtet: true,
+    konto: 'a@b.de', zuletzt: 'gerade eben' }, T);
+  p('Wahl hat eigene Klasse', /drive-wahl-blatt/.test(wahl), true);
+  p('das Drive-Fenster nicht', /drive-wahl-blatt/.test(blatt), false);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

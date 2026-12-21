@@ -630,12 +630,34 @@
 
   /** Die Wahl zwischen beiden Ständen. */
   function driveWahlZeigen(w) {
-    if (!driveWahlBlatt) driveWahlBlatt = window.Menue.fenster(document);
-    driveWahlBlatt.zeige(window.Menue.driveWahlHtml(w, T));
+    /* Erst das Drive-Fenster zu. Zwei Blätter übereinander heißt:
+       Das obere bekommt die Klicks nicht, das untere reagiert auf
+       Knöpfe, die es nicht hat, und der Mensch sitzt fest. */
+    if (driveBlatt && driveBlatt.istOffen && driveBlatt.istOffen()) {
+      driveBlatt.schliessen();
+    }
 
-    var knoten = document.querySelector('.drive-blatt');
+    if (!driveWahlBlatt) driveWahlBlatt = window.Menue.fenster(document);
+    /* Falls noch eine ältere Wahl offen steht: erst weg damit,
+       sonst tut zeige() gar nichts. */
+    if (driveWahlBlatt.istOffen && driveWahlBlatt.istOffen()) {
+      driveWahlBlatt.schliessen();
+    }
+
+    /* Den eigenen Knoten nehmen, nicht im Dokument suchen: Mehrere
+       Dialoge tragen dieselbe Klasse, und querySelector liefert den
+       ersten – nicht den, der gerade aufgegangen ist. */
+    var knoten = driveWahlBlatt.zeige(window.Menue.driveWahlHtml(w, T));
     if (!knoten) return;
     knoten.addEventListener('click', function (e) {
+      /* Weggeklickt ohne Wahl: Das ist erlaubt, aber es darf nicht
+         wortlos geschehen – sonst steht der Schalter auf aus und
+         niemand weiß, warum. */
+      if (e.target.closest && e.target.closest('[data-menue-zu]')) {
+        meldung = T('drive.wahl.offen');
+        setTimeout(zeichnen, 0);
+        return;
+      }
       var k = e.target.closest ? e.target.closest('[data-drive-wahl]') : null;
       if (!k) return;
       if (k.disabled) return;
