@@ -638,13 +638,39 @@
     knoten.addEventListener('click', function (e) {
       var k = e.target.closest ? e.target.closest('[data-drive-wahl]') : null;
       if (!k) return;
+      if (k.disabled) return;
       var wahl = k.getAttribute('data-drive-wahl');
       driveWahlBlatt.schliessen();
       var sy = window.App.zustand.sync;
+
+      if (wahl === 'zurueck') {
+        Promise.resolve(sy.sicherungWiederherstellen()).then(function (r) {
+          if (!r || !r.erfolg) {
+            meldung = (r && r.fehler) || T('drive.zurueck.keine');
+          } else {
+            /* Die Oberfläche hält den alten Stand noch in der Hand.
+               Neu laden ist hier ehrlicher als an zwanzig Stellen
+               nachzuziehen und eine davon zu vergessen. */
+            meldung = T('drive.zurueck.erfolg', { name: r.quelle || '' });
+            window.location.reload();
+            return;
+          }
+          zeichnen();
+        }).catch(function (e) {
+          meldung = (e && e.message) || T('drive.zurueck.keine');
+          zeichnen();
+        });
+        return;
+      }
+
       Promise.resolve(sy.entscheidung(wahl)).then(function (r) {
         meldung = r && r.fehler ? r.fehler
           : 'Übernommen: ' + (r && r.quelle ? r.quelle : wahl);
         zeichnen();
+        /* Bei einem Fehler steht die Wahl weiter offen - der Mensch
+           muss sie noch einmal sehen, sonst bleibt er mit einer
+           Meldung und ohne Möglichkeit zurück. */
+        if (r && r.entscheidungNoetig) { driveWahlZeigen(r); return; }
         belegeNachziehen();
       });
     });

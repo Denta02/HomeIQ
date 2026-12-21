@@ -1320,3 +1320,37 @@ Fenster oeffnen, und das ist der ganze Unterschied.
 Wer das nicht will, kann in den Einstellungen seines Browsers
 Pop-ups fuer diese Seite erlauben; dann greift auch der Versuch
 beim Start. Vorschreiben laesst sich das niemandem.
+
+## Ein leerer Stand ist dasselbe wie kein Stand
+
+Die Schutzregel beim Umschalten fragte, OB in Drive etwas liegt:
+
+    if (!fern) { ... nicht laden ... }
+
+Sie hat nie gefragt, WAS dort liegt. In Drive lag ein Stand - mit
+einem Haushalt "Mein Zuhause" und null Geraeten, so wie ihn die App
+beim ersten Start anlegt. Das Objekt war vorhanden, also lief die
+Pruefung durch, und sieben erfasste Geraete wurden gegen nichts
+eingetauscht.
+
+Geprueft wird jetzt der Inhalt. istLeer() zaehlt die Geraete ueber
+alle Haushalte; null Geraete ist leer, egal wie viele Haushalte
+darin stehen. Abgelehnt wird nur, wenn die Gegenseite leer und die
+eigene es nicht ist - leer gegen leer ist kein Verlust und darf
+nicht klemmen.
+
+Dazu zwei Dinge in der Oberflaeche:
+
+Die leere Seite der Wahl ist gesperrt und nennt den Grund. Sie
+bleibt sichtbar, damit niemand sie sucht.
+
+Das Zurueckholen hat einen Knopf bekommen.
+sicherungWiederherstellen() gab es laengst, aufrufbar war es nur
+ueber die Konsole - waehrend der Dialog "laesst sich zurueckholen"
+verspricht. Ein Versprechen ohne Knopf ist im Ernstfall nichts
+wert, und der Ernstfall ist genau der Moment, in dem niemand eine
+Konsole oeffnen will.
+
+Und: Schlaegt eine Wahl fehl, wird sie wieder angezeigt. Vorher
+blieb der Mensch mit einer Meldung zurueck und ohne Moeglichkeit,
+anders zu entscheiden.

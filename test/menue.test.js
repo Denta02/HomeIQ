@@ -355,5 +355,34 @@ I.setze('de');
   p('ohne Konto kein Gedankenstrich', / – /.test(ohne), false);
 }
 
+/* ---------- Eine leere Seite der Wahl ist gesperrt ---------- */
+
+/* Sieben Geraete gegen null einzutauschen kann niemand gemeint
+   haben. Der Knopf bleibt sichtbar, damit man ihn nicht sucht,
+   aber er ist gesperrt und nennt den Grund. */
+{
+  const w = M.driveWahlHtml({
+    lokal: { name: 'Brückenstr. 3', geraete: 7, geaendert: '2026-12-21T17:24:14Z' },
+    fern: { name: 'Mein Zuhause', geraete: 0, geaendert: null },
+    empfehlung: 'lokal'
+  }, T);
+  p('leere Seite gesperrt', /data-drive-wahl="fern"[^>]*disabled|disabled[^>]*data-drive-wahl="fern"/.test(w)
+    || /class="drive-wahl leer" disabled/.test(w), true);
+  p('Grund steht dabei', /kein Gerät|kein Geraet/.test(w), true);
+  p('volle Seite bleibt anklickbar',
+    /data-drive-wahl="lokal"/.test(w) && !/leer" disabled[^>]*lokal/.test(w), true);
+  p('Zurueckholen wird angeboten', /data-drive-wahl="zurueck"/.test(w), true);
+}
+
+{
+  /* Sind beide gefuellt, ist nichts gesperrt. */
+  const w = M.driveWahlHtml({
+    lokal: { name: 'A', geraete: 3, geaendert: '2026-12-01T00:00:00Z' },
+    fern: { name: 'B', geraete: 5, geaendert: '2026-12-20T00:00:00Z' },
+    empfehlung: 'fern'
+  }, T);
+  p('nichts gesperrt', /disabled/.test(w), false);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

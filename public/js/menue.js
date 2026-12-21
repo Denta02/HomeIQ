@@ -228,7 +228,12 @@ function driveWahlHtml(w, t) {
   var a = w || {};
   function seite(art, stand, empfohlen) {
     var s = stand || {};
+    /* Eine Seite ohne ein einziges Gerät zu laden, loescht nur. Der
+       Knopf bleibt sichtbar - sonst raetselt man, wo er hin ist -,
+       ist aber gesperrt und sagt, warum. */
+    var leer = s.geraete === 0;
     return '<button type="button" class="drive-wahl' + (empfohlen ? ' empfohlen' : '') +
+      (leer ? ' leer" disabled aria-disabled="true' : '') +
       '" data-drive-wahl="' + esc(art) + '">' +
       '<b>' + esc(t('drive.wahl.' + art)) + '</b>' +
       '<small>' + esc(s.name || '–') + ' · ' +
@@ -236,6 +241,7 @@ function driveWahlHtml(w, t) {
           geraete: s.geraete === undefined ? '?' : s.geraete,
           stand: s.geaendert ? s.geaendert.slice(0, 10) : '?' })) + '</small>' +
       (empfohlen ? '<span class="tipp">' + esc(t('drive.wahl.neuer')) + '</span>' : '') +
+      (leer ? '<em class="warum">' + esc(t('drive.wahl.leer')) + '</em>' : '') +
       '</button>';
   }
 
@@ -250,6 +256,11 @@ function driveWahlHtml(w, t) {
         '<button type="button" class="knopf zart breit abstand" data-drive-wahl="zusammen">' +
           esc(t('drive.wahl.zusammen')) + '</button>' +
         '<p class="drive-zuletzt leise abstand">' + esc(t('drive.wahl.sicherung')) + '</p>' +
+        /* Das Versprechen "laesst sich zurueckholen" braucht einen
+           Knopf. Ohne ihn ist es ein Satz, der im Ernstfall nichts
+           wert ist. */
+        '<button type="button" class="knopf zart breit" data-drive-wahl="zurueck">' +
+          esc(t('drive.wahl.zurueckholen')) + '</button>' +
       '</div></div>';
 }
 

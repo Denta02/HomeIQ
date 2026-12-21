@@ -653,6 +653,78 @@ function bau(opts){
   p('Vermerk bleibt offen', (await sy.vermerkLesen()).offen, true);
 }
 
+/* --- Ein leerer Stand aus Drive darf nichts ueberschreiben --- */
+
+/* Der Fall, der sieben erfasste Geraete gekostet hat: In Drive lag
+   ein Stand - aber einer ohne ein einziges Geraet. Die alte Pruefung
+   fragte nur, OB dort etwas liegt, nicht WAS. */
+{
+  const { sy, dr, sp, u } = bau();
+  p('voll ist nicht leer',
+    sy.istLeer({ objekte: [{ geraete: [{ id: 'g' }] }] }), false);
+  p('ohne Geraete ist leer',
+    sy.istLeer({ objekte: [{ id: 'o', name: 'Mein Zuhause', geraete: [] }] }), true);
+  p('ohne Haushalte ist leer', sy.istLeer({ objekte: [] }), true);
+  p('nichts ist leer', sy.istLeer(null), true);
+
+  await sy.aenderung({ name: 'Start', geraete: [{ id: 'a', name: 'A' }] });
+  await u.lauf(1500);
+  await sy.abschalten();
+
+  /* Lokal sieben Geraete, in Drive ein frischer leerer Stand. */
+  await sp.sichern('objekt', { geaendert: '2026-12-21T17:24:14.184Z', objekte: [
+    { id: 'h1', name: 'Brückenstr. 3', geaendert: '2026-12-21T17:22:53.680Z',
+      geraete: [{ id: 'g1', name: 'Xiaomi TV' }, { id: 'g2', name: 'MacBook' }] }] });
+  dr.stand = { geaendert: '2026-12-21T18:00:00.000Z', objekte: [
+    { id: 'h9', name: 'Mein Zuhause', geaendert: '2026-12-21T18:00:00.000Z',
+      geraete: [] }] };
+
+  const frage = await sy.einschalten();
+  p('Wahl wird gestellt', frage.entscheidungNoetig, true);
+  p('Drive zeigt null Geraete', frage.fern.geraete, 0);
+
+  const r = await sy.entscheidung('fern');
+  p('wird abgelehnt', !!(r && r.fehler), true);
+  p('und sagt warum', /kein einziges Gerät/.test(r.fehler), true);
+  p('Wahl bleibt offen', r.entscheidungNoetig, true);
+  p('Empfehlung lokal', r.empfehlung, 'lokal');
+  p('nichts ueberschrieben',
+    (await sp.laden('objekt')).daten.objekte[0].name, 'Brückenstr. 3');
+  p('Geraete noch da',
+    (await sp.laden('objekt')).daten.objekte[0].geraete.length, 2);
+
+  /* Die lokale Wahl geht weiterhin. */
+  const l = await sy.entscheidung('lokal');
+  p('lokal behalten geht', l.quelle, 'lokal behalten');
+}
+
+{
+  /* Ein echter Stand mit Geraeten wird weiterhin geladen, und das
+     Zurueckholen bringt den ueberschriebenen zurueck - sonst waere
+     das Versprechen im Dialog nichts wert. */
+  const { sy, dr, sp, u } = bau();
+  await sy.aenderung({ name: 'Start', geraete: [{ id: 'a', name: 'A' }] });
+  await u.lauf(1500);
+  await sy.abschalten();
+
+  await sp.sichern('objekt', { geaendert: '2026-03-01T10:00:00Z', objekte: [
+    { id: 'h1', name: 'Zuhause', geaendert: '2026-03-01T10:00:00Z',
+      geraete: [{ id: 'g1', name: 'Meins' }] }] });
+  dr.stand = { geaendert: '2026-04-01T10:00:00Z', objekte: [
+    { id: 'h2', name: 'Anders', geaendert: '2026-04-01T10:00:00Z',
+      geraete: [{ id: 'g2', name: 'Fremd' }] }] };
+
+  await sy.einschalten();
+  const genommen = await sy.entscheidung('fern');
+  p('echter Stand wird geladen', genommen.quelle, 'Drive übernommen');
+
+  const zurueck = await sy.sicherungWiederherstellen();
+  p('Zurueckholen gelingt', zurueck.erfolg, true);
+  p('und bringt den alten Stand', zurueck.daten.objekte[0].name, 'Zuhause');
+  p('auch im Speicher',
+    (await sp.laden('objekt')).daten.objekte[0].name, 'Zuhause');
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();
