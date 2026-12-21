@@ -1355,6 +1355,25 @@ Und: Schlaegt eine Wahl fehl, wird sie wieder angezeigt. Vorher
 blieb der Mensch mit einer Meldung zurueck und ohne Moeglichkeit,
 anders zu entscheiden.
 
+## Eine offene Wahl wird gezeigt, nicht beschrieben
+
+Beim Einschalten ueber den Schalter kam die Antwort
+entscheidungNoetig zurueck, und die Oberflaeche schrieb dazu:
+"Beide Seiten haben sich geaendert. Die Auswahl triffst du in der
+Geraeteakte." Dieser Satz stammte aus einem frueheren Entwurf, in
+dem der Dialog dort lag. Inzwischen liegt er in der Uebersicht -
+der Satz verwies also ins Leere.
+
+Sichtbar war das als Schalter, der nichts tut: kein Dialog, kein
+Abgleich, und eine Meldung, die auf eine Stelle zeigt, an der
+nichts zu finden ist. Der Abgleich bleibt dabei aus, denn
+einschalten() schaltet erst nach der Entscheidung ein.
+
+Jetzt oeffnet auch dieser Weg den Dialog. Ein Test geht alle
+Stellen durch, die auf entscheidungNoetig reagieren, und verlangt,
+dass jede driveWahlZeigen aufruft. Eine Antwort, die eine
+Entscheidung verlangt, darf nie nur beschrieben werden.
+
 ## Der Wahldialog war nicht bedienbar
 
 Drei Dialoge trugen die Klasse drive-blatt: das Drive-Fenster, die

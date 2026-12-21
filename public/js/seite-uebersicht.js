@@ -819,10 +819,20 @@
             return null;
           }
           return sy.einschalten().then(function (r) {
+            /* Weichen beide Seiten voneinander ab, ist die Wahl zu
+               treffen – und zwar hier und jetzt. Vorher stand hier
+               nur ein Satz, der auf die Geräteakte verwies; der
+               stammte aus einem früheren Entwurf, in dem der Dialog
+               dort lag. Das Ergebnis war ein Schalter, der nichts
+               tat, ohne zu sagen warum. */
+            if (r && r.entscheidungNoetig) {
+              meldung = null;
+              zeichnen();
+              driveWahlZeigen(r);
+              return null;
+            }
             meldung = r.fehler ? r.fehler
-              : (r.entscheidungNoetig
-                ? 'Beide Seiten haben sich geändert. Die Auswahl triffst du in der Geräteakte.'
-                : 'Abgleich eingeschaltet. ' + (r.begruendung || ''));
+              : 'Abgleich eingeschaltet. ' + (r.begruendung || '');
             zeichnen();
             return belegeNachziehen();
           });
