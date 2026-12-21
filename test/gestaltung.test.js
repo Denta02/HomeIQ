@@ -357,5 +357,30 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /^\.wolke\s*\{[^}]*width:/m.test(css), true);
 }
 
+/* ---------- Eine offene Wahl wird immer gezeigt ---------- */
+
+/* Der Schalter bekam die offene Wahl zurueck und schrieb nur einen
+   Satz darueber, statt sie anzuzeigen - ein Rest aus einem frueheren
+   Entwurf, in dem der Dialog in der Geraeteakte lag. Das Ergebnis
+   war ein Schalter, der nichts tat. Wer kuenftig auf
+   entscheidungNoetig reagiert, muss den Dialog oeffnen. */
+{
+  const quelle = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'js', 'seite-uebersicht.js'), 'utf8');
+  const zeilen = quelle.split('\n');
+  let stellen = 0, ohneDialog = [];
+  zeilen.forEach((z, i) => {
+    if (z.indexOf('entscheidungNoetig') === -1) return;
+    if (z.trim().startsWith('*') || z.trim().startsWith('/*')) return;
+    stellen++;
+    const umfeld = zeilen.slice(i, i + 5).join('\n');
+    if (umfeld.indexOf('driveWahlZeigen') === -1) ohneDialog.push(i + 1);
+  });
+  p('es gibt solche Stellen', stellen > 0, true);
+  p('jede oeffnet den Dialog', ohneDialog, []);
+  p('kein Verweis auf die Geraeteakte mehr',
+    /Auswahl triffst du in der Geräteakte/.test(quelle), false);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
