@@ -479,8 +479,9 @@
   function driveErstfrage() {
     var z = window.App.zustand;
     /* Nur im Browser: Im WebView hängt der Zugriff am Konto des
-       Geräts, da gibt es nichts zu fragen. */
-    if (z.driveArt !== 'web') return Promise.resolve();
+       Geräts, da gibt es nichts zu fragen. Gefragt wird an einer
+       Stelle – siehe App.plattform(). */
+    if (!window.App.plattform().webAbgleich) return Promise.resolve();
     var sy = z.sync;
     if (!sy) return Promise.resolve();
 

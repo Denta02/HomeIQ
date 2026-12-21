@@ -258,6 +258,41 @@ function fenster(lager) {
     p('leise versucht', dr._t.still, 1);
   }
 
+    /* --- Die Plattformfrage an einer Stelle --- */
+
+  /* VehicleIQ beantwortet sie in jeder Drive-Funktion neu. Das ist
+     verlaesslich, aber man muss daran denken - beim Belegabgleich
+     hat HomeIQ es nur zufaellig richtig gemacht. */
+  {
+    const w = fenster({});
+    await w.App.starten();
+    const pl = w.App.plattform();
+    p('kennt die Art', typeof pl.art, 'object');
+    p('nennt den Webabgleich', typeof pl.webAbgleich, 'boolean');
+    p('nennt die Belege', typeof pl.belege, 'boolean');
+  }
+
+  {
+    /* Android: Die Webschicht gleicht nicht selbst ab. */
+    const w = fenster({});
+    await w.App.starten();
+    w.App.zustand.driveArt = 'android';
+    w.App.zustand.drive = { status: () => ({ angemeldet: true }) };
+    const pl = w.App.plattform();
+    p('android erkannt', pl.android, true);
+    p('kein Webabgleich', pl.webAbgleich, false);
+    p('keine Belege ohne Bruecke', pl.belege, false);
+  }
+
+  {
+    /* Eine Bruecke, die Belege kann, wird auch so gemeldet. */
+    const w = fenster({});
+    await w.App.starten();
+    w.App.zustand.driveArt = 'android';
+    w.App.zustand.drive = { status: () => ({}), belegListe: () => Promise.resolve([]) };
+    p('Belege moeglich', w.App.plattform().belege, true);
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();
