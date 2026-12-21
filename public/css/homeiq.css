@@ -540,3 +540,11 @@ textarea { resize: vertical; }
 }
 .anmeldebalken span { flex: 1 1 220px; }
 .anmeldebalken .knopf { flex: 0 0 auto; }
+
+/* Eine Seite der Wahl, die nichts enthaelt. Sichtbar, aber nicht
+   anklickbar - und mit dem Grund daneben. */
+.drive-wahl.leer { opacity: .55; cursor: not-allowed; }
+.drive-wahl .warum {
+  display: block; margin-top: 6px;
+  color: var(--rot); font-style: normal; font-size: 12.5px;
+}

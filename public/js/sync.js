@@ -504,6 +504,24 @@ function erzeugeSync(optionen) {
 
   var offeneWahl = null;
 
+  /**
+   * Steht in diesem Stand überhaupt etwas?
+   *
+   * Nicht "ist das Objekt vorhanden", sondern "enthält es etwas,
+   * das jemand vermissen würde". Ein Stand mit Haushalten, aber
+   * ohne ein einziges Gerät zählt als leer: So sieht der aus, den
+   * die App beim ersten Start anlegt, und ihn gegen sieben
+   * erfasste Geräte einzutauschen kann niemand gemeint haben.
+   */
+  function istLeer(bestand) {
+    if (!bestand) return true;
+    var haushalte = Array.isArray(bestand.objekte) ? bestand.objekte : [];
+    for (var i = 0; i < haushalte.length; i++) {
+      if (((haushalte[i] && haushalte[i].geraete) || []).length > 0) return false;
+    }
+    return true;
+  }
+
   function beschreibe(bestand) {
     if (!bestand) return null;
     var haushalte = Array.isArray(bestand.objekte) ? bestand.objekte : [];
@@ -551,17 +569,23 @@ function erzeugeSync(optionen) {
     var ergebnis, quelle, konflikte = [], ueberschrieben = null, ueberschriebenQuelle = null;
 
     if (wahl === 'fern') {
-      /* Niemals den lokalen Stand gegen nichts eintauschen. Liegt
-         in Drive nichts, ist "von Drive laden" keine Wahl, sondern
-         ein Datenverlust mit Zustimmung – und die Zustimmung beruht
-         auf der Annahme, dass dort etwas liegt. Lieber die Wahl
-         offen lassen und es sagen. */
-      if (!fern) {
+      /* Niemals den lokalen Stand gegen nichts eintauschen. "Von
+         Drive laden" ist dann keine Wahl, sondern ein Datenverlust
+         mit Zustimmung – und die Zustimmung beruht auf der Annahme,
+         dass dort etwas liegt.
+
+         Geprüft wird der Inhalt, nicht das Vorhandensein. Ein Stand
+         mit null Geräten ist genauso nichts wie gar kein Stand; er
+         sieht nur nicht danach aus, weil ein Objekt existiert. An
+         dieser Unterscheidung sind schon einmal sieben erfasste
+         Geräte verlorengegangen. */
+      if (!fern || (istLeer(fern) && !istLeer(lokal))) {
         return Promise.resolve({
-          fehler: 'In Drive liegt nichts, was geladen werden könnte. ' +
-            'Dein Stand von hier bleibt unangetastet.',
-          entscheidungNoetig: true, lokal: beschreibe(lokal), fern: null,
-          empfehlung: 'lokal'
+          fehler: 'In Drive steht kein einziges Gerät. Das zu laden würde ' +
+            'deinen Stand von hier löschen, ohne etwas dafür zu bekommen. ' +
+            'Dein Stand bleibt unangetastet.',
+          entscheidungNoetig: true, lokal: beschreibe(lokal),
+          fern: beschreibe(fern), empfehlung: 'lokal'
         });
       }
       ergebnis = fern; quelle = 'Drive übernommen';
@@ -648,6 +672,7 @@ function erzeugeSync(optionen) {
     einschalten: einschalten,
     entscheidung: entscheidung,
     warnungAbschalten: warnungAbschalten,
+    istLeer: istLeer,
     sicherungLesen: sicherungLesen,
     sicherungWiederherstellen: sicherungWiederherstellen,
     sofortSchreiben: sofortSchreiben,
