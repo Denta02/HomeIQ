@@ -251,3 +251,108 @@ Belege, `jetztSichern`, `angemeldetAls`, `kontoWechseln`.
 8. **Brückenvertrag erweitern**, bevor die Android-Seite gebaut wird:
    `tokenLesen`, Belege, `jetztSichern`, `angemeldetAls`.
 9. **Die Android-Weiche an eine Stelle**, nicht in jede Funktion.
+
+---
+
+## 11. Die native Seite (MainActivity.java, 4253 Zeilen)
+
+Gelesen am 21.12.2026 aus `KFZWartungsmanager`.
+
+### Dieselbe Zustandsmaschine, zweimal gebaut
+
+Die Flags der Webschicht gibt es auf Java-Seite noch einmal, mit
+denselben Bedeutungen, nur in SharedPreferences statt localStorage:
+
+| Web (localStorage) | Android (SharedPreferences) |
+|---|---|
+| `drive_verbunden` | `syncEnabled` |
+| `driveZuletzt` | `PREF_DRIVE_ZULETZT` |
+| `driveFehler` | `PREF_DRIVE_FEHLER` |
+| `datenStand` | `PREF_STAND_LOKAL` |
+| `datenStandHochgeladen` | `PREF_STAND_HOCHGELADEN` |
+| `driveAbgleichOffen` | `PREF_ABGLEICH_OFFEN` |
+
+`syncStatus()` ist das Fenster von einer Seite in die andere:
+
+```java
+o.put("an",         prefs.getBoolean("syncEnabled", false));
+o.put("zuletzt",    prefs.getLong(PREF_DRIVE_ZULETZT, 0));
+o.put("fehler",     prefs.getString(PREF_DRIVE_FEHLER, ""));
+o.put("ausstehend", prefs.getLong(PREF_STAND_LOKAL, 0)
+                  > prefs.getLong(PREF_STAND_HOCHGELADEN, 0));
+```
+
+Die Oberfläche fragt also nie, *wo* sie läuft — sie fragt nach dem
+Zustand und bekommt ihn in derselben Form. Das ist der Grund, warum
+`driveStatus()` in der Webschicht mit einem einzigen `if` auskommt.
+
+### Wie das Token in die WebView kommt
+
+Das beantwortet HomeIQs offene Frage nach `tokenLesen`:
+
+```java
+String scope = "oauth2:" + DriveScopes.DRIVE_FILE
+             + " https://www.googleapis.com/auth/userinfo.email";
+String token = GoogleAuthUtil.getToken(this, account.getAccount(), scope);
+...
+webView.evaluateJavascript(
+    "sessionStorage.setItem('access_token', '" + finalToken + "'); "
+  + "proStatusLaden(); "
+  + "if(window.tokenAktualisiertCallback) tokenAktualisiertCallback();", null);
+```
+
+Die native Seite **schreibt das Token in den sessionStorage der
+WebView** und ruft danach den Rückruf. Die Webschicht findet es dann
+dort, wo sie es ohnehin sucht — sie muss nichts über Android wissen.
+
+Drei Dinge daran sind übernehmenswert:
+
+Das Token wird im Hintergrundfaden geholt (`new Thread`), weil
+`GoogleAuthUtil.getToken` blockiert.
+
+Jeder Ausgang ruft `tokenAktualisiertCallback()` — auch der
+Fehlerfall und der Fall ohne Konto. Sonst wartet die Webseite bis
+zu ihrer 5-Sekunden-Frist auf etwas, das nie kommt.
+
+Der Token wird vor dem Einsetzen maskiert
+(`replace("\\", "\\\\").replace("'", "\\'")`). Ein Wert, der
+unmaskiert in `evaluateJavascript` geht, ist eine offene Tür.
+
+### Für HomeIQ heißt das konkret
+
+Der `aud`-Fallstrick aus den Notizen ist bestätigt:
+`GoogleAuthUtil.getToken` liefert ein Token der **Android**-Client-ID.
+HomeIQs `pruefeAnmeldung()` vergleicht `aud` mit der einen
+hinterlegten Client-ID — ein Token von Android fiele durch. Der
+Server muss also beide Kennungen kennen, oder die Java-Seite muss
+die Web-Client-ID als Server-Client-ID angeben.
+
+`GoogleSignInOptions` mit `requestScopes(new Scope(DriveScopes.DRIVE_FILE))`
+ist die Grundlage; `driveBerechtigungVorhanden()` und
+`driveBerechtigungAnfordern()` behandeln den Fall, dass das Konto da
+ist, die Drive-Berechtigung aber fehlt — derselbe Fall, den die
+Webschicht mit `hasGrantedAllScopes` abfängt.
+
+### Der vollständige Brückenvertrag
+
+Web → nativ, Drive-bezogen:
+`laden`, `speichern(json)`, `speichernMitStand(json, stand)`,
+`syncStatus()`, `syncSetzen(an)`, `jetztSichern()`,
+`tokenAktualisieren()`, `angemeldetAls()`, `kontoWechseln()`,
+`kontoAbmelden()`, `driveLoeschen()`.
+
+Web → nativ, übriges: `belegOeffnen(base64, mime)`,
+`dateiTeilen(inhalt, name)`, `pdfDrucken(html, titel)`,
+`erinnerungenSetzen(json)`, `kalenderEintrag(titel, monatJahr)`,
+`benachrichtigungStatus()`, `benachrichtigungAnfordern()`,
+`akkuEinstellungen()`, `werbeEinstellungen()`, `oeffneUrl(url)`,
+`anrufen(nummer)`, `bewertungsMoment()`, `uebergabeErledigt()`,
+`istPro()`, `setPro(pro)`, `proUpgrade()`, `spracheSetzen(code)`.
+
+Nativ → Web: `tokenAktualisiertCallback()`, `onSpracheStart(...)`,
+und das Einsetzen von `access_token` in den sessionStorage.
+
+**HomeIQs Vertrag** kennt davon fünf: `driveLaden`, `driveSichern`,
+`driveStatus`, `driveAnmelden`, `driveAbmelden`. Vor der
+Android-Arbeit fehlen mindestens `tokenLesen` (für die KI),
+`jetztSichern`, `angemeldetAls` und die Belege.
