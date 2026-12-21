@@ -90,6 +90,10 @@ function erzeugeSync(optionen) {
     offenSeit: null,
     letzterFehler: null,
     letzterErfolg: null,
+    /* Es fehlt die Anmeldung – kein Fehler, aber auch keine
+       Einstellung. Ohne eigenes Merkmal sieht das aus wie
+       "abgeschaltet", und niemand erfährt, dass ein Klick genügt. */
+    anmeldungFehlt: false,
     versuch: 0
   };
 
@@ -242,6 +246,11 @@ function erzeugeSync(optionen) {
           if (ergebnis.fehler.nichtAngemeldet) {
             lage.drive = 'abgeschaltet';
             lage.letzterFehler = null;
+            /* Nicht stumm bleiben. "abgeschaltet" sieht aus wie eine
+               Einstellung; hier ist es aber ein Hindernis, das sich
+               mit einem Klick beheben lässt. Wer das nicht erfährt,
+               wartet auf einen Abgleich, der nie kommt. */
+            lage.anmeldungFehlt = true;
             melden();
             return {
               daten: lokal, quelle: 'nur lokal (nicht angemeldet)', konflikte: [],
@@ -368,6 +377,8 @@ function erzeugeSync(optionen) {
           ersteAenderungUm = 0;
           vermerkSetzen(false);
           lage.drive = 'aktuell';
+        lage.anmeldungFehlt = false;
+          lage.anmeldungFehlt = false;
           lage.offenSeit = null;
           lage.letzterErfolg = new Date(jetzt()).toISOString();
           lage.letzterFehler = null;
@@ -389,6 +400,7 @@ function erzeugeSync(optionen) {
         if (e.nichtAngemeldet) {
           lage.drive = 'abgeschaltet';
           lage.letzterFehler = null;
+          lage.anmeldungFehlt = true;
           lage.versuch = 0;
           melden();
           return;
@@ -611,6 +623,7 @@ function erzeugeSync(optionen) {
       .then(function () { return ergebnis ? speicher.sichern(name, ergebnis) : null; })
       .then(function () {
         lage.drive = 'aktuell';
+        lage.anmeldungFehlt = false;
         lage.offenSeit = null;
         melden();
         /* Nach "lokal" und "zusammen" muss Drive nachgezogen werden. */
