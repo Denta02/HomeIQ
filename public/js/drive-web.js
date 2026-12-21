@@ -634,6 +634,12 @@ function erzeugeDriveWeb(optionen) {
          normalerweise dafür, dass das nicht vorkommt – aber ein
          zweites Gerät kann dazwischengefunkt haben. */
       var dort = dateiStand(datei);
+
+      /* Schon oben. Denselben Stand noch einmal hochzuladen kostet
+         eine Übertragung und ändert nichts – auf dem Telefon ist
+         das Datenvolumen für nichts. */
+      if (dort !== null && dort === meinStand) return false;
+
       if (dort !== null && dort > meinStand) {
         var fehler = new Error('In Drive liegt ein neuerer Stand. Nicht überschrieben.');
         fehler.grund = 'neuer';
