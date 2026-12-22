@@ -90,6 +90,10 @@ function erzeugeSync(optionen) {
     offenSeit: null,
     letzterFehler: null,
     letzterErfolg: null,
+    /* Es fehlt die Anmeldung – kein Fehler, aber auch keine
+       Einstellung. Ohne eigenes Merkmal sieht das aus wie
+       "abgeschaltet", und niemand erfährt, dass ein Klick genügt. */
+    anmeldungFehlt: false,
     /* Ein anderes Gerät war schneller. Kein Fehler, sondern
        Vorsicht: Es wurde nicht überschrieben. */
     fremderStand: false,
@@ -245,6 +249,11 @@ function erzeugeSync(optionen) {
           if (ergebnis.fehler.nichtAngemeldet) {
             lage.drive = 'abgeschaltet';
             lage.letzterFehler = null;
+            /* Nicht stumm bleiben. "abgeschaltet" sieht aus wie eine
+               Einstellung; hier ist es aber ein Hindernis, das sich
+               mit einem Klick beheben lässt. Wer das nicht erfährt,
+               wartet auf einen Abgleich, der nie kommt. */
+            lage.anmeldungFehlt = true;
             melden();
             return {
               daten: lokal, quelle: 'nur lokal (nicht angemeldet)', konflikte: [],
@@ -407,6 +416,7 @@ function erzeugeSync(optionen) {
           vermerkSetzen(false);
           lage.drive = 'aktuell';
           lage.fremderStand = false;
+          lage.anmeldungFehlt = false;
           lage.offenSeit = null;
           lage.letzterErfolg = new Date(jetzt()).toISOString();
           lage.letzterFehler = null;
@@ -428,6 +438,19 @@ function erzeugeSync(optionen) {
         if (e.nichtAngemeldet) {
           lage.drive = 'abgeschaltet';
           lage.letzterFehler = null;
+          lage.anmeldungFehlt = true;
+          lage.versuch = 0;
+          melden();
+          return;
+        }
+
+        /* Verlässt der Mensch gerade die Seite, hat der Browser die
+           Anfrage abgebrochen. Das als Fehler zu vermerken hieße,
+           ihn beim nächsten Start mit einem roten Kasten zu
+           empfangen, obwohl nichts kaputt ist. Der Vermerk bleibt
+           offen, der Stand geht beim nächsten Mal hoch. */
+        if (e.netz && seiteGehtWeg) {
+          lage.drive = 'wartet';
           lage.versuch = 0;
           melden();
           return;
@@ -469,6 +492,32 @@ function erzeugeSync(optionen) {
   /* ---------- Abgleich ein- und ausschalten ---------- */
 
   function istAktiv() { return aktiv; }
+
+  /* ---------- Lebenszyklus der Seite ----------
+     Ein Upload, den der Browser beim Neuladen abbricht, sieht
+     genauso aus wie ein Verbindungsabbruch: fetch wirft, ohne
+     Statuscode. Ob es ein Fehler war, weiß nur, wer weiß, ob
+     gerade jemand die Seite verlässt. */
+
+  var seiteGehtWeg = false;
+
+  /** Die Seite wird verlassen. Ab jetzt ist ein Abbruch keiner. */
+  function seiteVerlassen() { seiteGehtWeg = true; }
+
+  /**
+   * Offenen Stand nachholen.
+   *
+   * Gedacht für den Moment, in dem die Verbindung zurückkommt oder
+   * der Mensch zum Tab zurückkehrt. Ohne offenen Vermerk passiert
+   * nichts – der Aufruf ist also gefahrlos.
+   */
+  function nachholen() {
+    if (!drive || !aktiv) return Promise.resolve(false);
+    if (!offenerStand) return Promise.resolve(false);
+    seiteGehtWeg = false;
+    planen(true);
+    return Promise.resolve(true);
+  }
 
   /* Eigene kleine Hilfe statt Zugriff auf speicher.js – sonst hinge
      sync.js an dessen innerem Aufbau. */
@@ -716,6 +765,7 @@ function erzeugeSync(optionen) {
       .then(function () { return ergebnis ? speicher.sichern(name, ergebnis) : null; })
       .then(function () {
         lage.drive = 'aktuell';
+        lage.anmeldungFehlt = false;
         lage.offenSeit = null;
         melden();
         /* Nach "lokal" und "zusammen" muss Drive nachgezogen werden. */
@@ -769,6 +819,8 @@ function erzeugeSync(optionen) {
     beimStart: beimStart,
     aenderung: aenderung,
     istAktiv: istAktiv,
+    seiteVerlassen: seiteVerlassen,
+    nachholen: nachholen,
     /* Der gespeicherte Stand des Schalters, noch bevor beimStart
        gelaufen ist. Wer vorher nach istAktiv() fragt, bekommt nur
        die Vorgabe und damit eine falsche Antwort. */

@@ -94,6 +94,54 @@
    * Startet die App. Liefert ein Promise auf den Zustand.
    * Wirft nicht – Fehler stehen im Zustand und werden angezeigt.
    */
+  /**
+   * Hängt den Abgleich an den Lebenszyklus der Seite.
+   *
+   * Drei Momente, die VehicleIQ seit jeher nutzt und HomeIQ bisher
+   * verschlafen hat:
+   *
+   * Beim Verlassen: sichern, was offen ist – und dem Abgleich
+   * sagen, dass ein abgebrochener Upload von jetzt an kein Fehler
+   * mehr ist, sondern nur eine unterbrochene Anfrage.
+   *
+   * Beim Wegschalten des Tabs: sichern. Auf dem Telefon ist das
+   * oft der letzte Moment, in dem die Seite noch Rechenzeit
+   * bekommt; danach friert das System sie ein.
+   *
+   * Wenn die Verbindung zurückkommt: nachholen. Sonst liegt ein
+   * fertig getippter Stand da, bis jemand die App neu startet.
+   */
+  function lebenszyklusVerdrahten() {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    var sy = function () { return zustand.sync; };
+
+    function weg() {
+      var s = sy();
+      if (!s) return;
+      if (s.seiteVerlassen) s.seiteVerlassen();
+      if (s.sofortSchreiben) { try { s.sofortSchreiben(); } catch (e) { /* zu spät */ } }
+    }
+
+    window.addEventListener('beforeunload', weg);
+    window.addEventListener('pagehide', weg);
+
+    window.addEventListener('online', function () {
+      var s = sy();
+      if (s && s.nachholen) s.nachholen();
+    });
+
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        var s = sy();
+        if (!s) return;
+        if (document.hidden) { weg(); return; }
+        /* Zurück im Tab: Der vorige Versuch kann an der Verbindung
+           gescheitert sein, die es jetzt wieder gibt. */
+        if (s.nachholen) s.nachholen();
+      });
+    }
+  }
+
   function starten() {
     zustand.speicher = window.Speicher.erzeuge();
 
@@ -134,6 +182,8 @@
     var belegeFertig = window.Belege
       ? window.Belege.erzeuge().then(function (b) { zustand.belege = b; })
       : Promise.resolve();
+
+    lebenszyklusVerdrahten();
 
     return belegeFertig.then(function () {
       return anmeldungNachholen();
