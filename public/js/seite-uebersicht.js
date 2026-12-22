@@ -562,10 +562,18 @@
     var sy = window.App.zustand.sync;
     var dr = window.App.zustand.drive;
     if (!sy || !dr || !dr.status) return '';
-    if (sy.istAktiv && !sy.istAktiv()) return '';
 
     var st = dr.status();
-    if (st.angemeldet || !st.konto) return '';
+    if (st.angemeldet) return '';
+    if (!st.konto && !st.verbunden) return '';
+
+    /* Zwei Anlässe: Der Abgleich ist eingeschaltet, oder er hat
+       gerade an der fehlenden Anmeldung aufgegeben. Der zweite
+       zählt auch bei ausgeschaltetem Schalter – sonst bleibt
+       unsichtbar, warum nichts passiert ist. */
+    var z = sy.zustand ? sy.zustand() : {};
+    var an = sy.istAktiv ? sy.istAktiv() : false;
+    if (!an && !z.anmeldungFehlt) return '';
 
     return '<div class="anmeldebalken">' +
       '<span>' + esc(T('drive.sitzungAbgelaufen', { konto: st.konto })) + '</span>' +

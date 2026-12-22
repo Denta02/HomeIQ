@@ -90,6 +90,13 @@ function erzeugeSync(optionen) {
     offenSeit: null,
     letzterFehler: null,
     letzterErfolg: null,
+    /* Es fehlt die Anmeldung – kein Fehler, aber auch keine
+       Einstellung. Ohne eigenes Merkmal sieht das aus wie
+       "abgeschaltet", und niemand erfährt, dass ein Klick genügt. */
+    anmeldungFehlt: false,
+    /* Ein anderes Gerät war schneller. Kein Fehler, sondern
+       Vorsicht: Es wurde nicht überschrieben. */
+    fremderStand: false,
     versuch: 0
   };
 
@@ -242,6 +249,11 @@ function erzeugeSync(optionen) {
           if (ergebnis.fehler.nichtAngemeldet) {
             lage.drive = 'abgeschaltet';
             lage.letzterFehler = null;
+            /* Nicht stumm bleiben. "abgeschaltet" sieht aus wie eine
+               Einstellung; hier ist es aber ein Hindernis, das sich
+               mit einem Klick beheben lässt. Wer das nicht erfährt,
+               wartet auf einen Abgleich, der nie kommt. */
+            lage.anmeldungFehlt = true;
             melden();
             return {
               daten: lokal, quelle: 'nur lokal (nicht angemeldet)', konflikte: [],
@@ -274,7 +286,18 @@ function erzeugeSync(optionen) {
         lage.offenSeit = vermerk.offen ? vermerk.seit : null;
         melden();
 
-        return (z.objekt ? speicher.sichern(name, z.objekt) : Promise.resolve({ erfolg: true }))
+        /* Zwischen dem Lesen am Anfang und diesem Schreiben liegt
+           der Weg zu Drive und zurück – Sekunden, in denen jemand
+           etwas eingetippt haben kann. Steht lokal inzwischen ein
+           anderer Stand, wird noch einmal zusammengeführt, statt
+           ihn zu überschreiben. VehicleIQ prüft an derselben
+           Stelle; dort heißt es "Gerät gewinnt". */
+        return (z.objekt ? nochEinmalPruefen(z, lokal) : Promise.resolve(z))
+          .then(function (zz) {
+            z = zz;
+            return z.objekt ? speicher.sichern(name, z.objekt)
+                            : Promise.resolve({ erfolg: true });
+          })
           .then(function (r) {
             if (r && r.erfolg === false) {
               lage.lokal = 'fehler';
@@ -284,6 +307,30 @@ function erzeugeSync(optionen) {
             return antwortAufbauen(z, lokalErgebnis, vermerk);
           });
       });
+  }
+
+  /**
+   * Hat sich lokal etwas geändert, während Drive geantwortet hat?
+   *
+   * Dann noch einmal zusammenführen. Der frisch getippte Stand ist
+   * der jüngste und darf nicht verlorengehen, nur weil der Weg zu
+   * Drive ein paar Sekunden gedauert hat.
+   */
+  function nochEinmalPruefen(z, vorher) {
+    return speicher.laden(name, null).then(function (r) {
+      var jetztLokal = r && r.daten;
+      if (!jetztLokal || !vorher) return z;
+      if (zeit(jetztLokal.geaendert) <= zeit(vorher.geaendert)) return z;
+
+      var neu = zusammenfuehren(jetztLokal, z.objekt);
+      neu.quelle = z.quelle + ' (inzwischen lokal geändert)';
+      neu.konflikte = (z.konflikte || []).concat(neu.konflikte || []);
+      /* Was eben zusammengeführt wurde, ist in Drive noch nicht
+         vollständig. Also nachschreiben. */
+      offenerStand = neu.objekt;
+      planen(true);
+      return neu;
+    }, function () { return z; });
   }
 
   function antwortAufbauen(z, lokalErgebnis, vermerk) {
@@ -368,6 +415,8 @@ function erzeugeSync(optionen) {
           ersteAenderungUm = 0;
           vermerkSetzen(false);
           lage.drive = 'aktuell';
+          lage.fremderStand = false;
+          lage.anmeldungFehlt = false;
           lage.offenSeit = null;
           lage.letzterErfolg = new Date(jetzt()).toISOString();
           lage.letzterFehler = null;
@@ -389,6 +438,34 @@ function erzeugeSync(optionen) {
         if (e.nichtAngemeldet) {
           lage.drive = 'abgeschaltet';
           lage.letzterFehler = null;
+          lage.anmeldungFehlt = true;
+          lage.versuch = 0;
+          melden();
+          return;
+        }
+
+        /* Verlässt der Mensch gerade die Seite, hat der Browser die
+           Anfrage abgebrochen. Das als Fehler zu vermerken hieße,
+           ihn beim nächsten Start mit einem roten Kasten zu
+           empfangen, obwohl nichts kaputt ist. Der Vermerk bleibt
+           offen, der Stand geht beim nächsten Mal hoch. */
+        if (e.netz && seiteGehtWeg) {
+          lage.drive = 'wartet';
+          lage.versuch = 0;
+          melden();
+          return;
+        }
+
+        /* "In Drive liegt etwas Neueres, ich habe nicht
+           überschrieben" ist kein Fehler, sondern genau die
+           Vorsicht, die wir wollen. Rot wäre das falsche Signal:
+           Es ist nichts kaputt, es ist etwas verhindert worden.
+           Der Vermerk bleibt offen; beim nächsten Abgleich
+           entscheidet sich, welcher Stand gilt. */
+        if (e.grund === 'neuer') {
+          lage.drive = 'wartet';
+          lage.letzterFehler = null;
+          lage.fremderStand = true;
           lage.versuch = 0;
           melden();
           return;
@@ -415,6 +492,32 @@ function erzeugeSync(optionen) {
   /* ---------- Abgleich ein- und ausschalten ---------- */
 
   function istAktiv() { return aktiv; }
+
+  /* ---------- Lebenszyklus der Seite ----------
+     Ein Upload, den der Browser beim Neuladen abbricht, sieht
+     genauso aus wie ein Verbindungsabbruch: fetch wirft, ohne
+     Statuscode. Ob es ein Fehler war, weiß nur, wer weiß, ob
+     gerade jemand die Seite verlässt. */
+
+  var seiteGehtWeg = false;
+
+  /** Die Seite wird verlassen. Ab jetzt ist ein Abbruch keiner. */
+  function seiteVerlassen() { seiteGehtWeg = true; }
+
+  /**
+   * Offenen Stand nachholen.
+   *
+   * Gedacht für den Moment, in dem die Verbindung zurückkommt oder
+   * der Mensch zum Tab zurückkehrt. Ohne offenen Vermerk passiert
+   * nichts – der Aufruf ist also gefahrlos.
+   */
+  function nachholen() {
+    if (!drive || !aktiv) return Promise.resolve(false);
+    if (!offenerStand) return Promise.resolve(false);
+    seiteGehtWeg = false;
+    planen(true);
+    return Promise.resolve(true);
+  }
 
   /* Eigene kleine Hilfe statt Zugriff auf speicher.js – sonst hinge
      sync.js an dessen innerem Aufbau. */
@@ -487,6 +590,26 @@ function erzeugeSync(optionen) {
       /* Kein Konflikt, wenn eine Seite leer ist oder beide gleich alt. */
       if (!fern) return anwenden('lokal', 'In Drive liegt noch nichts.');
       if (!lokal) return anwenden('fern', 'Lokal liegt noch nichts.');
+
+      /* Enthält eine Seite kein einziges Gerät, gibt es nichts zu
+         entscheiden: Die volle Seite gewinnt. Vorher wurde auch
+         dann gefragt, und die leere Seite stand als Wahl daneben –
+         das hat am 21.12.2026 sieben erfasste Geräte gekostet.
+         Eine Frage, die man falsch beantworten kann, stellt man
+         nur, wenn es wirklich etwas zu entscheiden gibt. */
+      if (istLeer(fern) && !istLeer(lokal)) {
+        return anwenden('lokal', 'In Drive steht kein Gerät.');
+      }
+      if (istLeer(lokal) && !istLeer(fern)) {
+        return anwenden('fern', 'Auf diesem Gerät steht noch nichts.');
+      }
+
+      /* Inhaltlich gleich: Dann ist die Frage, welcher Stand gilt,
+         ohne Bedeutung. */
+      if (gleicherInhalt(lokal, fern)) {
+        return anwenden('fern', 'Beide Seiten sind inhaltlich gleich.');
+      }
+
       if (zeit(lokal.geaendert) === zeit(fern.geaendert)) {
         return anwenden('lokal', 'Beide Stände sind gleich alt.');
       }
@@ -520,6 +643,37 @@ function erzeugeSync(optionen) {
       if (((haushalte[i] && haushalte[i].geraete) || []).length > 0) return false;
     }
     return true;
+  }
+
+  /**
+   * Sind beide Seiten inhaltlich dasselbe?
+   *
+   * Verglichen werden die Objekte ohne ihre Zeitstempel: Zwei
+   * Geräte sind nicht verschieden, nur weil auf einem Gerät
+   * gespeichert und auf dem anderen geladen wurde.
+   */
+  function gleicherInhalt(a, b) {
+    var x = ohneZeiten(a), y = ohneZeiten(b);
+    /* Ohne vergleichbaren Inhalt wird nicht behauptet, es sei
+       derselbe. Lieber fragen als raten. */
+    if (!x || !y) return false;
+    return JSON.stringify(x) === JSON.stringify(y);
+  }
+
+  /* Verglichen werden nur die Objekte, und auch die ohne ihre
+     Zeitstempel: Zwei Bestände sind nicht verschieden, nur weil auf
+     einem Gerät gespeichert und auf dem anderen geladen wurde.
+     Felder außerhalb von `objekte` – etwa schemaVersion – gehören
+     nicht zum Inhalt. */
+  function ohneZeiten(bestand) {
+    if (!bestand || !Array.isArray(bestand.objekte)) return null;
+    var kopie = JSON.parse(JSON.stringify(bestand.objekte));
+    kopie.forEach(function (o) {
+      if (!o) return;
+      delete o.geaendert;
+      (o.geraete || []).forEach(function (g) { if (g) delete g.geaendert; });
+    });
+    return kopie;
   }
 
   function beschreibe(bestand) {
@@ -611,6 +765,7 @@ function erzeugeSync(optionen) {
       .then(function () { return ergebnis ? speicher.sichern(name, ergebnis) : null; })
       .then(function () {
         lage.drive = 'aktuell';
+        lage.anmeldungFehlt = false;
         lage.offenSeit = null;
         melden();
         /* Nach "lokal" und "zusammen" muss Drive nachgezogen werden. */
@@ -664,6 +819,8 @@ function erzeugeSync(optionen) {
     beimStart: beimStart,
     aenderung: aenderung,
     istAktiv: istAktiv,
+    seiteVerlassen: seiteVerlassen,
+    nachholen: nachholen,
     /* Der gespeicherte Stand des Schalters, noch bevor beimStart
        gelaufen ist. Wer vorher nach istAktiv() fragt, bekommt nur
        die Vorgabe und damit eine falsche Antwort. */

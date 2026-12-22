@@ -289,10 +289,17 @@ function erzeugeDriveWeb(optionen) {
       var g = Number(merkeLesen('homeiq_token_bis'));
       gueltigBis = g > 0 ? g : 0;
     }
-    /* Ohne vermerkte Grenze stammt das Token aus einer aelteren
-       Fassung. Es bekommt eine Chance; scheitert es, raeumt der
-       Zugriff auf. */
-    if (!gueltigBis) return true;
+    /* Ohne vermerkte Grenze gilt es als abgelaufen.
+       Vorher bekam ein solches Token eine Chance - das war falsch
+       gedacht. Zugriffstoken leben eine Stunde; eines ohne Grenze
+       stammt aus einer Sitzung vor dieser Zaehlung und ist mit
+       grosser Wahrscheinlichkeit tot. Es durchzulassen heisst:
+       "angemeldet" anzeigen, bei jeder Anfrage ein 401 kassieren
+       und den Abgleich stillschweigend aufgeben - ohne dass
+       jemand erfaehrt, dass eine Anmeldung fehlt.
+       Der Preis ist eine einmalige Anmeldung. Das ist weniger
+       schlimm als eine Anzeige, die nicht stimmt. */
+    if (!gueltigBis) { tokenVergessen(); return false; }
     if (jetzt() < gueltigBis) return true;
     tokenVergessen();
     return false;
@@ -343,6 +350,20 @@ function erzeugeDriveWeb(optionen) {
     return e;
   }
 
+  /**
+   * Markiert einen Fehler als Verbindungsproblem.
+   *
+   * fetch wirft bei fehlender Verbindung einen TypeError – und
+   * genauso, wenn der Browser die Anfrage abbricht, weil die Seite
+   * verlassen wird. Beides kommt hier an; auseinanderhalten kann
+   * das nur, wer weiß, ob gerade jemand die Seite verlässt. Darum
+   * wird hier nur benannt, nicht geurteilt.
+   */
+  function alsNetz(e) {
+    if (e && !e.status) e.netz = true;
+    return e;
+  }
+
   function driveHole(url, einstellungen) {
     if (!token) token = merkeLesen('homeiq_token');
 
@@ -354,7 +375,7 @@ function erzeugeDriveWeb(optionen) {
       var neu = {};
       Object.keys(e).forEach(function (k) { neu[k] = e[k]; });
       neu.headers = kopf;
-      return hole(url, neu);
+      return hole(url, neu).catch(function (f) { throw alsNetz(f); });
     };
 
     /* Ohne Token wird still eines geholt. Gibt Google keines her,
@@ -401,6 +422,7 @@ function erzeugeDriveWeb(optionen) {
   function fehlerArt(e) {
     if (!e) return 'unbekannt';
     if (e.nichtAngemeldet) return 'anmeldung';
+    if (e.netz) return 'netz';
     if (/ratelimit/i.test(e.grund || '')) return 'unbekannt';   // kurze Drosselung, kein Rechteproblem
     if (/quota|storage/i.test(e.grund || '')) return 'speicher';
     if (e.status === 401 || e.status === 403) return 'berechtigung';
@@ -634,6 +656,12 @@ function erzeugeDriveWeb(optionen) {
          normalerweise dafür, dass das nicht vorkommt – aber ein
          zweites Gerät kann dazwischengefunkt haben. */
       var dort = dateiStand(datei);
+
+      /* Schon oben. Denselben Stand noch einmal hochzuladen kostet
+         eine Übertragung und ändert nichts – auf dem Telefon ist
+         das Datenvolumen für nichts. */
+      if (dort !== null && dort === meinStand) return false;
+
       if (dort !== null && dort > meinStand) {
         var fehler = new Error('In Drive liegt ein neuerer Stand. Nicht überschrieben.');
         fehler.grund = 'neuer';

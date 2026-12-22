@@ -485,14 +485,17 @@ p('ohne Anmeldung kein Token',
 }
 
 {
-  /* Aus einer aelteren Fassung ohne vermerkte Grenze: bekommt eine
-     Chance, statt den Menschen grundlos abzumelden. */
+  /* Aus einer aelteren Fassung ohne vermerkte Grenze: gilt als
+     abgelaufen. Frueher bekam es eine Chance - und genau daran hing
+     eine Anzeige "angemeldet", hinter der nichts mehr stand: jede
+     Anfrage lief in ein 401, der Abgleich gab stillschweigend auf. */
   const sitz = sitzungAttrappe();
   sitz.setItem('homeiq_token', 'token-ohne-grenze');
   const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
     google: gisAttrappe({}), fetchFn: driveAttrappe({}).fetch,
     sitzung: sitz, jetzt: () => 1750000000000 });
-  p('alte Fassung wird nicht ausgesperrt', a.status().angemeldet, true);
+  p('Token ohne Grenze gilt nicht', a.status().angemeldet, false);
+  p('und ist geraeumt', sitz.getItem('homeiq_token'), null);
 }
 
 {
@@ -612,6 +615,43 @@ p('ohne Anmeldung kein Token',
   await a.anmelden();
   await a.abmelden();
   p('Vermerk weg', a.status().verbunden, false);
+}
+
+{
+  /* Derselbe Stand liegt schon oben: nicht noch einmal uebertragen.
+     Auf dem Telefon ist das Datenvolumen fuer nichts. */
+  const dr = driveAttrappe({
+    datei: { id: 'd1', modifiedTime: '2026-12-01T00:00:00.000Z',
+             appProperties: { stand: String(Date.parse('2026-12-18T10:00:00.000Z')) },
+             parents: ['ordB'] },
+    ordner: [{ id: 'ordA', name: 'HomeIQ', parents: [] },
+             { id: 'ordB', name: 'Daten', parents: ['ordA'] }]
+  });
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: dr.fetch, sitzung: sitzungAttrappe(),
+    dauerhaft: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  await a.anmelden();
+  const vorher = dr.uploads;
+  await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] });
+  p('nichts uebertragen', dr.uploads, vorher);
+}
+
+{
+  /* Ein neuerer Stand wird uebertragen. */
+  const dr = driveAttrappe({
+    datei: { id: 'd1', modifiedTime: '2026-12-01T00:00:00.000Z',
+             appProperties: { stand: String(Date.parse('2026-12-18T10:00:00.000Z')) },
+             parents: ['ordB'] },
+    ordner: [{ id: 'ordA', name: 'HomeIQ', parents: [] },
+             { id: 'ordB', name: 'Daten', parents: ['ordA'] }]
+  });
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: dr.fetch, sitzung: sitzungAttrappe(),
+    dauerhaft: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  await a.anmelden();
+  const vorher = dr.uploads;
+  await a.sichern({ geaendert: '2026-12-19T10:00:00.000Z', objekte: [] });
+  p('neuerer Stand geht hoch', dr.uploads, vorher + 1);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

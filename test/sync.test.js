@@ -679,23 +679,55 @@ function bau(opts){
     { id: 'h9', name: 'Mein Zuhause', geaendert: '2026-12-21T18:00:00.000Z',
       geraete: [] }] };
 
+  /* Gar keine Frage mehr: Es gibt nichts zu entscheiden, wenn eine
+     Seite leer ist. Vorher wurde gefragt und die leere Seite stand
+     als Wahl daneben - das hat die sieben Geraete gekostet. */
   const frage = await sy.einschalten();
-  p('Wahl wird gestellt', frage.entscheidungNoetig, true);
-  p('Drive zeigt null Geraete', frage.fern.geraete, 0);
-
-  const r = await sy.entscheidung('fern');
-  p('wird abgelehnt', !!(r && r.fehler), true);
-  p('und sagt warum', /kein einziges Gerät/.test(r.fehler), true);
-  p('Wahl bleibt offen', r.entscheidungNoetig, true);
-  p('Empfehlung lokal', r.empfehlung, 'lokal');
+  p('keine Frage noetig', !!frage.entscheidungNoetig, false);
+  p('Grund benannt', frage.begruendung, 'In Drive steht kein Gerät.');
   p('nichts ueberschrieben',
     (await sp.laden('objekt')).daten.objekte[0].name, 'Brückenstr. 3');
   p('Geraete noch da',
     (await sp.laden('objekt')).daten.objekte[0].geraete.length, 2);
+  p('und eingeschaltet ist er trotzdem', sy.istAktiv(), true);
+}
 
-  /* Die lokale Wahl geht weiterhin. */
-  const l = await sy.entscheidung('lokal');
-  p('lokal behalten geht', l.quelle, 'lokal behalten');
+{
+  /* Umgekehrt: Dieses Geraet ist leer, in Drive steht etwas. Auch
+     hier nichts zu entscheiden. */
+  const { sy, dr, sp, u } = bau();
+  await sy.aenderung({ name: 'Start', geraete: [{ id: 'a' }] });
+  await u.lauf(1500);
+  await sy.abschalten();
+
+  await sp.sichern('objekt', { geaendert: '2026-12-21T10:00:00.000Z', objekte: [
+    { id: 'h9', name: 'Mein Zuhause', geraete: [] }] });
+  dr.stand = { geaendert: '2026-12-20T10:00:00.000Z', objekte: [
+    { id: 'h1', name: 'Brückenstr. 3', geraete: [{ id: 'g1' }, { id: 'g2' }] }] };
+
+  const frage = await sy.einschalten();
+  p('auch hier keine Frage', !!frage.entscheidungNoetig, false);
+  p('Drive gewinnt', (await sp.laden('objekt')).daten.objekte[0].name, 'Brückenstr. 3');
+}
+
+{
+  /* Inhaltlich gleich, nur andere Zeitstempel: keine Frage. Das
+     passiert nach jedem Geraetewechsel, und zweimal dasselbe zur
+     Wahl zu stellen ist nur Verwirrung. */
+  const { sy, dr, sp, u } = bau();
+  await sy.aenderung({ name: 'Start', geraete: [{ id: 'a' }] });
+  await u.lauf(1500);
+  await sy.abschalten();
+
+  const inhalt = [{ id: 'h1', name: 'Zuhause', geraete: [{ id: 'g1', name: 'A' }] }];
+  await sp.sichern('objekt', { geaendert: '2026-12-01T00:00:00.000Z',
+    objekte: JSON.parse(JSON.stringify(inhalt)) });
+  dr.stand = { geaendert: '2026-12-20T00:00:00.000Z',
+    objekte: JSON.parse(JSON.stringify(inhalt)) };
+
+  const frage = await sy.einschalten();
+  p('gleicher Inhalt, keine Frage', !!frage.entscheidungNoetig, false);
+  p('Grund benannt', frage.begruendung, 'Beide Seiten sind inhaltlich gleich.');
 }
 
 {
@@ -723,6 +755,118 @@ function bau(opts){
   p('und bringt den alten Stand', zurueck.daten.objekte[0].name, 'Zuhause');
   p('auch im Speicher',
     (await sp.laden('objekt')).daten.objekte[0].name, 'Zuhause');
+}
+
+/* --- Ein neuerer Stand in Drive ist Vorsicht, kein Fehler --- */
+{
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  dr.sichern = () => {
+    const e = new Error('In Drive liegt ein neuerer Stand. Nicht überschrieben.');
+    e.grund = 'neuer';
+    return Promise.reject(e);
+  };
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(2000);
+  p('kein Fehlerzustand', sy.zustand().drive, 'wartet');
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+  p('aber vermerkt', sy.zustand().fremderStand, true);
+  p('Vermerk bleibt offen', (await sy.vermerkLesen()).offen, true);
+  p('nicht wiederholt', sy.zustand().versuch, 0);
+}
+
+/* --- Fehlende Anmeldung wird vermerkt, nicht verschwiegen --- */
+
+/* "abgeschaltet" sieht aus wie eine Einstellung. Fehlt aber nur die
+   Anmeldung, ist es ein Hindernis, das ein Klick behebt - und wer
+   das nicht erfaehrt, wartet auf einen Abgleich, der nie kommt. */
+{
+  const ohne = () => {
+    const e = new Error('Nicht bei Google angemeldet.');
+    e.nichtAngemeldet = true;
+    return Promise.reject(e);
+  };
+  const dr = driveAttrappe();
+  dr.laden = ohne;
+  const { sy } = bau({ drive: dr });
+  await sy.beimStart({ geaendert: '2026-12-01T00:00:00.000Z', objekte: [] });
+  p('als fehlende Anmeldung vermerkt', sy.zustand().anmeldungFehlt, true);
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+}
+
+{
+  /* Und wieder weg, sobald es klappt. */
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  await sy.aenderung({ name: 'Haus', geraete: [] });
+  await u.lauf(2000);
+  p('nach Erfolg nicht mehr gesetzt', !!sy.zustand().anmeldungFehlt, false);
+}
+
+/* --- Abbruch beim Verlassen ist kein Fehler --- */
+
+/* Laedt jemand die Seite neu, waehrend ein Upload laeuft, bricht der
+   Browser die Anfrage ab. fetch wirft dann genauso wie bei fehlender
+   Verbindung. Das als Fehler zu vermerken hiesse, den Menschen beim
+   naechsten Start mit einem roten Kasten zu empfangen. */
+{
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  dr.sichern = () => {
+    const e = new Error('Failed to fetch');
+    e.netz = true;
+    return Promise.reject(e);
+  };
+  sy.seiteVerlassen();
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(2000);
+  p('kein Fehlerzustand', sy.zustand().drive, 'wartet');
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+  p('Vermerk bleibt offen', (await sy.vermerkLesen()).offen, true);
+  p('nicht wiederholt', sy.zustand().versuch, 0);
+}
+
+{
+  /* Derselbe Fehler ohne Verlassen bleibt ein Fehler. */
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  dr.sichern = () => {
+    const e = new Error('Failed to fetch');
+    e.netz = true;
+    return Promise.reject(e);
+  };
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(60000);
+  p('als Fehler vermerkt', /Failed to fetch/.test(sy.zustand().letzterFehler || ''), true);
+}
+
+/* --- Nachholen, wenn die Verbindung zurueckkommt --- */
+{
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  let scheitern = true;
+  dr.sichern = (stand) => {
+    if (scheitern) { const e = new Error('offline'); e.netz = true; return Promise.reject(e); }
+    dr.stand = stand;
+    return Promise.resolve(true);
+  };
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(60000);
+  p('nicht oben angekommen', sy.zustand().drive !== 'aktuell', true);
+  p('Vermerk offen', (await sy.vermerkLesen()).offen, true);
+
+  scheitern = false;
+  p('nachholen meldet Arbeit', await sy.nachholen(), true);
+  await u.lauf(2000);
+  p('jetzt oben', sy.zustand().drive, 'aktuell');
+  p('Vermerk zu', (await sy.vermerkLesen()).offen, false);
+}
+
+{
+  /* Ohne offenen Stand tut nachholen() nichts - der Aufruf ist
+     gefahrlos, er kommt bei jedem Tabwechsel. */
+  const { sy } = bau();
+  p('nichts zu tun', await sy.nachholen(), false);
 }
 
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
