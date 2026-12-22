@@ -293,6 +293,25 @@ function fenster(lager) {
     p('Belege moeglich', w.App.plattform().belege, true);
   }
 
+    /* --- Neu laden, wenn andere Daten hereinkamen --- */
+
+  /* Nach "Stand von Drive laden" blieb die Oberflaeche auf dem alten
+     Stand stehen: Meldung "Uebernommen", Bildschirm unveraendert.
+     Drei Wege stellen dieselbe Wahl, zwei haben neu geladen. */
+  {
+    const w = fenster({});
+    await w.App.starten();
+    let geladen = 0;
+    w.location = { reload: () => { geladen++; } };
+    p('Drive laden laedt neu', w.App.nachUebernahme('fern', { quelle: 'Drive übernommen' }), true);
+    p('und zwar wirklich', geladen, 1);
+    p('zusammenfuehren auch', w.App.nachUebernahme('zusammen', { quelle: 'zusammengeführt' }), true);
+    p('lokal behalten nicht', w.App.nachUebernahme('lokal', { quelle: 'lokal behalten' }), false);
+    p('nach einem Fehler nicht', w.App.nachUebernahme('fern', { fehler: 'ging nicht' }), false);
+    p('ohne Ergebnis nicht', w.App.nachUebernahme('fern', null), false);
+    p('insgesamt zweimal geladen', geladen, 2);
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();

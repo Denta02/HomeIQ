@@ -3429,6 +3429,10 @@
       var w = wahl.getAttribute('data-wahl');
       abgleichFrage = null;
       window.App.zustand.sync.entscheidung(w).then(function (r) {
+        /* Kam ein anderer Stand herein, reicht es nicht, das eigene
+           Objekt nachzuziehen: Haushalte, Belege und Fristen hängen
+           genauso daran. */
+        if (window.App.nachUebernahme(w, r)) return;
         if (r.daten) { objekt = r.daten; geraete = objekt.geraete || [];
           if (aktivIdx >= geraete.length) aktivIdx = 0;
           geraet = geraete[aktivIdx];

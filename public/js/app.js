@@ -172,6 +172,31 @@
     }
   }
 
+  /**
+   * Nach einer Wahl zwischen zwei Ständen: muss die Seite neu?
+   *
+   * Sind andere Daten in den Speicher gekommen, hält die
+   * Oberfläche noch die alten in der Hand – Haushalt, Geräteliste,
+   * Fristen, Belege. Dann steht in der Meldung "Übernommen" und
+   * auf dem Bildschirm das Gegenteil.
+   *
+   * Neu laden ist ehrlicher, als an zwanzig Stellen nachzuziehen
+   * und eine davon zu vergessen. Bei "diesen Stand behalten"
+   * ändert sich nichts – da wäre es nur ein Flackern ohne Grund.
+   *
+   * An einer Stelle, weil es drei Wege gibt, die dieselbe Wahl
+   * stellen: der Dialog in der Übersicht, der in der Geräteakte
+   * und "Laden" im Menü. Zwei davon haben es richtig gemacht.
+   */
+  function nachUebernahme(wahl, ergebnis) {
+    if (!ergebnis || ergebnis.fehler) return false;
+    if (wahl !== 'fern' && wahl !== 'zusammen') return false;
+    if (typeof window !== 'undefined' && window.location && window.location.reload) {
+      window.location.reload();
+    }
+    return true;
+  }
+
   function starten() {
     zustand.speicher = window.Speicher.erzeuge();
 
@@ -494,6 +519,7 @@
     starten: starten,
     belegeAbgleichen: belegeAbgleichen,
     plattform: plattform,
+    nachUebernahme: nachUebernahme,
     anmeldungNachholen: anmeldungNachholen,
     haushalte: haushalte,
     haushaltWechseln: haushaltWechseln,
