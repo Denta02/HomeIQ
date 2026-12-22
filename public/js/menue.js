@@ -245,10 +245,17 @@ function driveWahlHtml(w, t) {
       '</button>';
   }
 
+  /* Eigene Klasse: Drei Dialoge hiessen drive-blatt, und wer mit
+     querySelector nach einem suchte, bekam irgendeinen davon. */
   return '<div class="menue-grund"></div>' +
-    '<div class="menue-blatt drive-blatt" role="dialog" aria-modal="true" ' +
-      'aria-label="' + esc(t('drive.wahl.titel')) + '">' +
-      '<div class="menue-kopf"><h2>' + esc(t('drive.wahl.titel')) + '</h2></div>' +
+    '<div class="menue-blatt drive-blatt drive-wahl-blatt" role="dialog" ' +
+      'aria-modal="true" aria-label="' + esc(t('drive.wahl.titel')) + '">' +
+      '<div class="menue-kopf"><h2>' + esc(t('drive.wahl.titel')) + '</h2>' +
+        /* Auch hier ein Weg hinaus. Wer sich jetzt nicht
+           entscheiden will, soll nicht festsitzen; ohne Wahl
+           bleibt der Abgleich eben aus. */
+        '<button type="button" class="menue-zu" data-menue-zu aria-label="' +
+          esc(t('menue.schliessen')) + '">&times;</button></div>' +
       '<div class="drive-koerper">' +
         '<p class="drive-erklaerung">' + esc(t('drive.wahl.was')) + '</p>' +
         seite('lokal', a.lokal, a.empfehlung === 'lokal') +
@@ -575,6 +582,13 @@ function fenster(dok) {
 
     var erste = knoten.querySelector('.menue-zu');
     if (erste && erste.focus) erste.focus();
+
+    /* Den eingefügten Knoten zurückgeben. Wer eigene Klicks
+       verdrahten will, soll ihn bekommen und nicht im Dokument
+       danach suchen müssen – dort kann längst ein zweites Blatt
+       mit derselben Klasse liegen. Genau daran hing der Wahldialog:
+       Die Klicks landeten auf dem Drive-Fenster darunter. */
+    return knoten;
   }
 
   return { zeige: zeige, schliessen: schliessen, istOffen: istOffen };

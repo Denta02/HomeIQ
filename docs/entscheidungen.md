@@ -1374,6 +1374,45 @@ Stellen durch, die auf entscheidungNoetig reagieren, und verlangt,
 dass jede driveWahlZeigen aufruft. Eine Antwort, die eine
 Entscheidung verlangt, darf nie nur beschrieben werden.
 
+## Der Wahldialog war nicht bedienbar
+
+Drei Dialoge trugen die Klasse drive-blatt: das Drive-Fenster, die
+Erstfrage und die Wahl. Der Wahldialog suchte seine Knoepfe mit
+
+    document.querySelector('.drive-blatt')
+
+und bekam damit den ersten im Dokument. Oeffnete man die Wahl aus
+dem Drive-Fenster heraus - und genau so geht es ueber den Schalter
+-, blieb das Drive-Fenster offen, lag davor in der Reihenfolge,
+und die Klicks wurden dort angemeldet. Sichtbar war ein Dialog,
+auf dem nichts reagierte.
+
+Drei Aenderungen:
+
+zeige() gibt den eingefuegten Knoten zurueck. Wer eigene Klicks
+verdrahtet, nimmt ihn, statt im Dokument zu suchen.
+
+Der Wahldialog bekommt eine eigene Klasse, drive-wahl-blatt.
+
+Vor dem Oeffnen wird das Drive-Fenster geschlossen. Zwei Blaetter
+uebereinander sind in keinem Fall richtig.
+
+## Die Wahl laesst sich doch wegklicken (ueberholt frueheren Beschluss)
+
+Frueher stand hier, der Wahldialog duerfe kein Schliessen-Kreuz
+haben, damit der Abgleich nicht in der Schwebe bleibt. Das war
+falsch herum gedacht.
+
+In der Schwebe bleibt nichts: Ohne Entscheidung bleibt der
+Abgleich aus - derselbe Zustand wie vorher. Ein Fenster ohne
+sichtbaren Ausgang ist dagegen eine Falle fuer jeden, der Escape
+nicht kennt. Escape schloss es ohnehin immer; sichtbar war das
+nur nicht.
+
+Jetzt gibt es ein Kreuz, und wer es benutzt, liest, woran er ist:
+"Der Abgleich bleibt aus, bis du dich fuer einen Stand
+entscheidest."
+
 ## Ein Token ohne vermerkte Laufzeit gilt als abgelaufen
 
 In istGueltig stand:
