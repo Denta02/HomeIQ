@@ -702,6 +702,17 @@
            muss sie noch einmal sehen, sonst bleibt er mit einer
            Meldung und ohne Möglichkeit zurück. */
         if (r && r.entscheidungNoetig) { driveWahlZeigen(r); return; }
+
+        /* Sind andere Daten in den Speicher gekommen, hält die
+           Oberfläche noch die alten in der Hand: Haushalt, Liste,
+           Fristen, alles aus dem Stand von vorhin. Dann steht in
+           der Meldung "Übernommen", und auf dem Bildschirm steht
+           das Gegenteil.
+           Neu laden ist hier ehrlicher, als an zwanzig Stellen
+           nachzuziehen und eine davon zu vergessen. Bei "lokal
+           behalten" ändert sich nichts, da wäre es nur Flackern. */
+        if (window.App.nachUebernahme(wahl, r)) return;
+
         belegeNachziehen();
       });
     });
