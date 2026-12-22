@@ -95,6 +95,36 @@
    * Wirft nicht – Fehler stehen im Zustand und werden angezeigt.
    */
   /**
+   * Was auf dieser Plattform wer macht – an einer Stelle.
+   *
+   * VehicleIQ beantwortet die Frage in jeder Drive-Funktion neu
+   * (`if (window.AndroidDrive) return;`). Das ist verlässlich, aber
+   * man muss daran denken, und beim Belegabgleich hat HomeIQ es
+   * schon einmal nur zufällig richtig gemacht.
+   *
+   * Die Regel dahinter ist einfach und gilt überall: Im WebView
+   * besitzt die native Seite den Abgleich. Zwei Seiten, die beide
+   * synchronisieren, überschreiben sich gegenseitig, und hinterher
+   * kann niemand sagen, welche gewonnen hat.
+   */
+  function plattform() {
+    var dr = zustand.drive;
+    var android = zustand.driveArt === 'android';
+    return {
+      art: zustand.driveArt,
+      android: android,
+      web: zustand.driveArt === 'web',
+      /* Darf die Webschicht selbst mit Drive reden? */
+      webAbgleich: zustand.driveArt === 'web',
+      /* Kann die Oberfläche ein Konto an- und abmelden? */
+      kontoSteuerbar: zustand.driveArt === 'web' ||
+        !!(dr && dr.kannAbmelden && dr.kannAbmelden()),
+      /* Beherrscht die Gegenseite die Belege? */
+      belege: !!(dr && dr.belegListe)
+    };
+  }
+
+  /**
    * Hängt den Abgleich an den Lebenszyklus der Seite.
    *
    * Drei Momente, die VehicleIQ seit jeher nutzt und HomeIQ bisher
@@ -443,7 +473,7 @@
     var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [], fehler: [] };
     if (!window.BelegeDrive) return Promise.resolve(leer);
     if (!zustand.belege || !zustand.drive || !zustand.bestand) return Promise.resolve(leer);
-    if (!zustand.drive.belegListe) return Promise.resolve(leer);   /* Android kann das noch nicht */
+    if (!plattform().belege) return Promise.resolve(leer);
 
     var st = zustand.drive.status && zustand.drive.status();
     if (!st || !st.angemeldet) return Promise.resolve(leer);
@@ -463,6 +493,7 @@
   window.App = {
     starten: starten,
     belegeAbgleichen: belegeAbgleichen,
+    plattform: plattform,
     anmeldungNachholen: anmeldungNachholen,
     haushalte: haushalte,
     haushaltWechseln: haushaltWechseln,

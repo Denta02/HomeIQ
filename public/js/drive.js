@@ -23,12 +23,39 @@
  *                            // { angemeldet: bool, konto: String|null,
  *                            //   fehler: String|null }
  *   driveAnmelden(kennung: String): void
- *   driveAbmelden(kennung: String): void   // optional
+ *   driveAbmelden(kennung: String): void       // optional
+ *   driveJetztSichern(kennung: String): void   // optional
+ *   driveAngemeldetAls(): String               // optional, synchron
+ *   driveTokenHolen(kennung: String): void     // optional
+ *   driveBelegListe(kennung: String): void     // optional
+ *   driveBelegSichern(kennung, belegId, base64, mime, name): void
+ *   driveBelegHolen(kennung: String, driveId: String): void
+ *   driveBelegEntfernen(kennung: String, driveId: String): void
  *
- * driveAbmelden ist neu und darf fehlen: Ältere Brücken kennen es
- * nicht, und der Adapter sagt dann, dass es dort nicht geht,
- * statt stillschweigend nichts zu tun. In VehicleIQ heißt die
- * Entsprechung AndroidDrive.kontoAbmelden.
+ * Alles außer den ersten fünf darf fehlen. Ältere Brücken kennen
+ * es nicht, und der Adapter sagt dann, dass es dort nicht geht,
+ * statt stillschweigend nichts zu tun.
+ *
+ * In VehicleIQ heißen die Entsprechungen:
+ *
+ *   driveAbmelden      -> AndroidDrive.kontoAbmelden
+ *   driveJetztSichern  -> AndroidDrive.jetztSichern
+ *   driveAngemeldetAls -> AndroidDrive.angemeldetAls
+ *   driveTokenHolen    -> AndroidDrive.tokenAktualisieren
+ *
+ * driveTokenHolen ist der Zugriffsschlüssel für die KI-Anfragen.
+ * VehicleIQ holt ihn nativ mit GoogleAuthUtil.getToken und schreibt
+ * ihn per evaluateJavascript in den sessionStorage der WebView.
+ * Drei Dinge sind dabei wesentlich:
+ *
+ *   - im Hintergrundfaden holen, getToken blockiert
+ *   - auf JEDEM Ausgang zurückmelden, auch im Fehlerfall; sonst
+ *     wartet die Webseite ihre volle Frist auf etwas, das nie kommt
+ *   - den Wert maskieren, bevor er in evaluateJavascript geht
+ *
+ * Achtung beim Server: GoogleAuthUtil liefert ein Token der
+ * Android-Client-ID. Wer `aud` gegen eine einzige Kennung prüft,
+ * sperrt Android aus.
  *
  * Android antwortet über:
  *   webView.evaluateJavascript(
@@ -209,13 +236,53 @@ function erzeugeDrive(optionen) {
     return anfrage('abmelden', function (kennung) { bruecke.driveAbmelden(kennung); });
   }
 
+  function kann(name) {
+    return !!(bruecke && typeof bruecke[name] === 'function');
+  }
+
   return {
     laden: laden,
     sichern: sichern,
     anmelden: anmelden,
     abmelden: abmelden,
-    kannAbmelden: function () {
-      return !!(bruecke && typeof bruecke.driveAbmelden === 'function');
+    kannAbmelden: function () { return kann('driveAbmelden'); },
+
+    /* Was diese Brücke beherrscht. Die Oberfläche fragt danach,
+       statt zu raten – eine ältere App auf demselben Server darf
+       nicht an einem Knopf scheitern, den sie nicht bedienen kann. */
+    kann: kann,
+
+    jetztSichern: function () {
+      if (!kann('driveJetztSichern')) {
+        return Promise.reject(new Error('Diese App-Version kann nicht auf Zuruf sichern.'));
+      }
+      return anfrage('jetztSichern', function (kennung) {
+        bruecke.driveJetztSichern(kennung);
+      });
+    },
+
+    angemeldetAls: function () {
+      if (!kann('driveAngemeldetAls')) return null;
+      try { return bruecke.driveAngemeldetAls() || null; } catch (e) { return null; }
+    },
+
+    /* Das Token für die KI-Anfragen. Die native Seite schreibt es
+       üblicherweise selbst in den sessionStorage; der Rückweg hier
+       ist für Brücken, die es stattdessen zurückmelden. */
+    tokenLesen: function () {
+      if (!kann('driveTokenHolen')) return null;
+      try {
+        var w = (typeof window !== 'undefined') ? window : null;
+        var s = w && w.sessionStorage;
+        return (s && s.getItem('homeiq_token')) || null;
+      } catch (e) { return null; }
+    },
+
+    tokenHolen: function () {
+      if (!kann('driveTokenHolen')) return Promise.resolve(null);
+      return anfrage('tokenHolen', function (kennung) {
+        bruecke.driveTokenHolen(kennung);
+      });
     },
     status: status,
     antwort: antwort,
