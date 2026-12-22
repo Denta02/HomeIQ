@@ -725,6 +725,34 @@ function bau(opts){
     (await sp.laden('objekt')).daten.objekte[0].name, 'Zuhause');
 }
 
+/* --- Fehlende Anmeldung wird vermerkt, nicht verschwiegen --- */
+
+/* "abgeschaltet" sieht aus wie eine Einstellung. Fehlt aber nur die
+   Anmeldung, ist es ein Hindernis, das ein Klick behebt - und wer
+   das nicht erfaehrt, wartet auf einen Abgleich, der nie kommt. */
+{
+  const ohne = () => {
+    const e = new Error('Nicht bei Google angemeldet.');
+    e.nichtAngemeldet = true;
+    return Promise.reject(e);
+  };
+  const dr = driveAttrappe();
+  dr.laden = ohne;
+  const { sy } = bau({ drive: dr });
+  await sy.beimStart({ geaendert: '2026-12-01T00:00:00.000Z', objekte: [] });
+  p('als fehlende Anmeldung vermerkt', sy.zustand().anmeldungFehlt, true);
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+}
+
+{
+  /* Und wieder weg, sobald es klappt. */
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  await sy.aenderung({ name: 'Haus', geraete: [] });
+  await u.lauf(2000);
+  p('nach Erfolg nicht mehr gesetzt', !!sy.zustand().anmeldungFehlt, false);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

@@ -1412,3 +1412,34 @@ nur nicht.
 Jetzt gibt es ein Kreuz, und wer es benutzt, liest, woran er ist:
 "Der Abgleich bleibt aus, bis du dich fuer einen Stand
 entscheidest."
+
+## Ein Token ohne vermerkte Laufzeit gilt als abgelaufen
+
+In istGueltig stand:
+
+    if (!gueltigBis) return true;
+
+Gedacht war das als Nachsicht gegenueber Token aus einer Fassung
+vor dieser Zaehlung: Niemand sollte grundlos abgemeldet werden.
+Tatsaechlich war es das Gegenteil von Nachsicht. Zugriffstoken
+leben eine Stunde; eines ohne vermerkte Grenze ist mit grosser
+Wahrscheinlichkeit tot. Durchgelassen fuehrt es zu einer Anzeige
+"Angemeldet als ...", hinter der nichts steht: Jede Anfrage
+kassiert ein 401, der Abgleich gibt still auf, und niemand
+erfaehrt, dass eine Anmeldung fehlt.
+
+Der Preis der Korrektur ist eine einmalige Anmeldung. Das ist
+weniger schlimm als eine Anzeige, die nicht stimmt.
+
+## "abgeschaltet" und "nicht angemeldet" sind zweierlei
+
+Gab der Abgleich auf, weil die Anmeldung fehlte, stand der Zustand
+auf "abgeschaltet" - dasselbe Wort wie fuer "der Nutzer will es
+nicht". Von aussen nicht zu unterscheiden, und damit unsichtbar,
+dass ein Klick genuegt haette.
+
+Jetzt gibt es dafuer ein eigenes Merkmal, anmeldungFehlt. Es wird
+gesetzt, wenn ein Zugriff an der Anmeldung scheitert, und beim
+naechsten Erfolg wieder geloescht. Der Anmeldebalken erscheint
+daraufhin auch dann, wenn der Schalter aus ist - denn gerade dann
+wartet man sonst vergeblich.

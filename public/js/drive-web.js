@@ -289,10 +289,17 @@ function erzeugeDriveWeb(optionen) {
       var g = Number(merkeLesen('homeiq_token_bis'));
       gueltigBis = g > 0 ? g : 0;
     }
-    /* Ohne vermerkte Grenze stammt das Token aus einer aelteren
-       Fassung. Es bekommt eine Chance; scheitert es, raeumt der
-       Zugriff auf. */
-    if (!gueltigBis) return true;
+    /* Ohne vermerkte Grenze gilt es als abgelaufen.
+       Vorher bekam ein solches Token eine Chance - das war falsch
+       gedacht. Zugriffstoken leben eine Stunde; eines ohne Grenze
+       stammt aus einer Sitzung vor dieser Zaehlung und ist mit
+       grosser Wahrscheinlichkeit tot. Es durchzulassen heisst:
+       "angemeldet" anzeigen, bei jeder Anfrage ein 401 kassieren
+       und den Abgleich stillschweigend aufgeben - ohne dass
+       jemand erfaehrt, dass eine Anmeldung fehlt.
+       Der Preis ist eine einmalige Anmeldung. Das ist weniger
+       schlimm als eine Anzeige, die nicht stimmt. */
+    if (!gueltigBis) { tokenVergessen(); return false; }
     if (jetzt() < gueltigBis) return true;
     tokenVergessen();
     return false;
