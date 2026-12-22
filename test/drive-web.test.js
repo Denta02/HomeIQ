@@ -617,6 +617,43 @@ p('ohne Anmeldung kein Token',
   p('Vermerk weg', a.status().verbunden, false);
 }
 
+{
+  /* Derselbe Stand liegt schon oben: nicht noch einmal uebertragen.
+     Auf dem Telefon ist das Datenvolumen fuer nichts. */
+  const dr = driveAttrappe({
+    datei: { id: 'd1', modifiedTime: '2026-12-01T00:00:00.000Z',
+             appProperties: { stand: String(Date.parse('2026-12-18T10:00:00.000Z')) },
+             parents: ['ordB'] },
+    ordner: [{ id: 'ordA', name: 'HomeIQ', parents: [] },
+             { id: 'ordB', name: 'Daten', parents: ['ordA'] }]
+  });
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: dr.fetch, sitzung: sitzungAttrappe(),
+    dauerhaft: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  await a.anmelden();
+  const vorher = dr.uploads;
+  await a.sichern({ geaendert: '2026-12-18T10:00:00.000Z', objekte: [] });
+  p('nichts uebertragen', dr.uploads, vorher);
+}
+
+{
+  /* Ein neuerer Stand wird uebertragen. */
+  const dr = driveAttrappe({
+    datei: { id: 'd1', modifiedTime: '2026-12-01T00:00:00.000Z',
+             appProperties: { stand: String(Date.parse('2026-12-18T10:00:00.000Z')) },
+             parents: ['ordB'] },
+    ordner: [{ id: 'ordA', name: 'HomeIQ', parents: [] },
+             { id: 'ordB', name: 'Daten', parents: ['ordA'] }]
+  });
+  const a = DW.erzeuge({ clientId: 'abc.apps.googleusercontent.com',
+    google: gisAttrappe({}), fetchFn: dr.fetch, sitzung: sitzungAttrappe(),
+    dauerhaft: sitzungAttrappe(), jetzt: () => 1750000000000 });
+  await a.anmelden();
+  const vorher = dr.uploads;
+  await a.sichern({ geaendert: '2026-12-19T10:00:00.000Z', objekte: [] });
+  p('neuerer Stand geht hoch', dr.uploads, vorher + 1);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();
