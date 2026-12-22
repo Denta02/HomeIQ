@@ -753,6 +753,72 @@ function bau(opts){
   p('nach Erfolg nicht mehr gesetzt', !!sy.zustand().anmeldungFehlt, false);
 }
 
+/* --- Abbruch beim Verlassen ist kein Fehler --- */
+
+/* Laedt jemand die Seite neu, waehrend ein Upload laeuft, bricht der
+   Browser die Anfrage ab. fetch wirft dann genauso wie bei fehlender
+   Verbindung. Das als Fehler zu vermerken hiesse, den Menschen beim
+   naechsten Start mit einem roten Kasten zu empfangen. */
+{
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  dr.sichern = () => {
+    const e = new Error('Failed to fetch');
+    e.netz = true;
+    return Promise.reject(e);
+  };
+  sy.seiteVerlassen();
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(2000);
+  p('kein Fehlerzustand', sy.zustand().drive, 'wartet');
+  p('kein roter Kasten', sy.zustand().letzterFehler, null);
+  p('Vermerk bleibt offen', (await sy.vermerkLesen()).offen, true);
+  p('nicht wiederholt', sy.zustand().versuch, 0);
+}
+
+{
+  /* Derselbe Fehler ohne Verlassen bleibt ein Fehler. */
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  dr.sichern = () => {
+    const e = new Error('Failed to fetch');
+    e.netz = true;
+    return Promise.reject(e);
+  };
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(60000);
+  p('als Fehler vermerkt', /Failed to fetch/.test(sy.zustand().letzterFehler || ''), true);
+}
+
+/* --- Nachholen, wenn die Verbindung zurueckkommt --- */
+{
+  const dr = driveAttrappe();
+  const { sy, u } = bau({ drive: dr });
+  let scheitern = true;
+  dr.sichern = (stand) => {
+    if (scheitern) { const e = new Error('offline'); e.netz = true; return Promise.reject(e); }
+    dr.stand = stand;
+    return Promise.resolve(true);
+  };
+  await sy.aenderung({ name: 'Haus', geraete: [{ id: 'g1' }] });
+  await u.lauf(60000);
+  p('nicht oben angekommen', sy.zustand().drive !== 'aktuell', true);
+  p('Vermerk offen', (await sy.vermerkLesen()).offen, true);
+
+  scheitern = false;
+  p('nachholen meldet Arbeit', await sy.nachholen(), true);
+  await u.lauf(2000);
+  p('jetzt oben', sy.zustand().drive, 'aktuell');
+  p('Vermerk zu', (await sy.vermerkLesen()).offen, false);
+}
+
+{
+  /* Ohne offenen Stand tut nachholen() nichts - der Aufruf ist
+     gefahrlos, er kommt bei jedem Tabwechsel. */
+  const { sy } = bau();
+  p('nichts zu tun', await sy.nachholen(), false);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

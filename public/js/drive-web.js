@@ -350,6 +350,20 @@ function erzeugeDriveWeb(optionen) {
     return e;
   }
 
+  /**
+   * Markiert einen Fehler als Verbindungsproblem.
+   *
+   * fetch wirft bei fehlender Verbindung einen TypeError – und
+   * genauso, wenn der Browser die Anfrage abbricht, weil die Seite
+   * verlassen wird. Beides kommt hier an; auseinanderhalten kann
+   * das nur, wer weiß, ob gerade jemand die Seite verlässt. Darum
+   * wird hier nur benannt, nicht geurteilt.
+   */
+  function alsNetz(e) {
+    if (e && !e.status) e.netz = true;
+    return e;
+  }
+
   function driveHole(url, einstellungen) {
     if (!token) token = merkeLesen('homeiq_token');
 
@@ -361,7 +375,7 @@ function erzeugeDriveWeb(optionen) {
       var neu = {};
       Object.keys(e).forEach(function (k) { neu[k] = e[k]; });
       neu.headers = kopf;
-      return hole(url, neu);
+      return hole(url, neu).catch(function (f) { throw alsNetz(f); });
     };
 
     /* Ohne Token wird still eines geholt. Gibt Google keines her,
@@ -408,6 +422,7 @@ function erzeugeDriveWeb(optionen) {
   function fehlerArt(e) {
     if (!e) return 'unbekannt';
     if (e.nichtAngemeldet) return 'anmeldung';
+    if (e.netz) return 'netz';
     if (/ratelimit/i.test(e.grund || '')) return 'unbekannt';   // kurze Drosselung, kein Rechteproblem
     if (/quota|storage/i.test(e.grund || '')) return 'speicher';
     if (e.status === 401 || e.status === 403) return 'berechtigung';
