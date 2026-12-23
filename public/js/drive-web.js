@@ -583,6 +583,62 @@ function erzeugeDriveWeb(optionen) {
     }).then(function () { return true; });
   }
 
+  /**
+   * Alles entfernen, was diese App in Drive angelegt hat.
+   *
+   * Für die Konto-Löschen-Seite. Mit `drive.file` sieht die App nur
+   * ihre eigenen Dateien – was hier verschwindet, hat sie selbst
+   * erstellt, und an alles andere kommt sie gar nicht heran.
+   *
+   * In den Papierkorb, nicht endgültig. Dreißig Tage lang
+   * zurückholbar; wer es sofort und für immer weghaben will, leert
+   * den Papierkorb in Drive. Das steht so auf der Seite.
+   *
+   * Rückgabe: { ordner, dateien, fehler } – gezählt, nicht geraten.
+   */
+  function alleEntfernen() {
+    var ergebnis = { ordner: 0, dateien: 0, fehler: [] };
+
+    function wegDamit(id) {
+      return driveHole('https://www.googleapis.com/drive/v3/files/' + id + '?fields=id', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true })
+      }).catch(function (e) {
+        ergebnis.fehler.push((e && e.message) || String(e));
+        return null;
+      });
+    }
+
+    /* Erst die Dateien, dann der Ordner. Andersherum wären die
+       Dateien schon im Papierkorb und ließen sich nicht mehr
+       einzeln zählen – und bei einem Fehlschlag wüsste niemand,
+       was weg ist und was nicht. */
+    return dateiSuchen()
+      .then(function (datei) {
+        if (!datei) return null;
+        return wegDamit(datei.id).then(function () { ergebnis.dateien++; });
+      })
+      .then(function () { return ordnerSuchen(ORDNER_BELEGE, null); })
+      .then(function () { return belegListe().catch(function () { return []; }); })
+      .then(function (belege) {
+        return belege.reduce(function (kette, b) {
+          return kette.then(function () {
+            return wegDamit(b.driveId).then(function () { ergebnis.dateien++; });
+          });
+        }, Promise.resolve());
+      })
+      .then(function () { return ordnerSuchen(ORDNER, null); })
+      .then(function (heim) {
+        if (!heim) return null;
+        return wegDamit(heim).then(function () { ergebnis.ordner++; });
+      })
+      .then(function () {
+        ordnerMerk = {};
+        return ergebnis;
+      });
+  }
+
   function dateiSuchen() {
     var q = encodeURIComponent("name='" + dateiname + "' and trashed=false");
     var felder = encodeURIComponent('files(id,modifiedTime,appProperties,parents)');
@@ -714,6 +770,7 @@ function erzeugeDriveWeb(optionen) {
     belegSichern: belegSichern,
     belegHolen: belegHolen,
     belegEntfernen: belegEntfernen,
+    alleEntfernen: alleEntfernen,
     dateiStand: dateiStand
   };
 }
