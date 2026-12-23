@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Dieselbe Regel wie in server.js. Hier noch einmal, weil die
+     App im Android-WebView ohne Server lädt und dort keine
+     Kopfzeile ankommt. frame-ancestors fehlt: das wirkt nur
+     als Kopfzeile, dafür sorgt der Server. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; connect-src 'self' https://oauth2.googleapis.com https://www.googleapis.com https://accounts.google.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Konto löschen – HomeIQ</title>
+<link rel="stylesheet" href="css/homeiq.css">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="img/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F1419">
+<style>
+  /* Eigene Namen, damit nichts mit der gemeinsamen Datei kollidiert. */
+  .ktext { max-width: 34em; }
+  .ktext h1 { font-size: 25px; font-weight: 600; letter-spacing: -0.02em; margin: 18px 0 6px; }
+  .ktext h2 {
+    font-size: 18px; font-weight: 600; margin: 30px 0 8px;
+    padding-top: 20px; border-top: 1px solid var(--linie);
+  }
+  .ktext p, .ktext li { font-size: 14.5px; color: var(--leise); line-height: 1.6; }
+  .ktext ul { padding-left: 20px; }
+  .ktext a { color: var(--akzent); }
+  .ktext strong { color: var(--text); }
+
+  /* Der gefaehrliche Knopf sieht gefaehrlich aus. Wer hier klickt,
+     soll vorher gemerkt haben, dass das kein gewoehnlicher ist. */
+  .gefahrknopf {
+    background: var(--rot); color: #fff; border: 0;
+    border-radius: 10px; padding: 12px 18px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .gefahrknopf[disabled] { opacity: .5; cursor: not-allowed; }
+  .kkasten {
+    margin: 16px 0; padding: 14px 16px;
+    background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px;
+  }
+  .kkasten.warnung { border-left: 3px solid var(--rot); }
+  .kliste { margin: 10px 0 0; font-size: 13.5px; }
+  #kmeldung { margin-top: 14px; font-size: 14px; }
+  #kmeldung.erfolg { color: var(--gruen); }
+  #kmeldung.fehler { color: var(--rot); }
+</style>
+</head>
+<body>
+<div class="huelle">
+  <div id="kopf"></div>
+
+  <div class="ktext">
+    <h1>Konto und Daten löschen</h1>
+    <p class="fussnote">HomeIQ · <a href="recht.html">Rechtliches</a></p>
+
+    <p>HomeIQ speichert deine Daten an zwei Orten, und die löschst du
+      getrennt. Das ist kein Versehen, sondern die Folge davon, dass die
+      App ohne Konto funktioniert: Auf dem Gerät liegt alles, auch wenn
+      du dich nie angemeldet hast.</p>
+
+    <h2>1. Auf diesem Gerät</h2>
+    <p>In der App im Menü unter <strong>„Konto löschen"</strong> –
+      „Alle Daten auf diesem Gerät entfernen". Das löscht Haushalte,
+      Geräte, Fristen und die angehängten Belege aus dem Speicher
+      dieses Browsers beziehungsweise dieser App. Dasselbe erreichst
+      du, indem du die App deinstallierst oder die Browserdaten für
+      diese Seite löschst.</p>
+    <p>Die Dateien in Google Drive bleiben dabei liegen. Dafür ist der
+      zweite Schritt da.</p>
+
+    <h2>2. In deinem Google Drive</h2>
+    <p>Hier auf dieser Seite. Du meldest dich mit demselben Konto an,
+      mit dem du den Abgleich benutzt hast, und HomeIQ entfernt den
+      Ordner <code>HomeIQ</code> mit allem darin: die Datendatei und
+      deine Belege.</p>
+
+    <div class="kkasten">
+      <p><strong>Was dabei nicht passiert:</strong> HomeIQ sieht nur
+        Dateien, die es selbst angelegt hat. An deine übrigen
+        Drive-Inhalte kommt die App nicht heran – weder zum Lesen noch
+        zum Löschen.</p>
+    </div>
+
+    <div class="kkasten warnung">
+      <p>Gelöschte Dateien landen im <strong>Papierkorb</strong> deines
+        Google Drive und sind dort 30 Tage lang zurückholbar. Wer sie
+        sofort und endgültig weghaben will, leert anschließend in Drive
+        den Papierkorb.</p>
+    </div>
+
+    <p><button type="button" id="anmelden" class="knopf">Mit Google anmelden</button></p>
+
+    <div id="befund" hidden></div>
+
+    <p id="aktion" hidden>
+      <button type="button" id="loeschen" class="gefahrknopf">
+        Diese Dateien in den Papierkorb legen</button>
+    </p>
+
+    <p id="kmeldung" role="status"></p>
+
+    <h2>3. Auf unseren Servern</h2>
+    <p>Dort liegt nichts. HomeIQ führt kein Benutzerkonto und speichert
+      weder deine Geräte noch deine Belege auf eigenen Servern. Beim
+      Scannen und bei der Handbuchsuche werden Daten zur Verarbeitung
+      übertragen, aber nicht abgelegt – Einzelheiten stehen in der
+      <a href="recht.html#datenschutz">Datenschutzerklärung</a>.
+      Es gibt deshalb nichts, was wir für dich löschen könnten oder
+      müssten.</p>
+
+    <h2>Fragen</h2>
+    <p>Bei Problemen:
+      <a href="mailto:dennisbrandl89@gmail.com">dennisbrandl89@gmail.com</a></p>
+
+    <p class="fussnote"><a href="index.html">Zurück zur Übersicht</a></p>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="js/i18n.js"></script>
+<script src="js/menue.js"></script>
+<script src="js/client-id.js"></script>
+<script src="js/drive-web.js"></script>
+<script src="js/konto-loeschen.js"></script>
+</body>
+</html>

@@ -193,7 +193,8 @@ seiten.forEach(s => {
      Seite, also wird dort mitgesucht. */
   const codeDatei = { 'index.html': 'seite-uebersicht.js',
                       'geraeteakte.html': 'seite-geraeteakte.js',
-                      'recht.html': 'seite-recht.js' }[s.name];
+                      'recht.html': 'seite-recht.js',
+                      'konto-loeschen.html': 'konto-loeschen.js' }[s.name];
   const code = codeDatei && fs.existsSync(path.join(P, 'js', codeDatei))
     ? fs.readFileSync(path.join(P, 'js', codeDatei), 'utf8') : '';
   p(s.name + ': Marke im Kopf',
@@ -334,6 +335,11 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('Kontakt da', /mailto:/.test(recht), true);
   p('Aufsichtsbehoerde genannt', /Landesamt für\s+Datenschutzaufsicht/.test(recht), true);
   p('Scope benannt', /drive\.file/.test(recht), true);
+  /* Der Loeschweg muss den Eintrag nennen, den es wirklich gibt.
+     "Daten zuruecksetzen" stand hier und existierte nie. */
+  p('Loeschweg stimmt', /Konto löschen/.test(recht), true);
+  p('kein erfundener Eintrag', /Daten zurücksetzen/.test(recht), false);
+  p('Loeschseite verlinkt', /konto-loeschen\.html/.test(recht), true);
   p('KI-Verarbeitung benannt', /Vertex AI/.test(recht), true);
   /* Die KI haengt an der Anmeldung - das muss dastehen, sonst
      verspricht die Erklaerung mehr Anonymitaet als die App bietet. */
@@ -380,6 +386,26 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('jede oeffnet den Dialog', ohneDialog, []);
   p('kein Verweis auf die Geraeteakte mehr',
     /Auswahl triffst du in der Geräteakte/.test(quelle), false);
+}
+
+/* ---------- Die Konto-Loesch-Seite ---------- */
+
+/* Google Play verlangt fuer Apps mit Anmeldung einen Weg, Daten zu
+   loeschen. VehicleIQ hat so eine Seite; HomeIQ bisher nicht. */
+{
+  const seite = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'konto-loeschen.html'), 'utf8');
+  p('Seite da', seite.length > 500, true);
+  p('CSP gesetzt', /Content-Security-Policy/.test(seite), true);
+  /* Kein Skript im Dokument: script-src 'self' laesst nur Dateien zu. */
+  p('kein eingebettetes Skript',
+    /<script(?![^>]*src=)[^>]*>[\s\S]*?[a-zA-Z]/.test(
+      seite.replace(/<style[\s\S]*?<\/style>/g, '')), false);
+  p('Modul eingebunden', /js\/konto-loeschen\.js/.test(seite), true);
+  p('Papierkorb erklaert', /Papierkorb/.test(seite), true);
+  p('30 Tage genannt', /30 Tage/.test(seite), true);
+  p('sagt, was es NICHT anfasst', /nur\s+Dateien, die es selbst angelegt/.test(seite), true);
+  p('Serverlage benannt', /Dort liegt nichts/.test(seite), true);
 }
 
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
