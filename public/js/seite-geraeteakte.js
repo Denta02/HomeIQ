@@ -445,6 +445,22 @@
    * Eintrag, der sie dem Gerät zuordnet. Ohne ihn bliebe sie
    * herrenlos und verschwände beim nächsten Aufräumen.
    */
+  /**
+   * Eine Datei zum Ablegen vorbereiten.
+   *
+   * Bilder werden verkleinert, alles andere bleibt. An einer
+   * Stelle, weil drei Wege eine Datei anhängen – Typenschild,
+   * Rechnung, Dokument – und es nichts nützt, wenn zwei davon
+   * verkleinern und der dritte nicht.
+   */
+  function dateiVorbereiten(datei) {
+    if (!window.Bild) {
+      return Promise.resolve({ datei: datei, name: datei.name,
+        mime: datei.type, groesse: datei.size, verkleinert: false });
+    }
+    return window.Bild.verkleinern(datei);
+  }
+
   function dateiAnhaengen(g, datei, titel, typ) {
     if (!datei) return;
     var schon = (g.dokumente || []).some(function (d) { return d && d.id === datei.id; });
@@ -794,17 +810,26 @@
 
     var belege = window.App.zustand.belege;
     var dokId = 'dok_' + Date.now();
-    var ablegen = belege
-      ? belege.ablegen(dokId, datei,
-          { dateiname: datei.name, mime: datei.type, groesseBytes: datei.size })
-      : Promise.resolve({ erfolg: false });
+    /* Erst verkleinern, dann beides: ablegen und lesen lassen. Die
+       verkleinerte Fassung geht auch an die KI – 2000 Pixel reichen
+       zum Lesen, und ein Viertel der Daten ist ein Viertel der
+       Wartezeit auf einer Mobilverbindung. */
+    var vorbereitet = dateiVorbereiten(datei);
+    var ablegen = vorbereitet.then(function (v) {
+      datei = v.datei;
+      if (!belege) return { erfolg: false };
+      return belege.ablegen(dokId, v.datei,
+        { dateiname: v.name, mime: v.mime, groesseBytes: v.groesse });
+    });
 
     /* Der Hersteller aus dem Formular bestimmt, welche Nummernarten
        das Modell erwarten soll. */
     var marke = (wertVon('ge_hersteller') ||
       (scanGeraet && scanGeraet.identitaet.hersteller) || '').trim();
 
-    Promise.all([ablegen, alsDatenUrl(datei)]).then(function (beides) {
+    Promise.all([ablegen, vorbereitet.then(function (v) {
+      return alsDatenUrl(v.datei);
+    })]).then(function (beides) {
       if (beides[0] && beides[0].erfolg) {
         schildScan.datei = { id: dokId, name: datei.name, mime: datei.type, groesse: datei.size };
       }
@@ -845,12 +870,21 @@
        Lesen scheitert – der Beleg ist das Wertvollere von beidem. */
     var belege = window.App.zustand.belege;
     var dokId = 'dok_' + Date.now();
-    var ablegen = belege
-      ? belege.ablegen(dokId, datei,
-          { dateiname: datei.name, mime: datei.type, groesseBytes: datei.size })
-      : Promise.resolve({ erfolg: false });
+    /* Erst verkleinern, dann beides: ablegen und lesen lassen. Die
+       verkleinerte Fassung geht auch an die KI – 2000 Pixel reichen
+       zum Lesen, und ein Viertel der Daten ist ein Viertel der
+       Wartezeit auf einer Mobilverbindung. */
+    var vorbereitet = dateiVorbereiten(datei);
+    var ablegen = vorbereitet.then(function (v) {
+      datei = v.datei;
+      if (!belege) return { erfolg: false };
+      return belege.ablegen(dokId, v.datei,
+        { dateiname: v.name, mime: v.mime, groesseBytes: v.groesse });
+    });
 
-    Promise.all([ablegen, alsDatenUrl(datei)]).then(function (beides) {
+    Promise.all([ablegen, vorbereitet.then(function (v) {
+      return alsDatenUrl(v.datei);
+    })]).then(function (beides) {
       if (beides[0] && beides[0].erfolg) {
         scan.datei = { id: dokId, name: datei.name, mime: datei.type, groesse: datei.size };
       }
@@ -1821,9 +1855,9 @@
         id: id,
         titel: String(titel).trim() || datei.name,
         typ: typ,
-        dateiname: datei.name,
-        mime: datei.type,
-        groesseBytes: datei.size,
+        dateiname: fassung.name,
+        mime: fassung.mime,
+        groesseBytes: fassung.groesse,
         driveFileId: null,
         ocrText: '',
         bezug: { art: 'geraet', id: geraet.id },
@@ -1831,8 +1865,13 @@
       }]);
 
       belegFormular = null;
+      /* Dass verkleinert wurde, gehört gesagt: Der Mensch hat eine
+         Datei ausgewählt und bekommt eine andere gespeichert. */
+      var kleiner = fassung.verkleinert && window.Bild
+        ? ' Bild verkleinert: ' + window.Bild.ersparnisText(fassung) + '.'
+        : '';
       belegMeldung = { art: r.warnung ? 'hinweis' : 'erfolg',
-        text: (r.warnung ? r.warnung + ' ' : '') + 'Beleg aufgenommen.' };
+        text: (r.warnung ? r.warnung + ' ' : '') + 'Beleg aufgenommen.' + kleiner };
       sichern();
     });
   }
