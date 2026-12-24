@@ -196,6 +196,47 @@ const einstMitLogin = KI.einstellungen({ KI_AN: 'an', KI_LOGIN: 'an', HOMEIQ_CLI
     p('sonst als access_token', h2.rufe[0].url.indexOf('access_token=') !== -1, true);
   }
 
+  /* Android und Web bekommen bei Google verschiedene Client-IDs.
+     Eine einzige hinterlegte Kennung sperrte eine der beiden
+     Plattformen aus. */
+  {
+    const beide = KI.einstellungen({ KI_LOGIN: 'an',
+      HOMEIQ_CLIENT_ID: 'web-cid, android-cid' });
+    p('Web kommt durch',
+      (await KI.pruefeAnmeldung('t', beide,
+        holeAttrappe([{ json: { aud: 'web-cid', email: 'a@b.de' } }]))).ok, true);
+    p('Android auch',
+      (await KI.pruefeAnmeldung('t', beide,
+        holeAttrappe([{ json: { aud: 'android-cid', email: 'a@b.de' } }]))).ok, true);
+    p('eine dritte nicht',
+      (await KI.pruefeAnmeldung('t', beide,
+        holeAttrappe([{ json: { aud: 'fremd', email: 'a@b.de' } }]))).ok, false);
+  }
+
+  /* Ohne hinterlegte Kennung wird nicht geprueft, wessen App das
+     Token ausgestellt hat - so haelt es VehicleIQ. Frueher war das
+     ein harter Fehlschlag, der beim Einschalten von KI_LOGIN jeden
+     aussperrte, auch den Entwickler. */
+  {
+    const ohneKennung = KI.einstellungen({ KI_LOGIN: 'an' });
+    const r = await KI.pruefeAnmeldung('t', ohneKennung,
+      holeAttrappe([{ json: { aud: 'egal', email: 'A@B.de', email_verified: 'true' } }]));
+    p('ohne Client-ID trotzdem erkannt', r.ok, true);
+    p('Adresse kleingeschrieben', r.email, 'a@b.de');
+  }
+
+  {
+    /* Dann traegt KI_KONTEN den Schutz - und zwar besser, weil es
+       auch gegen ein Token dieser App greift. */
+    const nurChef = KI.einstellungen({ KI_LOGIN: 'an', KI_KONTEN: 'chef@haus.de' });
+    p('fremdes Konto abgelehnt',
+      (await KI.pruefeAnmeldung('t', nurChef,
+        holeAttrappe([{ json: { aud: 'egal', email: 'wer@anders.de' } }]))).ok, false);
+    p('eigenes Konto durch',
+      (await KI.pruefeAnmeldung('t', nurChef,
+        holeAttrappe([{ json: { aud: 'egal', email: 'chef@haus.de' } }]))).ok, true);
+  }
+
   p('Netzfehler ist keine Anmeldung',
     (await KI.pruefeAnmeldung('t', einstMitLogin, holeAttrappe([{ wirft: 'weg' }]))).ok, false);
 
