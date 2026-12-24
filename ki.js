@@ -23,8 +23,9 @@
  *   KI_LOGIN         "an" verlangt ein angemeldetes Google-Konto
  *   KI_KONTEN        Komma-getrennte E-Mails; leer = jedes Konto
  *   KI_TAGESLIMIT    Anfragen pro Tag über alle Nutzer. Vorgabe 200.
- *   HOMEIQ_CLIENT_ID OAuth-Client-ID, gegen die ein Anmeldetoken
- *                    geprüft wird
+ *   HOMEIQ_CLIENT_ID Eine oder mehrere OAuth-Client-IDs, durch
+ *                    Komma getrennt. Leer heißt: nicht prüfen,
+ *                    wessen App das Token ausgestellt hat
  *
  * Ohne Anmeldepflicht ist das Tageslimit das Einzige, was zwischen
  * einer öffentlichen Adresse und einer überraschenden Rechnung steht.
@@ -57,7 +58,13 @@ function einstellungen(umgebung) {
     konten: String(u.KI_KONTEN || '').split(',')
       .map(function (s) { return s.trim().toLowerCase(); })
       .filter(Boolean),
-    clientId: u.HOMEIQ_CLIENT_ID || '',
+    /* Mehrere, durch Komma getrennt. Web und Android bekommen bei
+       Google verschiedene Client-IDs, und ein Token aus der App
+       trägt die der App. Eine einzige hinterlegte Kennung würde
+       also genau eine der beiden Plattformen aussperren. */
+    clientIds: String(u.HOMEIQ_CLIENT_ID || '').split(',')
+      .map(function (x) { return x.trim(); })
+      .filter(Boolean),
     tagesLimit: Number.isFinite(limit) && limit > 0 ? limit : 200
   };
 }
@@ -428,11 +435,29 @@ function verfolge(start, hole, aufloesen) {
  * die Tür öffnet. Ein Netzaufruf mehr fällt neben dem Lesen einer
  * Rechnung nicht ins Gewicht.
  */
+/**
+ * Wem gehört dieses Token?
+ *
+ * Nach VehicleIQs Vorbild: Die Frage, die beantwortet werden soll,
+ * ist "wer bist du", nicht "welche App hat dich angemeldet". Google
+ * beantwortet die erste, und zwar unabhängig davon, welcher Client
+ * das Token ausgestellt hat. Damit verschwindet das Problem, dass
+ * Web und Android verschiedene Client-IDs haben, statt gelöst zu
+ * werden.
+ *
+ * Die Prüfung von `aud` bleibt möglich, ist aber nicht mehr
+ * Bedingung: Sind Client-IDs hinterlegt, muss das Token von einer
+ * davon stammen. Ist keine hinterlegt, wird nicht geprüft.
+ *
+ * Was dabei wegfällt, gehört gesagt: Ohne `aud`-Prüfung ist jedes
+ * Google-Token mit E-Mail-Berechtigung gültig, auch eines aus einer
+ * fremden App. Wer verhindern will, dass Fremde auf fremde Rechnung
+ * scannen lassen, setzt KI_KONTEN. Das schützt besser als `aud`,
+ * weil es auch dann greift, wenn jemand ein Token dieser App in die
+ * Finger bekommt.
+ */
 function pruefeAnmeldung(token, einst, hole) {
   if (!token) return Promise.resolve({ ok: false, fehler: 'Keine Anmeldung.' });
-  if (!einst.clientId) {
-    return Promise.resolve({ ok: false, fehler: 'Auf dem Server ist keine Client-ID hinterlegt.' });
-  }
   /* Die App kann beides schicken. Ein Anmeldetoken (JWT) hat genau
      zwei Punkte und beginnt mit "ey"; ein Zugriffstoken nicht.
      Beide beantwortet derselbe Endpunkt, nur unter anderem Namen.
@@ -446,7 +471,9 @@ function pruefeAnmeldung(token, einst, hole) {
   return hole(url)
     .then(function (a) { return a.ok ? a.json() : null; })
     .then(function (d) {
-      if (!d || d.aud !== einst.clientId) {
+      if (!d) return { ok: false, fehler: 'Die Anmeldung ließ sich nicht prüfen.' };
+      var erlaubte = einst.clientIds || [];
+      if (erlaubte.length && erlaubte.indexOf(d.aud) === -1) {
         return { ok: false, fehler: 'Die Anmeldung gilt nicht für diese App.' };
       }
       var email = String(d.email || '').toLowerCase();
