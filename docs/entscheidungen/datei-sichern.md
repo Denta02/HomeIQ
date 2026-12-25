@@ -16,11 +16,12 @@ Datei dort, wo der Mensch sie haben will, und nicht in
 Abbruch im Dialog ist kein Fehler; alles andere faellt auf den
 zweiten Weg zurueck.
 
-Die Belege sind NICHT in der Datei. Fotos, Rechnungen und
-Handbuecher liegen in der IndexedDB und in Drive; sie ins JSON zu
-schreiben hiesse, eine 40-MB-Textdatei zu erzeugen, die kein
-Mensch mehr oeffnet. Die Oberflaeche sagt das beim Sichern, statt
-es den Menschen beim Zuruecklesen herausfinden zu lassen.
+Die Belege waren zuerst NICHT in der Datei, mit der Begruendung,
+eine 40-MB-Textdatei oeffne kein Mensch mehr. Das galt, solange
+die Belege das Loeschen ohnehin ueberlebten, weil niemand sie
+aufraeumte. Seit das Loeschen wirklich loescht, waere es eine
+Sicherung, nach deren Einspielen die Geraete dastehen und die
+Rechnungen fehlen. Siehe sicherung-mit-belegen.md.
 
 Geprueft wird vor dem Uebernehmen, nicht danach. Eine Datei, die
 man erst einspielt und dann als untauglich erkennt, hat den alten

@@ -12,20 +12,36 @@
  * Was in der Datei steht: Haushalte, Geräte, Fristen, Ansprüche,
  * Störungen, Aufgaben, Verbräuche – alles, was in den Daten steht.
  *
- * Was NICHT darin steht: die angehängten Dateien. Belege, Fotos
- * und Handbücher liegen in der IndexedDB und in Drive, nicht im
- * JSON. Sie dort hineinzuschreiben hieße, eine 40-MB-Textdatei zu
- * erzeugen, die kein Mensch mehr öffnen kann. Die Oberfläche sagt
- * das beim Sichern, statt es den Menschen beim Zurücklesen
- * herausfinden zu lassen.
+ * Die angehängten Dateien sind mit darin. Anfangs waren sie es
+ * nicht – sie überlebten das Löschen ohnehin, weil niemand sie
+ * aufräumte. Seit das Löschen wirklich löscht, wäre eine Sicherung
+ * ohne sie eine Sicherung, nach deren Einspielen die Geräte
+ * dastehen und die Rechnungen fehlen.
+ *
+ * Darum eine ZIP-Datei statt einer JSON-Datei:
+ *
+ *   daten.json              der Datenstand
+ *   belege.json             welche Datei zu welchem Dokument gehört
+ *   belege/Rechnung.pdf     die Dateien, unter ihren eigenen Namen
+ *   liesmich.txt            was das hier ist
+ *
+ * Unter ihren eigenen Namen, weil eine Sicherung, in die man
+ * hineinsehen kann, mehr wert ist als eine, die nur HomeIQ
+ * versteht: Wer eine einzelne Rechnung sucht, findet sie im
+ * Explorer. Die Zuordnung steht deshalb daneben in `belege.json`
+ * und nicht im Dateinamen.
+ *
+ * Gelesen wird beides – eine ZIP-Datei und die alten JSON-Dateien.
+ * Wer eine Sicherung von letzter Woche hat, soll sie einspielen
+ * können.
  */
 
-/** "homeiq-2026-12-25.json" – sortierbar, nicht hübsch. */
-function dateiname(jetzt) {
+/** "homeiq-2026-12-25.zip" – sortierbar, nicht hübsch. */
+function dateiname(jetzt, endung) {
   var d = jetzt instanceof Date ? jetzt : new Date(jetzt || Date.now());
   function zwei(n) { return (n < 10 ? '0' : '') + n; }
   return 'homeiq-' + d.getFullYear() + '-' +
-    zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()) + '.json';
+    zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()) + '.' + (endung || 'zip');
 }
 
 /** Der Inhalt der Datei. Eingerückt, damit man hineinsehen kann. */
@@ -92,11 +108,236 @@ function alsJetzigerStand(daten, jetzt) {
   return kopie;
 }
 
+// ── Die Belege in der Sicherung ──────────────────────────────────
+
+var LIESMICH =
+  'HomeIQ-Sicherung\r\n'
++ '=================\r\n\r\n'
++ 'daten.json    Haushalte, Geraete, Fristen, Wartungen, Verbraeuche.\r\n'
++ 'belege.json   Welche Datei im Ordner "belege" zu welchem Eintrag\r\n'
++ '              in daten.json gehoert.\r\n'
++ 'belege/       Die Fotos, Rechnungen und Handbuecher selbst. Die\r\n'
++ '              kannst du einzeln herausholen und ansehen.\r\n\r\n'
++ 'Zurueckspielen: in HomeIQ im Menue unter "Aus Datei laden" diese\r\n'
++ 'ZIP-Datei auswaehlen. Der Stand in der App wird dabei ersetzt,\r\n'
++ 'nicht ergaenzt.\r\n\r\n'
++ 'Die Dateien sind unveraendert gespeichert und nicht komprimiert.\r\n'
++ 'Du kannst das Archiv also auch mit jedem Entpacker oeffnen.\r\n';
+
+/**
+ * Holt die Nachbarmodule, im Browser wie unter Node.
+ *
+ * Im Browser liegen sie auf `window`, weil es keinen Bauschritt
+ * gibt; unter Node holt `require` sie. Beides hier an einer Stelle,
+ * damit der Rest der Datei nicht an jeder Verwendung danach fragen
+ * muss.
+ */
+function nachbar(name) {
+  if (typeof window !== 'undefined' && window[name]) return window[name];
+  if (typeof require !== 'undefined') {
+    try { return require('./' + name.toLowerCase().replace('belegedrive', 'belege-drive') + '.js'); }
+    catch (e) { return null; }
+  }
+  return null;
+}
+
+function zip() { return nachbar('Zip'); }
+
+/** Was ein Dateiname enthalten darf, damit ihn jedes System öffnet. */
+function sauberName(text, ausweich) {
+  var n = String(text || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
+  n = n.replace(/^\.+/, '').slice(0, 100).trim();
+  return n || ausweich;
+}
+
+/* Endungen für Belege ohne Dateinamen. Ohne sie landet im Archiv
+   ein "dok_1766..." ohne Punkt, und ein Doppelklick im Explorer
+   fragt nach dem Programm, statt das Foto zu zeigen. */
+var ENDUNGEN = {
+  'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png',
+  'image/webp': '.webp', 'image/heic': '.heic', 'image/gif': '.gif',
+  'application/pdf': '.pdf', 'text/plain': '.txt'
+};
+
+/**
+ * Vergibt die Namen im Ordner "belege".
+ *
+ * Zwei Rechnungen dürfen "Rechnung.pdf" heißen – im selben Ordner
+ * nicht. Die zweite bekommt eine Zahl, wie es jedes Betriebssystem
+ * auch tut. Ohne das überschreibt die eine die andere, und beim
+ * Zurücklesen hinge an zwei Geräten dasselbe Dokument.
+ */
+function belegNamen(dokumente) {
+  var vergeben = {};
+  return (dokumente || []).map(function (d) {
+    var ersatz = String(d && d.id || 'beleg')
+      + (ENDUNGEN[String(d && d.mime || '').toLowerCase()] || '');
+    var roh = sauberName(d && d.dateiname, ersatz);
+    var punkt = roh.lastIndexOf('.');
+    var stamm = punkt > 0 ? roh.slice(0, punkt) : roh;
+    var endung = punkt > 0 ? roh.slice(punkt) : '';
+    var name = roh, zaehler = 2;
+    while (vergeben[name.toLowerCase()]) {
+      name = stamm + ' (' + zaehler + ')' + endung;
+      zaehler++;
+    }
+    vergeben[name.toLowerCase()] = true;
+    return { id: d.id, datei: name, mime: d.mime || '', dokument: d };
+  });
+}
+
+function alsBytes(inhalt) {
+  if (!inhalt) return Promise.resolve(new Uint8Array(0));
+  if (inhalt instanceof Uint8Array) return Promise.resolve(inhalt);
+  if (typeof inhalt === 'string') {
+    return Promise.resolve(zip().alsBytes(inhalt));
+  }
+  if (typeof inhalt.arrayBuffer === 'function') {
+    return inhalt.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  if (inhalt.buffer) return Promise.resolve(new Uint8Array(inhalt.buffer));
+  return Promise.resolve(new Uint8Array(0));
+}
+
+/**
+ * Packt den Datenstand mit allen Belegen zu einer ZIP-Datei.
+ *
+ * `holen(id)` liefert den Eintrag aus dem Belegspeicher oder null.
+ * Fehlt eine Datei, wird sie übersprungen und in `fehlend`
+ * genannt – eine Sicherung, die an einer verlorenen Datei
+ * scheitert, ist schlechter als eine, die sagt, was fehlt.
+ */
+function packen(bestand, dokumente, holen) {
+  var Z = zip();
+  if (!Z) {
+    return Promise.reject(new Error('Das Packmodul fehlt auf dieser Seite.'));
+  }
+  var plan = belegNamen(dokumente);
+  var eintraege = [];
+  var verzeichnis = [];
+  var fehlend = [];
+
+  return plan.reduce(function (kette, e) {
+    return kette.then(function () {
+      return Promise.resolve(holen(e.id)).then(function (gefunden) {
+        if (!gefunden || !gefunden.inhalt) { fehlend.push(e.id); return null; }
+        return alsBytes(gefunden.inhalt).then(function (bytes) {
+          if (!bytes.length) { fehlend.push(e.id); return null; }
+          eintraege.push({ name: 'belege/' + e.datei, daten: bytes });
+          verzeichnis.push({
+            id: e.id,
+            datei: e.datei,
+            mime: gefunden.mime || e.mime || '',
+            dateiname: (gefunden.dateiname || (e.dokument && e.dokument.dateiname) || ''),
+            groesseBytes: bytes.length
+          });
+        });
+      }).catch(function () { fehlend.push(e.id); return null; });
+    });
+  }, Promise.resolve()).then(function () {
+    /* daten.json zuerst: Wer die Datei in einem Entpacker öffnet,
+       soll oben sehen, worum es geht. */
+    var alle = [{ name: 'daten.json', daten: alsText(bestand) }];
+    if (verzeichnis.length) {
+      alle.push({ name: 'belege.json',
+        daten: JSON.stringify({ belege: verzeichnis }, null, 2) });
+    }
+    alle.push({ name: 'liesmich.txt', daten: LIESMICH });
+    alle = alle.concat(eintraege);
+
+    return {
+      daten: Z.packen(alle),
+      belege: verzeichnis.length,
+      fehlend: fehlend
+    };
+  });
+}
+
+/**
+ * Liest eine Sicherung – ZIP-Datei oder altes JSON.
+ *
+ * Rückgabe wie `pruefe`, zusätzlich `belege`:
+ * [{ id, bytes, mime, dateiname }].
+ *
+ * Die Zuordnung kommt aus `belege.json`. Fehlt die Datei – weil
+ * jemand das Archiv selbst zusammengestellt hat –, werden die
+ * Dateien über ihren Namen den Dokumenteinträgen zugeordnet. Beides
+ * zu versuchen kostet wenig und rettet den Fall, der sonst
+ * wortlos ohne Belege endet.
+ */
+function lesen(roh) {
+  var Z = zip();
+  if (!Z || !Z.istZip(roh)) {
+    var text = (typeof roh === 'string') ? roh
+      : (Z ? Z.alsText(Z.alsBytes(roh)) : String(roh));
+    var ergebnis = pruefe(text);
+    ergebnis.belege = [];
+    return Promise.resolve(ergebnis);
+  }
+
+  return Z.entpacken(roh).then(function (dateien) {
+    var nach = {};
+    dateien.forEach(function (d) { nach[d.name] = d.daten; });
+
+    if (!nach['daten.json']) {
+      return { ok: false, belege: [],
+        fehler: 'In der ZIP-Datei fehlt daten.json. Stammt sie aus HomeIQ?' };
+    }
+
+    var ergebnis = pruefe(Z.alsText(nach['daten.json']));
+    ergebnis.belege = [];
+    if (!ergebnis.ok) return ergebnis;
+
+    var zuordnung = null;
+    if (nach['belege.json']) {
+      try {
+        zuordnung = JSON.parse(Z.alsText(nach['belege.json'])).belege;
+      } catch (e) { zuordnung = null; }
+    }
+
+    if (Array.isArray(zuordnung)) {
+      zuordnung.forEach(function (e) {
+        var bytes = e && nach['belege/' + e.datei];
+        if (!bytes || !e.id) return;
+        ergebnis.belege.push({ id: e.id, bytes: bytes,
+          mime: e.mime || '', dateiname: e.dateiname || e.datei });
+      });
+      return ergebnis;
+    }
+
+    /* Ohne Zuordnung über die Namen. Mehrdeutige werden
+       ausgelassen: Lieber ein Beleg zu wenig als einer am
+       falschen Gerät. */
+    var nachName = {};
+    var BD = nachbar('BelegeDrive');
+    (BD ? BD.dokumenteAus(ergebnis.daten) : []).forEach(function (d) {
+        var n = sauberName(d.dateiname, '').toLowerCase();
+        if (!n) return;
+        nachName[n] = nachName[n] === undefined ? d : null;
+      });
+
+    Object.keys(nach).forEach(function (name) {
+      if (name.indexOf('belege/') !== 0) return;
+      var kurz = name.slice(7).toLowerCase();
+      var dok = nachName[kurz];
+      if (!dok) return;
+      ergebnis.belege.push({ id: dok.id, bytes: nach[name],
+        mime: dok.mime || '', dateiname: dok.dateiname || name.slice(7) });
+    });
+    return ergebnis;
+  });
+}
+
 var Datei = {
   dateiname: dateiname,
   alsText: alsText,
   pruefe: pruefe,
-  alsJetzigerStand: alsJetzigerStand
+  alsJetzigerStand: alsJetzigerStand,
+  belegNamen: belegNamen,
+  sauberName: sauberName,
+  packen: packen,
+  lesen: lesen,
+  LIESMICH: LIESMICH
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Datei;

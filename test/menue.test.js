@@ -404,5 +404,29 @@ I.setze('de');
   p('das Drive-Fenster nicht', /drive-wahl-blatt/.test(blatt), false);
 }
 
+/* ---------- Quelltextwache für die Sicherung ---------- */
+
+/* Die beiden Fehler, die hier lautlos wären: Eine ZIP-Datei durch
+   einen Textleser zu schicken macht aus jedem Byte über 127 ein
+   Fragezeichen - die Datei ist hin, und zwar ohne Fehlermeldung.
+   Und die Belege erst nach dem Stand abzulegen hiesse, dass ein
+   Abgleich dazwischen sie für gelöscht hält. Beides laesst sich
+   von aussen nicht pruefen, weil diese Funktionen im Verschluss
+   der Datei liegen. Also am Quelltext. */
+{
+  const quelle = require('fs').readFileSync(
+    require('path').join(__dirname, '..', 'public', 'js', 'menue.js'), 'utf8');
+
+  p('Sicherung wird gepackt, nicht nur geschrieben',
+    /Datei\.packen\(/.test(quelle), true);
+  p('die Sicherungsdatei wird als Bytes gelesen',
+    /readAsArrayBuffer\(/.test(quelle), true);
+  p('und nicht als Text', /readAsText\(/.test(quelle), false);
+
+  const belege = quelle.indexOf('belegeZurueck(pr.belege)');
+  const ersetzen = quelle.indexOf('app.ersetzen ? app.ersetzen(neuerStand)');
+  p('die Belege liegen vor dem Stand', belege > 0 && belege < ersetzen, true);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

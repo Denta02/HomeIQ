@@ -664,36 +664,56 @@ function erzeugeMenue(einst) {
       return Promise.resolve();
     }
 
-    var text = window.Datei.alsText(bestand);
     var name = window.Datei.dateiname();
+    var dokumente = window.BelegeDrive
+      ? window.BelegeDrive.dokumenteAus(bestand) : [];
+    var speicher = app.zustand && app.zustand.belege;
 
-    function ueberVerweis() {
-      var blob = new Blob([text], { type: 'application/json' });
-      var adresse = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = adresse;
-      a.download = name;
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(adresse); }, 10000);
-      melden(t('datei.gesichert', { name: name }) + ' ' + t('datei.ohneBelege'), 'erfolg');
-    }
+    /* Das Packen kann dauern, wenn Handbücher dabei sind. Erst
+       sagen, dass es läuft – sonst sieht es aus, als sei der Klick
+       ins Leere gegangen, und der nächste Klick packt noch einmal. */
+    if (dokumente.length) melden(t('datei.packt', { n: dokumente.length }), 'hinweis');
 
-    if (!window.showSaveFilePicker) { ueberVerweis(); return Promise.resolve(); }
+    return window.Datei.packen(bestand, dokumente, function (id) {
+      return speicher ? speicher.holen(id) : null;
+    }).then(function (ergebnis) {
+      var fertig = t('datei.gesichert', { name: name }) + ' '
+        + t('datei.mitBelegen', { n: ergebnis.belege })
+        + (ergebnis.fehlend.length
+            ? ' ' + t('datei.fehlendeBelege', { n: ergebnis.fehlend.length }) : '');
 
-    return window.showSaveFilePicker({
-      suggestedName: name,
-      types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
-    }).then(function (griff) {
-      return griff.createWritable().then(function (schreiber) {
-        return schreiber.write(text).then(function () { return schreiber.close(); });
+      function ueberVerweis() {
+        var blob = new Blob([ergebnis.daten], { type: 'application/zip' });
+        var adresse = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = adresse;
+        a.download = name;
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(adresse); }, 10000);
+        melden(fertig, 'erfolg');
+      }
+
+      if (!window.showSaveFilePicker) { ueberVerweis(); return null; }
+
+      return window.showSaveFilePicker({
+        suggestedName: name,
+        types: [{ description: 'HomeIQ-Sicherung', accept: { 'application/zip': ['.zip'] } }]
+      }).then(function (griff) {
+        return griff.createWritable().then(function (schreiber) {
+          return schreiber.write(ergebnis.daten).then(function () {
+            return schreiber.close();
+          });
+        });
+      }).then(function () {
+        melden(fertig, 'erfolg');
+      }, function (e) {
+        /* Abgebrochen ist kein Fehler – dann war es Absicht. Alles
+           andere könnte am Browser liegen; dafür der zweite Weg. */
+        if (e && e.name === 'AbortError') return;
+        ueberVerweis();
       });
-    }).then(function () {
-      melden(t('datei.gesichert', { name: name }) + ' ' + t('datei.ohneBelege'), 'erfolg');
     }, function (e) {
-      /* Abgebrochen ist kein Fehler – dann war es Absicht. Alles
-         andere könnte am Browser liegen; dafür der zweite Weg. */
-      if (e && e.name === 'AbortError') return;
-      ueberVerweis();
+      melden(fehlerText(e), 'fehler');
     });
   }
 
@@ -710,39 +730,82 @@ function erzeugeMenue(einst) {
 
     var feld = document.createElement('input');
     feld.type = 'file';
-    feld.accept = 'application/json,.json';
+    /* Beides: Die alten Sicherungen sind JSON-Dateien, und wer eine
+       von letzter Woche hat, soll sie einspielen können. */
+    feld.accept = 'application/zip,.zip,application/json,.json';
     feld.addEventListener('change', function () {
       var datei = feld.files && feld.files[0];
       if (!datei) return;
       var leser = new FileReader();
       leser.onerror = function () { melden(t('fehler.lesen'), 'fehler'); };
-      leser.onload = function (e) { ausDateiUebernehmen(String(e.target.result || '')); };
-      leser.readAsText(datei);
+      leser.onload = function (e) {
+        ausDateiUebernehmen(new Uint8Array(e.target.result || new ArrayBuffer(0)));
+      };
+      /* Als Bytes, nicht als Text: Eine ZIP-Datei durch einen
+         Textleser zu schicken macht aus jedem Byte über 127 ein
+         Fragezeichen, und die Datei ist hin. */
+      leser.readAsArrayBuffer(datei);
     });
     feld.click();
     return Promise.resolve();
   }
 
-  function ausDateiUebernehmen(text) {
-    var pr = window.Datei.pruefe(text);
-    if (!pr.ok) { melden(pr.fehler, 'fehler'); return; }
+  function ausDateiUebernehmen(roh) {
+    window.Datei.lesen(roh).then(function (pr) {
+      if (!pr.ok) { melden(pr.fehler, 'fehler'); return; }
 
-    var frage = t('datei.frage', { haushalte: pr.haushalte, geraete: pr.geraete });
-    if (!window.confirm(frage)) return;
+      var frage = t('datei.frage', { haushalte: pr.haushalte, geraete: pr.geraete })
+        + (pr.belege.length ? ' ' + t('datei.frageBelege', { n: pr.belege.length }) : '');
+      if (!window.confirm(frage)) return;
 
-    /* Mit neuem Zeitstempel, sonst hält der Abgleich die Sicherung
-       für alt und überschreibt sie beim nächsten Start mit dem, was
-       in Drive liegt. */
-    var neuerStand = window.Datei.alsJetzigerStand(pr.daten);
+      /* Mit neuem Zeitstempel, sonst hält der Abgleich die Sicherung
+         für alt und überschreibt sie beim nächsten Start mit dem, was
+         in Drive liegt. */
+      var neuerStand = window.Datei.alsJetzigerStand(pr.daten);
 
-    Promise.resolve(app.ersetzen ? app.ersetzen(neuerStand) : null)
-      .then(function () {
-        melden(t('datei.uebernommen',
-          { haushalte: pr.haushalte, geraete: pr.geraete }), 'erfolg');
-        /* Die Oberfläche hält noch die alten Daten. Neu laden ist
-           ehrlicher, als an zwanzig Stellen nachzuziehen. */
-        setTimeout(function () { window.location.reload(); }, 600);
-      }, function (e) { melden(fehlerText(e), 'fehler'); });
+      /* Erst die Belege, dann der Stand. Andersherum stünde zwischen
+         beiden Schritten ein Stand, dessen Dateien noch fehlen – und
+         ein Abgleich, der genau dann läuft, hielte sie für gelöscht
+         und würde sie aus Drive werfen. */
+      belegeZurueck(pr.belege)
+        .then(function () {
+          return app.ersetzen ? app.ersetzen(neuerStand) : null;
+        })
+        .then(function () {
+          melden(t('datei.uebernommen',
+            { haushalte: pr.haushalte, geraete: pr.geraete }), 'erfolg');
+          /* Die Oberfläche hält noch die alten Daten. Neu laden ist
+             ehrlicher, als an zwanzig Stellen nachzuziehen. */
+          setTimeout(function () { window.location.reload(); }, 600);
+        }, function (e) { melden(fehlerText(e), 'fehler'); });
+    }, function (e) { melden(fehlerText(e), 'fehler'); });
+  }
+
+  /**
+   * Legt die Belege aus der Sicherung wieder ab.
+   *
+   * Einer nach dem anderen, nicht alle auf einmal: Zwanzig Fotos
+   * gleichzeitig in die IndexedDB zu schieben lässt auf schwachen
+   * Geräten den Speicher überlaufen, und dann ist keines da.
+   *
+   * Scheitert einer, geht es weiter. Eine Sicherung, die an einem
+   * Beleg abbricht, hinterlässt den schlechtesten aller Zustände:
+   * halb eingespielt, ohne dass jemand weiß, wie weit.
+   */
+  function belegeZurueck(belege) {
+    var speicher = app.zustand && app.zustand.belege;
+    if (!speicher || !belege || !belege.length) return Promise.resolve(0);
+
+    var zahl = 0;
+    return belege.reduce(function (kette, b) {
+      return kette.then(function () {
+        var blob = new Blob([b.bytes], { type: b.mime || 'application/octet-stream' });
+        return speicher.ablegen(b.id, blob, {
+          dateiname: b.dateiname, mime: b.mime, groesseBytes: b.bytes.length
+        }).then(function (r) { if (r && r.erfolg) zahl++; },
+                function () { });
+      });
+    }, Promise.resolve()).then(function () { return zahl; });
   }
 
   /**
