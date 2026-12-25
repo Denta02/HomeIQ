@@ -393,6 +393,45 @@ function bruecke(opts){
   p('aeltere App bietet es nicht an', !!alt.erinnerungenSetzen, false);
 }
 
+/* ---------- Beleg anzeigen ---------- */
+
+{
+  /* In der App geht kein window.open: Eine WebView hat kein
+     zweites Fenster, und eine blob:-Adresse kann sie an keine
+     andere App weiterreichen. Der Klick lief auf Android ins
+     Leere - ohne Fehler, ohne Hinweis. */
+  const rufe = [];
+  const a = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {},
+    belegOeffnen(k, b64, mime, name) { rufe.push([k, b64, mime, name]); }
+  } });
+
+  const offen = a.belegOeffnen('PDF-Inhalt', 'application/pdf', 'Rechnung.pdf');
+  await new Promise((f) => setTimeout(f, 0));
+  p('die Datei geht als base64 hinueber', rufe[0][1],
+    Buffer.from('PDF-Inhalt').toString('base64'));
+  p('mit dem Typ', rufe[0][2], 'application/pdf');
+  p('und dem Namen', rufe[0][3], 'Rechnung.pdf');
+  a.antwort(rufe[0][0], null, null);
+  await offen.then(() => p('und meldet Erfolg', true, true),
+    () => p('und meldet Erfolg', 'abgelehnt', true));
+
+  /* Kein Betrachter auf dem Geraet: Das muss die Seite erfahren,
+     sonst steht der Mensch vor einem Knopf, der nichts tut. */
+  rufe.length = 0;
+  const zweit = a.belegOeffnen('x', 'application/pdf', 'R.pdf');
+  await new Promise((f) => setTimeout(f, 0));
+  a.antwort(rufe[0][0], null, 'Auf diesem Gerät ist keine App, die das öffnen kann.');
+  await zweit.then(() => p('Fehler kommt an', 'durchgelassen', 'abgelehnt'),
+    (e) => p('Fehler kommt an', /keine App/.test(e.message), true));
+
+  const alt = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {} } });
+  p('aeltere App bietet es nicht an', !!alt.belegOeffnen, false);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

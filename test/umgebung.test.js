@@ -166,6 +166,20 @@ seiten.forEach(seite => {
     /App\.nachUebernahme\(/.test(danach), true);
 }
 
+/* Der Beleg-Klick muss in der App einen anderen Weg nehmen als im
+   Browser: window.open oeffnet in einer WebView nichts, und zwar
+   lautlos. Von aussen nicht pruefbar, also am Quelltext. */
+{
+  const quelle = fs.readFileSync(path.join(JS, 'seite-geraeteakte.js'), 'utf8');
+  const bruecke = quelle.indexOf('dr.belegOeffnen');
+  /* Mit Klammer: Der Kommentar darueber erwaehnt window.open auch,
+     und zwar genau um zu sagen, dass es hier nicht geht. */
+  const fenster = quelle.indexOf('window.open(');
+  p('seite-geraeteakte.js: kennt den Weg ueber die Bruecke', bruecke > 0, true);
+  p('seite-geraeteakte.js: fragt erst die Bruecke',
+    bruecke < fenster || fenster < 0, true);
+}
+
 /* ---------- 6. Kein Script im HTML ---------- */
 
 /* Eine strenge Content-Security-Policy wirkt nur, wenn keine Seite

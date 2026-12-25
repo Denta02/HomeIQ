@@ -73,7 +73,7 @@ var VORGABE_TIMEOUT_MS = 30000;
 /* Antworten, bei denen nur zählt, dass es geklappt hat. */
 var JA_ODER_NEIN = {
   sichern: true, anmelden: true, abmelden: true,
-  jetztSichern: true, belegEntfernen: true
+  jetztSichern: true, belegEntfernen: true, belegOeffnen: true
 };
 
 /* Antworten, die Text sind und kein JSON. */
@@ -431,6 +431,22 @@ function erzeugeDrive(optionen) {
       }
       return anfrage('belegEntfernen', function (kennung) {
         bruecke.driveBelegEntfernen(kennung, String(driveId));
+      });
+    },
+
+    /**
+     * Zeigt einen Beleg im Betrachter des Geräts.
+     *
+     * Die WebView hat kein zweites Fenster und kann eine
+     * blob:-Adresse an keine andere App weiterreichen. Also die
+     * Datei hinüber, und Android macht den Rest.
+     */
+    belegOeffnen: !kann('belegOeffnen') ? undefined : function (inhalt, mime, name) {
+      var art = mime || (inhalt && inhalt.type) || '';
+      return alsBase64(inhalt).then(function (base64) {
+        return anfrage('belegOeffnen', function (kennung) {
+          bruecke.belegOeffnen(kennung, base64, art, String(name || ''));
+        });
       });
     },
 
