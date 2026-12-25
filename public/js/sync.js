@@ -901,6 +901,10 @@ function erzeugeSync(optionen) {
     entscheidung: entscheidung,
     warnungAbschalten: warnungAbschalten,
     istLeer: istLeer,
+    /* Für app.js: Nach einem Abgleich im Hintergrund muss die Seite
+       nur dann neu geladen werden, wenn wirklich etwas anderes
+       dasteht. Zeitstempel allein zählen nicht. */
+    gleicherInhalt: gleicherInhalt,
     sicherungLesen: sicherungLesen,
     sicherungWiederherstellen: sicherungWiederherstellen,
     sofortSchreiben: sofortSchreiben,

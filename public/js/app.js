@@ -240,37 +240,148 @@
 
     lebenszyklusVerdrahten();
 
-    return belegeFertig.then(function () {
-      return anmeldungNachholen();
-    }).then(function () {
-      return zustand.sync.beimStart(vorgabe);
-    }).then(function (r) {
-      zustand.bestand = r.daten;
-      zustand.quelle = r.quelle;
-      zustand.konflikte = r.konflikte || [];
-      zustand.defekt = !!r.defekt;
+    /* Lokal zuerst, Drive hinterher.
+       -------------------------------------------------------------
+       Vorher wartete der Start der Reihe nach auf: Belegspeicher,
+       Anmeldung (auf Android bis zu fünf Sekunden Zeitlimit) und
+       den Download aus Drive. Erst danach bekam die Seite ihre
+       Daten. Bei zwei Seiten heißt das: Jeder Weg von der Übersicht
+       in ein Gerät wartet auf das Netz, bevor das erste Pixel steht.
 
-      /* Beim allerersten Start liegt nichts im Speicher. Dann wird das
-         leere Zuhause gleich festgeschrieben, damit die erste Änderung
-         nicht ins Nichts läuft. */
-      return zustand.speicher.laden(NAME).then(function (geladen) {
-        /* Welcher Haushalt zuletzt offen war, gehört auf dieses Gerät
-           und nicht in den Abgleich: auf dem Telefon im Keller ist
-           ein anderer gemeint als am Rechner im Büro. */
-        return einstellungLesen('haushalt', null).then(function (id) {
-          waehle(id);
-          /* Auch beim Start, nicht nur nach Änderungen: Nach einer
-             Neuinstallation oder nachdem der Stand aus Drive kam,
-             weiß die App sonst von keinem einzigen Termin. */
-          erinnerungenPflegen();
-          if (!geladen.gefunden && zustand.bestand) {
-            zustand.ersteinrichtung = true;
-            return zustand.sync.aenderung(zustand.bestand).then(function () { return zustand; });
-          }
+       Die Daten liegen aber lokal, in Millisekunden erreichbar. Der
+       Abgleich entscheidet nur, ob woanders etwas Neueres liegt –
+       und das darf man erfahren, während man schon liest.
+
+       Kommt aus Drive etwas anderes, wird die Seite neu geladen,
+       wie nach jeder Übernahme. Kommt dasselbe, merkt niemand
+       etwas. */
+    return belegeFertig.then(function () {
+      return zustand.speicher.laden(NAME, vorgabe);
+    }).then(function (geladen) {
+      zustand.bestand = geladen.daten || vorgabe;
+      zustand.defekt = !!geladen.defekt;
+      zustand.quelle = 'lokal';
+
+      /* Welcher Haushalt zuletzt offen war, gehört auf dieses Gerät
+         und nicht in den Abgleich: auf dem Telefon im Keller ist
+         ein anderer gemeint als am Rechner im Büro. */
+      return einstellungLesen('haushalt', null).then(function (id) {
+        waehle(id);
+        /* Auch beim Start, nicht nur nach Änderungen: Nach einer
+           Neuinstallation oder nachdem der Stand aus Drive kam,
+           weiß die App sonst von keinem einzigen Termin. */
+        erinnerungenPflegen();
+
+        /* Beim allerersten Start liegt nichts im Speicher. Das leere
+           Zuhause wird gleich hier festgeschrieben und nicht im
+           Hintergrund: Es ist ein lokaler Schreibvorgang, er dauert
+           nichts, und bis er durch wäre, liefe die erste Änderung
+           ins Nichts. */
+        var erst = Promise.resolve();
+        if (!geladen.gefunden && zustand.bestand) {
+          zustand.ersteinrichtung = true;
+          erst = zustand.sync.aenderung(zustand.bestand);
+        }
+
+        return erst.then(function () {
+          imHintergrundAbgleichen(vorgabe);
           return zustand;
         });
       });
     });
+  }
+
+  /**
+   * Der Abgleich, nachdem die Seite schon steht.
+   *
+   * Was hier passiert, hat niemand angefordert und niemand wartet
+   * darauf. Entsprechend still läuft es ab: Fehler landen in der
+   * Lage, die ohnehin angezeigt wird, und nicht in einem Kasten vor
+   * dem Gesicht.
+   *
+   * Neu geladen wird nur, wenn der Inhalt ein anderer ist. Nach
+   * einem gewöhnlichen Start ist er das nicht – dann wäre ein
+   * Neuladen ein Flackern ohne Grund.
+   */
+  /** "2026-12-25T…" als Zahl; was sich nicht lesen lässt, ist 0. */
+  function alsZeit(iso) {
+    var t = Date.parse(iso || '');
+    return isNaN(t) ? 0 : t;
+  }
+
+  function imHintergrundAbgleichen(vorgabe) {
+    /* Der Schalter steht, solange hier etwas läuft – unabhängig
+       davon, ob es ein Drive gibt. Auch ohne eines wird gelesen,
+       geprüft und womöglich geschrieben, und wer in dieser Zeit am
+       Zustand dreht, soll es wissen können. */
+    zustand.abgleichLaeuft = true;
+
+    return anmeldungNachholen()
+      .then(function () { return zustand.sync.beimStart(vorgabe); })
+      .then(function (r) {
+        zustand.quelle = r.quelle;
+        zustand.konflikte = r.konflikte || [];
+        zustand.defekt = !!r.defekt;
+        if (!r.daten || !zustand.drive) return;
+
+        /* Hier wird es heikel, und zwar still.
+
+           Zwischen dem Start und diesem Augenblick hat jemand die
+           Seite in der Hand gehabt. Wer in dieser Sekunde einen
+           Haushalt anlegt, arbeitet am Objekt in `zustand.bestand`
+           – und ein `zustand.bestand = r.daten` an dieser Stelle
+           tauscht es unter ihm aus. Der Haushalt ist dann nicht
+           kaputt, er ist einfach verschwunden.
+
+           Also: Ist der Inhalt derselbe, bleibt das Objekt, das
+           die Oberfläche hält. Ist er ein anderer, kam aus Drive
+           wirklich etwas Neues – dann wird neu geladen, und zwar
+           mit allem, was inzwischen im Speicher steht.
+
+           Verglichen wird gegen den Stand von JETZT, nicht gegen
+           eine beim Start gemerkte Fassung. Die wäre dasselbe
+           Objekt, das die Oberfläche inzwischen verändert hat –
+           ein Vergleich damit vergliche etwas mit sich selbst.
+
+           Am Sync-Gebilde, nicht am Modul: `gleicherInhalt` gehört
+           zu dieser einen Instanz. */
+        var jetzt = zustand.bestand;
+        var sy = zustand.sync;
+        var anders = sy && sy.gleicherInhalt
+          ? !sy.gleicherInhalt(jetzt, r.daten)
+          : JSON.stringify(jetzt) !== JSON.stringify(r.daten);
+        if (!anders) return;
+
+        /* Nur der echt jüngere gewinnt, und "gleich alt" heißt
+           verlieren.
+
+           Hat jemand getippt, während Drive antwortete, ist der
+           Stand hier der jüngere – ihn gegen einen älteren zu
+           tauschen hieße, die Eingabe zu löschen, die gerade
+           gemacht wurde.
+
+           Das `=` ist dabei kein Schönheitsfehler, sondern der
+           Kern: Beide Zeitstempel können auf dieselbe Millisekunde
+           fallen, wenn das Anlegen und der Abgleich sich kreuzen.
+           Genau dort ging in der Erprobung ein frisch angelegter
+           Haushalt verloren. Bei Gleichstand gilt, was die
+           Oberfläche in der Hand hat; was wirklich aus Drive kommt,
+           trägt einen späteren Zeitstempel, und `aenderung` hat das
+           Lokale ohnehin längst vorgemerkt. */
+        if (alsZeit(r.daten.geaendert) <= alsZeit(jetzt && jetzt.geaendert)) return;
+
+        zustand.bestand = r.daten;
+        nachUebernahme('fern', r);
+      })
+      .catch(function (e) {
+        if (window.console) console.warn('Abgleich im Hintergrund:', e);
+      })
+      /* Erst ganz am Ende, nicht beim Eintreffen der Antwort: Der
+         Schalter sagt "der Abgleich ist durch", und das gilt erst,
+         wenn auch die Übernahme entschieden ist. Wer ihn früher
+         umlegt, lädt andere ein, auf einen Zustand zu bauen, der
+         sich gleich noch ändert. */
+      .then(function () { zustand.abgleichLaeuft = false; });
   }
 
   /**
