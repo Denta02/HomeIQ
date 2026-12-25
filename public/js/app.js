@@ -390,6 +390,33 @@
    * geöffnete Haushalt sind Daten dieses Geräts, und "alles löschen"
    * soll nicht die Hälfte stehen lassen.
    */
+  /**
+   * Ersetzt den ganzen Datenstand – für das Zurücklesen einer
+   * gesicherten Datei.
+   *
+   * Nicht zusammenführen, sondern ersetzen: Wer eine Sicherung
+   * einspielt, will den Stand von damals und nicht eine Mischung
+   * aus damals und heute. Die Entscheidung trifft der Mensch beim
+   * Bestätigen; dort stehen die Zahlen.
+   *
+   * Der alte Stand ist danach weg. Das ist der Grund, warum die
+   * Oberfläche vorher fragt und dabei nennt, was kommt.
+   */
+  function ersetzen(neuerStand) {
+    if (!neuerStand || !Array.isArray(neuerStand.objekte)) {
+      return Promise.reject(new Error('Die Daten sind unbrauchbar.'));
+    }
+    zustand.bestand = neuerStand;
+    return speichern().then(function () {
+      /* Hoch damit, sonst gewinnt beim nächsten Start der Stand in
+         Drive – der ja älter ist, aber nicht älter aussieht, wenn
+         niemand den neuen hochlädt. */
+      var s = zustand.sync;
+      if (s && s.sofortSchreiben) return s.sofortSchreiben();
+      return null;
+    }).then(function () { return true; });
+  }
+
   function zuruecksetzen() {
     if (!zustand.speicher) return Promise.resolve();
     return zustand.speicher.loeschen(NAME)
@@ -520,6 +547,7 @@
     belegeAbgleichen: belegeAbgleichen,
     plattform: plattform,
     nachUebernahme: nachUebernahme,
+    ersetzen: ersetzen,
     anmeldungNachholen: anmeldungNachholen,
     haushalte: haushalte,
     haushaltWechseln: haushaltWechseln,
