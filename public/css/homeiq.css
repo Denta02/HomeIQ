@@ -505,6 +505,16 @@ textarea { resize: vertical; }
 .meldung.fehler  { background: var(--rot-t);   color: var(--rot); }
 .meldung.hinweis { background: var(--erhoben); color: var(--leise); }
 
+/* Der Satz vor dem Löschen, wenn es Drive nicht erreicht. Als
+   Fließtext zwischen zwei Knöpfen wird er überlesen, und überlesen
+   nützt er nichts: Danach ist geklickt, und zurück geht es nicht. */
+.loeschwarnung {
+  margin: 8px 0; padding: 9px 12px; border-radius: 8px;
+  border-left: 3px solid var(--akzent);
+  background: var(--akzent-t); color: var(--text);
+  font-size: 13.5px; line-height: 1.45;
+}
+
 .leerhinweis {
   background: var(--karte); border: 1px dashed var(--linie);
   border-radius: 12px; padding: 16px; font-size: 14px; color: var(--leise);

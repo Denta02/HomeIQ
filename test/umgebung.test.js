@@ -131,6 +131,20 @@ seiten.forEach(seite => {
   p(seite + ': lädt den Belegsammler', /src="js\/belege-drive\.js"/.test(inhalt), true);
 });
 
+/* Die Warnung vor dem Loeschen steht im Verschluss der Seitencode-
+   Dateien, wo kein Test hinkommt. Sie muss aber VOR der Frage
+   stehen und nicht nach dem Klick: Wer es hinterher erfaehrt, hat
+   schon geloescht und kann es nicht zuruecknehmen. Also am
+   Quelltext geprueft. */
+[['seite-uebersicht.js', 'alleJa'], ['seite-geraeteakte.js', 'loeschen-ja']]
+  .forEach(([datei, knopf]) => {
+    const quelle = fs.readFileSync(path.join(JS, datei), 'utf8');
+    p(datei + ': fragt nach dem Hindernis',
+      /App\.loeschHindernis/.test(quelle), true);
+    p(datei + ': die Warnung steht vor dem Ja-Knopf',
+      quelle.indexOf('driveWarnung()') < quelle.indexOf(knopf), true);
+  });
+
 /* ---------- 6. Kein Script im HTML ---------- */
 
 /* Eine strenge Content-Security-Policy wirkt nur, wenn keine Seite

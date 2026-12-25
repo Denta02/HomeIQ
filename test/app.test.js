@@ -394,6 +394,104 @@ function fenster(lager) {
     p('und auch jeder Beleg', (await z.belege.liste()).length, 0);
   }
 
+  /* ---------- Erreicht das Löschen auch Drive? ---------- */
+
+  /* Eine Löschung hält nur, wenn sie Drive erreicht: Beim nächsten
+     Abgleich wird zusammengeführt, und ein Geraet, das nur noch
+     dort steht, bleibt dabei erhalten. Steht hier gar nichts mehr,
+     gewinnt Drive sogar ohne Rueckfrage. Also muss die Warnung vor
+     dem Loeschen stehen. */
+  {
+    const w = fenster({});
+    await w.App.starten();
+    const z = w.App.zustand;
+
+    function lage(drive, zusatz) {
+      z.drive = Object.assign({ status: () => ({ verbunden: true, konto: 'a@b.de' }) },
+        zusatz || {});
+      z.sync = { zustand: () => Object.assign({ drive: drive }, (zusatz || {}).lage || {}) };
+    }
+
+    lage('aktuell');
+    p('verbunden: keine Warnung', w.App.loeschHindernis(), null);
+    lage('wartet');
+    p('wartet: keine Warnung', w.App.loeschHindernis(), null);
+    lage('laeuft');
+    p('laeuft: keine Warnung', w.App.loeschHindernis(), null);
+
+    lage('abgeschaltet');
+    p('Schalter aus: Warnung', w.App.loeschHindernis(), 'abgeschaltet');
+    lage('fehler');
+    p('Drive unerreichbar: Warnung', w.App.loeschHindernis(), 'fehler');
+
+    /* Nicht angemeldet sieht wie "abgeschaltet" aus, ist aber
+       etwas anderes - und der Weg heraus ist ein anderer. */
+    z.drive = { status: () => ({ verbunden: true }) };
+    z.sync = { zustand: () => ({ drive: 'abgeschaltet', anmeldungFehlt: true }) };
+    p('nicht angemeldet: eigener Grund', w.App.loeschHindernis(), 'anmeldung');
+
+    /* Wer nie verbunden war, hat dort nichts liegen. Eine Warnung
+       ueber Drive waere nur Laerm. */
+    z.drive = { status: () => ({ verbunden: false, konto: null }) };
+    z.sync = { zustand: () => ({ drive: 'abgeschaltet' }) };
+    p('nie verbunden: keine Warnung', w.App.loeschHindernis(), null);
+
+    z.drive = null;
+    p('gar kein Drive: keine Warnung', w.App.loeschHindernis(), null);
+  }
+
+  /* ---------- Konto löschen trennt das Gerät ---------- */
+
+  /* Sonst holt sich das Geraet beim naechsten Start alles aus Drive
+     zurueck: Der Schalter stand weiter auf "an", das Konto war noch
+     hinterlegt, und bei leerem lokalem Stand gewinnt Drive ohne
+     Rueckfrage. Der Mensch loescht und sieht Sekunden spaeter alles
+     wieder. */
+  {
+    const eigenes = {};
+    const w = fenster(eigenes);
+    const z = await w.App.starten();
+    z.objekt.geraete = [{ id: 'g1', name: 'Heizung',
+      dokumente: [{ id: 'd1', dateiname: 'a.jpg' }] }];
+    await w.App.speichern();
+    await z.belege.ablegen('d1', { size: 1000, type: 'image/jpeg' });
+
+    const getan = [];
+    const echterSync = z.sync;
+    z.sync = { zustand: () => ({ drive: 'aktuell' }),
+      abschalten: () => { getan.push('abgeschaltet'); return Promise.resolve(); } };
+    z.drive = { status: () => ({ verbunden: true }),
+      abmelden: () => { getan.push('abgemeldet'); return Promise.resolve(); } };
+
+    await w.App.zuruecksetzen();
+
+    p('der Abgleich wird abgeschaltet', getan.includes('abgeschaltet'), true);
+    p('und das Geraet abgemeldet', getan.includes('abgemeldet'), true);
+    p('erst trennen, dann loeschen', getan[0], 'abgeschaltet');
+    p('der Datenstand ist weg', eigenes['homeiq:objekt'], undefined);
+    p('und jeder Beleg', (await z.belege.liste()).length, 0);
+    z.sync = echterSync;
+  }
+
+  {
+    /* Scheitert das Trennen, wird trotzdem geloescht. Ein Geraet,
+       auf dem die Daten bleiben, weil das Abmelden hakte, waere das
+       schlechtere Ergebnis. */
+    const eigenes = {};
+    const w = fenster(eigenes);
+    const z = await w.App.starten();
+    z.objekt.geraete = [{ id: 'g1', name: 'Heizung' }];
+    await w.App.speichern();
+
+    z.sync = { zustand: () => ({ drive: 'aktuell' }),
+      abschalten: () => Promise.reject(new Error('geht gerade nicht')) };
+    z.drive = { status: () => ({ verbunden: true }),
+      abmelden: () => Promise.reject(new Error('auch nicht')) };
+
+    await w.App.zuruecksetzen();
+    p('geloescht wird trotzdem', eigenes['homeiq:objekt'], undefined);
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();

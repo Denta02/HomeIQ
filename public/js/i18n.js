@@ -173,6 +173,17 @@ var TEXTE = {
     'uebersicht.alleLoeschen.ja': 'Ja, alle {n} löschen',
     'uebersicht.alleLoeschen.fertig': '{n} Geräte gelöscht.',
     'uebersicht.alleLoeschen.belege': '{n} Belege dazu entfernt.',
+    'loeschen.drive.abgeschaltet': 'Der Abgleich ist ausgeschaltet. '
+      + 'Gelöscht wird nur auf diesem Gerät – in Google Drive bleibt alles '
+      + 'liegen, und beim nächsten Einschalten kommt der Stand von dort '
+      + 'zurück. Zum endgültigen Löschen zuerst den Abgleich einschalten.',
+    'loeschen.drive.anmeldung': 'Du bist gerade nicht bei Google angemeldet. '
+      + 'Gelöscht wird nur auf diesem Gerät – in Drive bleibt alles liegen '
+      + 'und kommt beim nächsten Anmelden zurück. Zum endgültigen Löschen '
+      + 'zuerst anmelden.',
+    'loeschen.drive.fehler': 'Drive ist gerade nicht erreichbar. Gelöscht '
+      + 'wird nur auf diesem Gerät; ob die Löschung dort ankommt, steht '
+      + 'erst fest, wenn die Verbindung wieder steht.',
     'uebersicht.kontoLoeschen.frage': 'Wirklich alle Daten auf diesem Gerät '
       + 'entfernen? Das betrifft alle Haushalte mit allen Geräten, Fristen, '
       + 'Belegen und Einstellungen. Die Dateien in Google Drive bleiben liegen '
@@ -339,6 +350,17 @@ var TEXTE = {
     'uebersicht.alleLoeschen.ja': 'Yes, delete all {n}',
     'uebersicht.alleLoeschen.fertig': '{n} devices deleted.',
     'uebersicht.alleLoeschen.belege': '{n} attached documents removed.',
+    'loeschen.drive.abgeschaltet': 'Sync is switched off. This only deletes '
+      + 'on this device - everything stays in Google Drive, and the next time '
+      + 'you switch sync on it comes back from there. To delete for good, '
+      + 'switch sync on first.',
+    'loeschen.drive.anmeldung': 'You are not signed in to Google right now. '
+      + 'This only deletes on this device - everything stays in Drive and '
+      + 'comes back the next time you sign in. To delete for good, sign in '
+      + 'first.',
+    'loeschen.drive.fehler': 'Drive cannot be reached right now. This only '
+      + 'deletes on this device; whether the deletion arrives there is '
+      + 'settled once the connection is back.',
     'uebersicht.kontoLoeschen.frage': 'Really remove all data on this device? '
       + 'That covers every household with all devices, deadlines, documents and '
       + 'settings. The files in Google Drive stay where they are – remove those '

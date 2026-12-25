@@ -1109,6 +1109,23 @@
   /* Kopfzeile des Typenschilds: Name links, Löschen rechts.
      Beide Ansichten benutzen denselben Baustein, damit sie nicht
      auseinanderlaufen. */
+  /**
+   * Was beim Löschen über Drive zu sagen ist – oder nichts.
+   *
+   * Eine Löschung hält nur, wenn sie Drive erreicht: Beim nächsten
+   * Abgleich wird zusammengeführt, und ein Gerät, das nur noch
+   * dort steht, bleibt dabei erhalten. Es kommt also zurück, und
+   * niemand fragt vorher.
+   */
+  function driveWarnung() {
+    var grund = window.App.loeschHindernis && window.App.loeschHindernis();
+    if (!grund) return '';
+    /* Nicht `wegwarnung`: Das Rot dieser Seite steht für das, was
+       beim Löschen verschwindet. Hier verschwindet nichts – hier
+       bleibt etwas, und zwar in Drive. */
+    return '<p class="loeschwarnung">' + esc(T('loeschen.drive.' + grund)) + '</p>';
+  }
+
   function schildKopf() {
     var gefragt = loeschFrage && loeschFrage.art === 'geraet' && loeschFrage.id === geraet.id;
     var inhalt = geraetInhalt(geraet);
@@ -1125,7 +1142,8 @@
       '</div>' +
       (gefragt && inhalt.length
         ? '<p class="wegwarnung">Mit dem Gerät verschwinden: ' + esc(inhalt.join(', ')) + '.</p>'
-        : '');
+        : '') +
+      (gefragt ? driveWarnung() : '');
   }
 
   function schild() {

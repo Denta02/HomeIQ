@@ -253,10 +253,25 @@
     }
     return '<div class="listenfuss offen">' +
       '<p class="frage">' + esc(T('uebersicht.alleLoeschen.frage', { n: n })) + '</p>' +
+      driveWarnung() +
       '<button type="button" class="knopf gefahr" id="alleJa">' +
         esc(T('uebersicht.alleLoeschen.ja', { n: n })) + '</button> ' +
       '<button type="button" class="knopf zart" id="alleNein">' +
         esc(T('knopf.abbrechen')) + '</button></div>';
+  }
+
+  /**
+   * Der Satz, der vor dem Löschen stehen muss, wenn es Drive nicht
+   * erreicht.
+   *
+   * Vorher und nicht nachher: Wer es hinterher erfährt, hat schon
+   * geklickt, und rückgängig machen kann er es nicht. Vorher kann
+   * er abbrechen und erst den Abgleich einschalten.
+   */
+  function driveWarnung() {
+    var grund = window.App.loeschHindernis && window.App.loeschHindernis();
+    if (!grund) return '';
+    return '<p class="loeschwarnung">' + esc(T('loeschen.drive.' + grund)) + '</p>';
   }
 
   function leererAnfang() {
@@ -909,8 +924,10 @@
         zeichnen();
       },
       aufKontoLoeschen: function () {
-        if (!window.confirm(T('uebersicht.kontoLoeschen.frage',
-            { n: objekt.geraete.length }))) return;
+        var grund = window.App.loeschHindernis && window.App.loeschHindernis();
+        var frage = T('uebersicht.kontoLoeschen.frage', { n: objekt.geraete.length })
+          + (grund ? '\n\n' + T('loeschen.drive.' + grund) : '');
+        if (!window.confirm(frage)) return;
         window.App.zuruecksetzen().then(function () { window.location.reload(); });
       }
     });
