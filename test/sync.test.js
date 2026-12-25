@@ -523,7 +523,12 @@ function bau(opts){
   };
   const stand = { schemaVersion: 2, objekte: [{ id: 'h', name: 'Heim', geraete: [] }] };
   const sp = {
-    laden: () => Promise.resolve(stand),
+    /* Wie das echte speicher.laden: eine Huelle um den Stand. Die
+       Attrappe gab frueher den Stand nackt zurueck - und deshalb
+       fiel nicht auf, dass sofortSchreiben die ganze Huelle nach
+       Drive schickte. */
+    laden: () => Promise.resolve({ daten: stand, gefunden: true,
+      migriert: [], defekt: false, fehler: null }),
     sichern: () => Promise.resolve({ erfolg: true }),
     einstellungLesen: () => Promise.resolve(null),
     einstellungSetzen: () => Promise.resolve()
@@ -537,6 +542,107 @@ function bau(opts){
   p('ohne offenen Stand wird trotzdem geschrieben', geschrieben.length, 1);
   p('und zwar der aktuelle Stand',
     geschrieben[0] && geschrieben[0].objekte[0].name, 'Heim');
+
+  /* Der Kern: Was ankommt, ist der Stand und nicht die Huelle.
+     Vorher lag in Drive {daten:{...},gefunden:true,...} - eine
+     Datei, in der objekte eine Ebene zu tief steckt. Jedes Geraet,
+     das sie liest, sieht null Geraete und bietet an, den eigenen
+     Stand dagegen einzutauschen. */
+  p('ohne die Huelle von laden()',
+    geschrieben[0] && Object.prototype.hasOwnProperty.call(geschrieben[0], 'gefunden'), false);
+  p('objekte liegt oben', Array.isArray(geschrieben[0] && geschrieben[0].objekte), true);
+}
+
+/* ---------- Zwei leere Seiten sind keine Frage ---------- */
+
+{
+  /* Zwei frische Installationen legen jede ihr eigenes
+     "Mein Zuhause" an - verschiedene Kennungen, beide ohne Geraet.
+     Gefragt wurde trotzdem, und die Auswahl zeigte zweimal
+     "0 Geraete". Eine Frage, die man falsch beantworten kann,
+     stellt man nur, wenn es etwas zu entscheiden gibt. */
+  const lokal = { schemaVersion: 2, geaendert: '2026-12-25T19:11:00.000Z',
+    objekte: [{ id: 'obj_a', name: 'Mein Zuhause', geraete: [] }] };
+  const fern = { schemaVersion: 2, geaendert: '2026-12-25T19:32:00.000Z',
+    objekte: [{ id: 'obj_b', name: 'Mein Zuhause', geraete: [] }] };
+
+  const ablage = { objekt: lokal };
+  const sp = {
+    laden: (n) => Promise.resolve({ daten: ablage[n] || null, gefunden: !!ablage[n],
+      migriert: [], defekt: false, fehler: null }),
+    sichern: (n, d) => { ablage[n] = d; return Promise.resolve({ erfolg: true }); },
+    einstellungLesen: () => Promise.resolve(null),
+    einstellungSetzen: () => Promise.resolve()
+  };
+  const dr = { laden: () => Promise.resolve(fern), sichern: () => Promise.resolve({ erfolg: true }),
+    status: () => ({ angemeldet: true, konto: 'a@b.de' }) };
+  const sy = Sync.erzeuge({ speicher: sp, drive: dr, name: 'objekt',
+    zusammenfuehren: S.zusammenfuehren,
+    setTimeoutFn: (f) => setTimeout(f, 0), clearTimeoutFn: clearTimeout });
+
+  const r = await sy.einschalten();
+  p('es wird nicht gefragt', !!r.entscheidungNoetig, false);
+  p('und begruendet', /beiden Seiten/.test(r.begruendung || ''), true);
+  p('der neuere gilt', r.daten.objekte[0].id, 'obj_b');
+
+  /* Mit Geraeten auf beiden Seiten bleibt die Frage bestehen - dort
+     gibt es wirklich etwas zu entscheiden. */
+  const sy2 = Sync.erzeuge({ speicher: {
+      laden: (n) => Promise.resolve({ daten: { schemaVersion: 2,
+        geaendert: '2026-12-25T19:11:00.000Z',
+        objekte: [{ id: 'obj_a', geraete: [{ id: 'g1' }] }] }, gefunden: true }),
+      sichern: () => Promise.resolve({ erfolg: true }),
+      einstellungLesen: () => Promise.resolve(null),
+      einstellungSetzen: () => Promise.resolve()
+    }, drive: { laden: () => Promise.resolve({ schemaVersion: 2,
+        geaendert: '2026-12-25T19:32:00.000Z',
+        objekte: [{ id: 'obj_b', geraete: [{ id: 'g9' }] }] }),
+      sichern: () => Promise.resolve({ erfolg: true }),
+      status: () => ({ angemeldet: true, konto: 'a@b.de' }) },
+    name: 'objekt', zusammenfuehren: S.zusammenfuehren,
+    setTimeoutFn: (f) => setTimeout(f, 0), clearTimeoutFn: clearTimeout });
+
+  const r2 = await sy2.einschalten();
+  p('mit Geraeten wird weiter gefragt', !!r2.entscheidungNoetig, true);
+}
+
+/* ---------- Die Huelle kommt nicht nach Drive ---------- */
+
+{
+  /* Zweites Netz unter derselben Stelle: Egal, auf welchem Weg eine
+     Huelle zum offenen Stand wird - hochgeladen wird sie nicht. */
+  const geschrieben = [];
+  const huelle = { daten: { schemaVersion: 2, objekte: [{ id: 'h', geraete: [] }] },
+    gefunden: true, migriert: [], defekt: false, fehler: null };
+  const sp = {
+    laden: () => Promise.resolve(huelle),
+    sichern: () => Promise.resolve({ erfolg: true }),
+    einstellungLesen: () => Promise.resolve(null),
+    einstellungSetzen: () => Promise.resolve()
+  };
+  const dr = {
+    laden: () => Promise.resolve(null),
+    sichern: (d) => { geschrieben.push(d); return Promise.resolve({ erfolg: true }); },
+    status: () => ({ angemeldet: true, konto: 'a@b.de' })
+  };
+  const sy = Sync.erzeuge({ speicher: sp, drive: dr, name: 'objekt',
+    zusammenfuehren: S.zusammenfuehren,
+    setTimeoutFn: (f) => setTimeout(f, 0), clearTimeoutFn: clearTimeout });
+
+  await sy.beimStart();
+  geschrieben.length = 0;
+
+  /* Eine Huelle ausdruecklich als Aenderung hineingeben. */
+  await sy.aenderung(huelle);
+  await new Promise((f) => setTimeout(f, 5));
+  p('eine Huelle wird nicht hochgeladen', geschrieben.length, 0);
+
+  /* Und die Warteschlange bleibt nicht verstopft: Der naechste
+     echte Stand geht durch. */
+  await sy.aenderung({ schemaVersion: 2, objekte: [{ id: 'h', name: 'Echt', geraete: [] }] });
+  await new Promise((f) => setTimeout(f, 5));
+  p('der naechste echte Stand geht durch', geschrieben.length, 1);
+  p('und ist der richtige', geschrieben[0].objekte[0].name, 'Echt');
 }
 
 /* ---------- Leeres Drive darf nichts loeschen ---------- */

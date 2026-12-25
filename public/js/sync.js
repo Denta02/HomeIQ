@@ -397,6 +397,22 @@ function erzeugeSync(optionen) {
 
   function schreiben(versuch) {
     if (laeuft || !offenerStand || !drive) return Promise.resolve();
+
+    /* Das zweite Netz unter derselben Stelle. Was hier hochgeht,
+       ersetzt den Stand aller anderen Geräte – also wird vorher
+       geprüft, dass es überhaupt einer ist. Der offene Stand wird
+       dabei verworfen, nicht aufgehoben: Ein Wert, der die Prüfung
+       nicht besteht, besteht sie auch beim nächsten Versuch nicht,
+       und eine Warteschlange, die sich nie leert, blockiert jede
+       spätere echte Änderung. */
+    if (istHuelle(offenerStand)) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('Sync: Die Hülle von laden() sollte nach Drive – verworfen.');
+      }
+      offenerStand = null;
+      return Promise.resolve();
+    }
+
     laeuft = true;
     lage.drive = 'laeuft';
     lage.versuch = versuch;
@@ -604,6 +620,27 @@ function erzeugeSync(optionen) {
         return anwenden('fern', 'Auf diesem Gerät steht noch nichts.');
       }
 
+      /* Auf beiden Seiten kein einziges Gerät. Dann ist die Frage
+         "welcher Stand gilt?" eine Frage nach dem Unterschied
+         zwischen zwei leeren Händen. Trotzdem wurde sie gestellt,
+         weil die beiden Haushalte verschiedene Kennungen haben –
+         zwei frische Installationen legen jede ihr eigenes
+         "Mein Zuhause" an. Der Mensch sieht dann zweimal
+         "0 Geräte" und soll wählen.
+
+         Der neuere gewinnt, wie sonst auch. Zu verlieren ist
+         nichts.
+
+         Beide Seiten müssen dafür als Stand erkennbar sein. Ohne
+         `objekte` weiß dieses Modul nicht, ob dort nichts steht
+         oder ob es nur anders aussieht – und "ich kenne es nicht"
+         ist kein Grund, eine Frage zu unterdrücken. */
+      if (Array.isArray(lokal.objekte) && Array.isArray(fern.objekte)
+          && istLeer(lokal) && istLeer(fern)) {
+        return anwenden(zeit(fern.geaendert) > zeit(lokal.geaendert) ? 'fern' : 'lokal',
+          'Auf beiden Seiten steht kein Gerät.');
+      }
+
       /* Inhaltlich gleich: Dann ist die Frage, welcher Stand gilt,
          ohne Bedeutung. */
       if (gleicherInhalt(lokal, fern)) {
@@ -799,12 +836,46 @@ function erzeugeSync(optionen) {
   function sofortSchreiben() {
     if (timer) { loesche(timer); timer = null; }
     if (!offenerStand && speicher && typeof speicher.laden === 'function') {
-      return Promise.resolve(speicher.laden(name)).then(function (jetztStand) {
-        if (jetztStand) offenerStand = jetztStand;
+      return Promise.resolve(speicher.laden(name)).then(function (ergebnis) {
+        /* `laden` gibt eine Hülle zurück – { daten, gefunden,
+           migriert, defekt, fehler } –, nicht den Stand. Hier stand
+           die ganze Hülle als `offenerStand`, und genau die ging
+           dann nach Drive: eine Datei, in der `objekte` eine Ebene
+           zu tief liegt. Wer sie liest, findet kein einziges Gerät.
+
+           Aufgefallen ist es auf Android, weil dort jeder Wechsel in
+           den Hintergrund sofortSchreiben() aufruft – meist ohne
+           offene Änderung, also genau in diesem Zweig. Im Browser
+           passiert dasselbe beim Schließen einer Seite, an der
+           nichts geändert wurde.
+
+           Ein defekter Stand wird nicht hochgeladen: Lieber nichts
+           schreiben als etwas, das den guten Stand in Drive
+           verdrängt. */
+        var stand = ergebnis && ergebnis.daten;
+        if (stand && !istHuelle(stand)) offenerStand = stand;
         return schreiben(1);
       });
     }
     return schreiben(1);
+  }
+
+  /**
+   * Ist das die Hülle von `laden` und nicht der Stand darin?
+   *
+   * Geprüft wird auf die Hülle und nicht auf die Form eines
+   * gültigen Standes: Welche Felder ein Stand hat, entscheidet die
+   * Anwendung, nicht dieses Modul. Dass `{ daten, gefunden,
+   * migriert, defekt, fehler }` kein Stand ist, steht dagegen fest
+   * – diese Hülle kommt aus `speicher.laden`, und sie hat hier
+   * nichts zu suchen.
+   */
+  function istHuelle(x) {
+    return !!x && typeof x === 'object' && !Array.isArray(x)
+      && Object.prototype.hasOwnProperty.call(x, 'daten')
+      && (Object.prototype.hasOwnProperty.call(x, 'gefunden')
+       || Object.prototype.hasOwnProperty.call(x, 'migriert')
+       || Object.prototype.hasOwnProperty.call(x, 'defekt'));
   }
 
   function zustand() {
