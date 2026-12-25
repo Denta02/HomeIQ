@@ -121,6 +121,16 @@ Object.keys(SEITENCODE).forEach(seite => {
   p(seite + ': prüft mehrere Module beim Start', geprueft.length >= 4, true);
 });
 
+/* Löschen räumt die Belege mit ab, und der Sammler dafür steht in
+   belege-drive.js. Fehlt er einer Seite, löscht sie weiter – nur die
+   Dateien bleiben liegen, ohne Fehlermeldung. Also: Wer app.js lädt,
+   lädt auch den Sammler. */
+seiten.forEach(seite => {
+  const inhalt = fs.readFileSync(path.join(SEITEN, seite), 'utf8');
+  if (!/src="js\/app\.js"/.test(inhalt)) return;
+  p(seite + ': lädt den Belegsammler', /src="js\/belege-drive\.js"/.test(inhalt), true);
+});
+
 /* ---------- 6. Kein Script im HTML ---------- */
 
 /* Eine strenge Content-Security-Policy wirkt nur, wenn keine Seite

@@ -2321,8 +2321,20 @@
       if (aktivIdx >= geraete.length) aktivIdx = Math.max(0, geraete.length - 1);
       geraet = geraete[aktivIdx] || null;
       /* Das angesehene Gerät ist weg – zurück zur Übersicht, statt
-         wortlos ein anderes zu zeigen. */
-      sichern().then(function () { window.location.href = 'index.html'; });
+         wortlos ein anderes zu zeigen.
+
+         Vorher die Dateien des Geräts abräumen, und zwar abgewartet:
+         Ein Seitenwechsel mitten in der Aufräumaktion bricht sie ab,
+         und die Fotos blieben liegen. Schlägt sie fehl, geht es
+         trotzdem weiter – das Gerät ist gelöscht, und der nächste
+         Löschvorgang räumt nach. */
+      sichern()
+        .then(function () {
+          return window.App.belegeAufraeumen
+            ? window.App.belegeAufraeumen() : null;
+        })
+        .catch(function (e) { if (window.console) console.warn(e); })
+        .then(function () { window.location.href = 'index.html'; });
       return;
     } else if (f.art === 'aufgabe') {
       geraet.aufgaben = (geraet.aufgaben || []).filter(function (x) { return x.id !== f.id; });
