@@ -680,6 +680,85 @@ function fenster(lager) {
       w.App.haushalte().some(h => h.id === zweiter.id), true);
   }
 
+  {
+    /* Der 25.12.2026, 22:23, als Test.
+       ---------------------------------------------------------
+       Frisch installierte App: lokal nichts, in Drive sieben
+       Geraete. Die Anmeldung klappt, der Abgleich laeuft an. Was
+       dabei NICHT passieren darf: dass das leere "Mein Zuhause",
+       das die App sich beim Start selbst ausgedacht hat, nach
+       Drive geht - und dass es den Stand aus Drive verdraengt,
+       bloss weil sein Zeitstempel juenger ist. Beides ist an
+       diesem Abend passiert. */
+    const lager = {};
+    const w = fenster(lager);
+    const inDrive = {
+      schemaVersion: 2,
+      geaendert: '2026-12-25T19:35:00.000Z',
+      objekte: [{ id: 'o1', name: 'Mein Zuhause', geaendert: '2026-12-25T19:35:00.000Z',
+                  geraete: [{ id: 'g1', name: 'Waschmaschine' },
+                            { id: 'g2', name: 'Heizung' }] }]
+    };
+    let geschrieben = null;
+    let antworten;
+    w.App.zustand.drive = {
+      status: () => ({ angemeldet: true, konto: 'a@b.de' }),
+      laden: () => new Promise((f) => { antworten = f; }),
+      sichern: (o) => { geschrieben = o; return Promise.resolve({ erfolg: true }); }
+    };
+    w.App.zustand.driveArt = 'web';
+
+    const z = await w.App.starten();
+    p('die Seite steht sofort', !!z.bestand, true);
+    p('mit dem erfundenen Zuhause', z.objekt.geraete.length, 0);
+    p('und das ging nicht nach Drive', geschrieben, null);
+
+    /* Jetzt erst antwortet Drive - wie an jenem Abend, Sekunden
+       nach der Anmeldung. Abgewartet wird, bis der Abgleich
+       ueberhaupt gefragt hat. */
+    for (let i = 0; i < 200 && !antworten; i++) {
+      await new Promise((f) => setTimeout(f, 5));
+    }
+    p('der Abgleich hat Drive gefragt', typeof antworten, 'function');
+    antworten(inDrive);
+    for (let i = 0; i < 400 && z.abgleichLaeuft; i++) {
+      await new Promise((f) => setTimeout(f, 5));
+    }
+    p('der Abgleich ist durch', z.abgleichLaeuft, false);
+    p('die Geraete sind da', z.bestand.objekte[0].geraete.length, 2);
+    p('und zwar die aus Drive', z.bestand.objekte[0].geraete[0].name, 'Waschmaschine');
+    p('nichts Leeres nach Drive geschickt',
+      !geschrieben || (geschrieben.objekte && geschrieben.objekte[0].geraete.length > 0), true);
+  }
+
+  {
+    /* Die Gegenprobe, damit der Schutz von vorhin nicht faellt:
+       Wer waehrend des Abgleichs etwas anlegt, behaelt es - auch
+       wenn Drive danach mit einem aelteren Stand kommt. */
+    const lager = {};
+    const w = fenster(lager);
+    let antworten;
+    w.App.zustand.drive = {
+      status: () => ({ angemeldet: true, konto: 'a@b.de' }),
+      laden: () => new Promise((f) => { antworten = f; }),
+      sichern: () => Promise.resolve({ erfolg: true })
+    };
+    w.App.zustand.driveArt = 'web';
+
+    const z = await w.App.starten();
+    const meins = await w.App.haushaltAnlegen('Ferienhaus');
+    for (let i = 0; i < 200 && !antworten; i++) {
+      await new Promise((f) => setTimeout(f, 5));
+    }
+    antworten({ schemaVersion: 2, geaendert: '2020-01-01T00:00:00.000Z',
+      objekte: [{ id: 'alt', name: 'Uralt', geraete: [] }] });
+    for (let i = 0; i < 400 && z.abgleichLaeuft; i++) {
+      await new Promise((f) => setTimeout(f, 5));
+    }
+    p('das Angelegte bleibt',
+      w.App.haushalte().some(h => h.id === meins.id), true);
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();
