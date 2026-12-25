@@ -344,6 +344,7 @@
     zustand.objekt = weiter;
     return einstellungSetzen('haushalt', weiter.id)
       .then(speichern)
+      .then(belegeAufraeumen)
       .then(function () { return true; });
   }
 
@@ -419,7 +420,23 @@
 
   function zuruecksetzen() {
     if (!zustand.speicher) return Promise.resolve();
-    return zustand.speicher.loeschen(NAME)
+
+    /* Erst die Belege, dann der Datenstand. Andersherum wäre nach
+       einem Abbruch dazwischen der Stand weg und die Dateien da –
+       und ohne Stand weiß niemand mehr, zu wem sie gehörten.
+       `aufraeumen([])` nimmt alles: Hier soll auch alles weg.
+       "Alle Daten auf diesem Gerät entfernen" steht so in der
+       Datenschutzerklärung, und Google verlangt es für den Play
+       Store. Bisher blieb jedes Foto und jede Rechnung liegen. */
+    var belege = zustand.belege
+      ? zustand.belege.aufraeumen([]).catch(function (e) {
+          if (window.console) console.warn('Belege löschen:', e);
+          return null;
+        })
+      : Promise.resolve(null);
+
+    return belege
+      .then(function () { return zustand.speicher.loeschen(NAME); })
       .then(function () { return zustand.speicher.loeschen(NAME + ':vermerk'); })
       .then(function () { return zustand.speicher.loeschen('einstellungen'); });
   }
@@ -521,6 +538,46 @@
    * Wird nichts verändert, kostet der Aufruf eine Abfrage und
    * sonst nichts. Darum ist er gefahrlos mehrfach aufrufbar.
    */
+  /**
+   * Räumt die Dateien ab, zu denen es keine Beschreibung mehr gibt.
+   *
+   * `Belege.aufraeumen` gab es von Anfang an, mit genau diesem
+   * Kommentar darüber – aufgerufen hat es niemand. Die Folge: Wer
+   * ein Gerät löschte, löschte seinen Eintrag; die Fotos und
+   * Rechnungen blieben in der IndexedDB liegen, unsichtbar und für
+   * immer. Der Abfragedialog verspricht ausdrücklich, dass die
+   * Belege mit verschwinden, und die Datenschutzerklärung verspricht
+   * bei "Konto löschen" sogar, dass gar nichts zurückbleibt.
+   *
+   * In Drive heilt sich das von selbst: Der nächste Abgleich wirft
+   * Dateien ohne Dokumenteintrag in den Papierkorb (`weg` im Plan).
+   * Hier nicht.
+   *
+   * Scharf ist diese Funktion: Eine leere Liste bekannter Kennungen
+   * räumt alles ab. Darum läuft sie nur auf einem Datenstand, der
+   * wirklich geladen wurde – auf einem beschädigten wäre sie ein
+   * Datenverlust statt einer Aufräumaktion.
+   */
+  function belegeAufraeumen() {
+    var nichts = { entfernt: 0, bytes: 0 };
+    if (!zustand.belege || !window.BelegeDrive) return Promise.resolve(nichts);
+    if (zustand.defekt) return Promise.resolve(nichts);
+    if (!zustand.bestand || !Array.isArray(zustand.bestand.objekte)) {
+      return Promise.resolve(nichts);
+    }
+
+    var bekannt = window.BelegeDrive.dokumenteAus(zustand.bestand)
+      .map(function (d) { return d.id; });
+
+    return zustand.belege.aufraeumen(bekannt).catch(function (e) {
+      /* Nicht aufräumen zu können ist ärgerlich, aber kein Grund,
+         das Löschen scheitern zu lassen – das Gerät ist weg, und
+         der nächste Versuch räumt nach. */
+      if (window.console) console.warn('Belege aufräumen:', e);
+      return nichts;
+    });
+  }
+
   function belegeAbgleichen() {
     var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [], fehler: [] };
     if (!window.BelegeDrive) return Promise.resolve(leer);
@@ -545,6 +602,7 @@
   window.App = {
     starten: starten,
     belegeAbgleichen: belegeAbgleichen,
+    belegeAufraeumen: belegeAufraeumen,
     plattform: plattform,
     nachUebernahme: nachUebernahme,
     ersetzen: ersetzen,

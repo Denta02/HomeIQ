@@ -172,6 +172,12 @@ var TEXTE = {
     'uebersicht.alleLoeschen.frage': 'Wirklich alle {n} Geräte löschen? Damit verschwinden auch alle Fristen, Wartungen und Belege dazu. Das lässt sich nicht rückgängig machen.',
     'uebersicht.alleLoeschen.ja': 'Ja, alle {n} löschen',
     'uebersicht.alleLoeschen.fertig': '{n} Geräte gelöscht.',
+    'uebersicht.alleLoeschen.belege': '{n} Belege dazu entfernt.',
+    'uebersicht.kontoLoeschen.frage': 'Wirklich alle Daten auf diesem Gerät '
+      + 'entfernen? Das betrifft alle Haushalte mit allen Geräten, Fristen, '
+      + 'Belegen und Einstellungen. Die Dateien in Google Drive bleiben liegen '
+      + '– die entfernst du auf der Konto-Löschen-Seite. Das lässt sich nicht '
+      + 'rückgängig machen.',
     'uebersicht.leer.titel': 'Noch kein Gerät erfasst',
     'uebersicht.leer.text': 'Leg das erste an: Waschmaschine, Heizung, Laptop. HomeIQ merkt sich, bis wann die Gewährleistung läuft und wann die nächste Wartung fällig ist.',
     'uebersicht.agenda.offen': 'Zu erledigen',
@@ -332,6 +338,11 @@ var TEXTE = {
     'uebersicht.alleLoeschen.frage': 'Really delete all {n} devices? That also removes every deadline, service and document attached to them. This cannot be undone.',
     'uebersicht.alleLoeschen.ja': 'Yes, delete all {n}',
     'uebersicht.alleLoeschen.fertig': '{n} devices deleted.',
+    'uebersicht.alleLoeschen.belege': '{n} attached documents removed.',
+    'uebersicht.kontoLoeschen.frage': 'Really remove all data on this device? '
+      + 'That covers every household with all devices, deadlines, documents and '
+      + 'settings. The files in Google Drive stay where they are – remove those '
+      + 'on the account deletion page. This cannot be undone.',
     'uebersicht.leer.titel': 'No device recorded yet',
     'uebersicht.leer.text': 'Add the first one: washing machine, boiler, laptop. HomeIQ keeps track of how long the warranty runs and when the next service is due.',
     'uebersicht.agenda.offen': 'To do',

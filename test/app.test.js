@@ -18,7 +18,8 @@ function fenster(lager) {
     setTimeout, clearTimeout, document: { addEventListener(){} }
   };
   ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt',
-   'speicher','sync','drive','drive-web','belege','app','i18n','menue','belegleser','typenschild'].forEach(m => {
+   'speicher','sync','drive','drive-web','belege','belege-drive','app','i18n','menue',
+   'belegleser','typenschild'].forEach(m => {
     new Function('window','module','document',
       fs.readFileSync(P+'js/'+m+'.js','utf8'))(win, {exports:{}}, win.document);
   });
@@ -310,6 +311,87 @@ function fenster(lager) {
     p('nach einem Fehler nicht', w.App.nachUebernahme('fern', { fehler: 'ging nicht' }), false);
     p('ohne Ergebnis nicht', w.App.nachUebernahme('fern', null), false);
     p('insgesamt zweimal geladen', geladen, 2);
+  }
+
+  /* ---------- Löschen räumt die Belege mit ab ---------- */
+
+  /* `Belege.aufraeumen` gab es von Anfang an und niemand rief es auf:
+     Wer ein Gerät löschte, löschte seinen Eintrag, die Fotos und
+     Rechnungen blieben unsichtbar in der IndexedDB liegen. */
+  {
+    const datei = (groesse) => ({ size: groesse, type: 'image/jpeg' });
+    const w = fenster({});
+    const z = await w.App.starten();
+    z.objekt.geraete = [
+      { id: 'g1', name: 'Heizung', dokumente: [{ id: 'd1', dateiname: 'a.jpg' }] },
+      { id: 'g2', name: 'Waschmaschine', dokumente: [{ id: 'd2', dateiname: 'b.jpg' }] }
+    ];
+    await w.App.speichern();
+    await z.belege.ablegen('d1', datei(1000));
+    await z.belege.ablegen('d2', datei(2000));
+    await z.belege.ablegen('d_alt', datei(3000));   // nie beschrieben
+
+    p('nichts fehlt vorher', (await z.belege.liste()).length, 3);
+
+    const r1 = await w.App.belegeAufraeumen();
+    p('die verwaiste Datei faellt weg', r1.entfernt, 1);
+    p('und meldet ihre Groesse', r1.bytes, 3000);
+    p('die beschriebenen bleiben',
+      (await z.belege.liste()).map(x => x.id).sort(), ['d1', 'd2']);
+
+    // Ein Gerät löschen
+    z.objekt.geraete = z.objekt.geraete.filter(g => g.id !== 'g1');
+    await w.App.speichern();
+    const r2 = await w.App.belegeAufraeumen();
+    p('die Datei des Geraets geht mit', r2.entfernt, 1);
+    p('nur die andere bleibt', (await z.belege.liste()).map(x => x.id), ['d2']);
+
+    // Alle Geräte löschen
+    z.objekt.geraete = [];
+    await w.App.speichern();
+    p('dann ist nichts mehr da', (await w.App.belegeAufraeumen()).entfernt, 1);
+    p('wirklich nichts', (await z.belege.liste()).length, 0);
+  }
+
+  /* Diese Funktion ist scharf: Eine leere Liste raeumt alles ab.
+     Auf einem Stand, der nicht geladen werden konnte, waere das
+     Datenverlust statt Aufraeumen. */
+  {
+    const datei = (groesse) => ({ size: groesse, type: 'image/jpeg' });
+    const w = fenster({});
+    const z = await w.App.starten();
+    await z.belege.ablegen('d1', datei(1000));
+
+    z.defekt = true;
+    p('beschaedigter Stand raeumt nichts', (await w.App.belegeAufraeumen()).entfernt, 0);
+    z.defekt = false;
+
+    const echt = z.bestand;
+    z.bestand = { schemaVersion: 2 };               // objekte fehlt
+    p('Stand ohne objekte raeumt nichts', (await w.App.belegeAufraeumen()).entfernt, 0);
+    z.bestand = null;
+    p('gar kein Stand raeumt nichts', (await w.App.belegeAufraeumen()).entfernt, 0);
+    z.bestand = echt;
+
+    p('die Datei liegt noch da', (await z.belege.liste()).length, 1);
+  }
+
+  /* "Konto löschen" verspricht in der Datenschutzerklärung "alle
+     Daten auf diesem Gerät" - und liess bisher jedes Foto liegen. */
+  {
+    const datei = (groesse) => ({ size: groesse, type: 'image/jpeg' });
+    const eigenes = {};
+    const w = fenster(eigenes);
+    const z = await w.App.starten();
+    z.objekt.geraete = [{ id: 'g1', name: 'Heizung',
+      dokumente: [{ id: 'd1', dateiname: 'a.jpg' }] }];
+    await w.App.speichern();
+    await z.belege.ablegen('d1', datei(1000));
+    await z.belege.ablegen('d2', datei(2000));
+
+    await w.App.zuruecksetzen();
+    p('der Datenstand ist weg', eigenes['homeiq:objekt'], undefined);
+    p('und auch jeder Beleg', (await z.belege.liste()).length, 0);
   }
 
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');

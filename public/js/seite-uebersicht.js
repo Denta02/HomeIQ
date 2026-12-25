@@ -396,8 +396,22 @@
       objekt.geraete = [];
       alleFrage = false;
       meldung = T('uebersicht.alleLoeschen.fertig', { n: n });
-      window.App.speichern();
       zeichnen();
+
+      /* Die Dateien hinterher. Der Abfragedialog verspricht, dass
+         die Belege mit verschwinden – bis hierher taten sie es
+         nicht, sie lagen nur unsichtbar weiter in der IndexedDB.
+         Was dabei freigeworden ist, kommt in die Meldung: Eine
+         Löschung, die man nicht sieht, glaubt man nicht. */
+      window.App.speichern()
+        .then(function () { return window.App.belegeAufraeumen(); })
+        .then(function (r) {
+          if (r && r.entfernt) {
+            meldung = T('uebersicht.alleLoeschen.fertig', { n: n }) + ' '
+              + T('uebersicht.alleLoeschen.belege', { n: r.entfernt });
+            zeichnen();
+          }
+        });
     });
   }
 
@@ -895,7 +909,8 @@
         zeichnen();
       },
       aufKontoLoeschen: function () {
-        if (!window.confirm(T('uebersicht.alleLoeschen.frage', { n: objekt.geraete.length }))) return;
+        if (!window.confirm(T('uebersicht.kontoLoeschen.frage',
+            { n: objekt.geraete.length }))) return;
         window.App.zuruecksetzen().then(function () { window.location.reload(); });
       }
     });
