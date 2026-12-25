@@ -122,7 +122,7 @@ function abgleichen(o) {
 
   var ergebnis = {
     hochgeladen: 0, geladen: 0, entfernt: 0,
-    verwaist: [], fehler: [], standGeaendert: false
+    verwaist: [], fehler: [], standGeaendert: false, nichtGeloescht: 0
   };
 
   if (!belege || !drive || !stand) {
@@ -131,6 +131,24 @@ function abgleichen(o) {
   }
 
   var dokumente = dokumenteAus(stand);
+
+  /* Die Bremse, die am 25.12.2026 gefehlt hat.
+     ---------------------------------------------------------------
+     Eine frisch installierte App hatte sich angemeldet, ihr Stand
+     war noch leer – und dieser Abgleich fand in Drive acht Dateien,
+     zu denen es kein Dokument gab. Also warf er sie weg, eine pro
+     Sekunde. Alle Rechnungen und Handbücher, in sieben Sekunden,
+     weil die Gegenseite noch nichts wusste.
+
+     Kennt der Stand kein einziges Dokument, wird in Drive nichts
+     gelöscht. Dann ist nämlich nicht zu unterscheiden, ob dort
+     wirklich nichts mehr gebraucht wird oder ob der Stand nur noch
+     nicht da ist – und von zwei möglichen Irrtümern ist "eine
+     Datei zu viel behalten" der harmlose.
+
+     Was wirklich überzählig ist, verschwindet beim nächsten
+     Abgleich, sobald es wieder Dokumente gibt. */
+  var nichtsLoeschen = dokumente.length === 0;
 
   return Promise.all([belege.liste(), drive.belegListe()])
     .then(function (beides) {
@@ -183,13 +201,17 @@ function abgleichen(o) {
         });
       });
 
-      p.weg.forEach(function (driveId) {
-        schritte.push(function () {
-          return drive.belegEntfernen(driveId).then(function () {
-            ergebnis.entfernt++;
+      if (nichtsLoeschen && p.weg.length) {
+        ergebnis.nichtGeloescht = p.weg.length;
+      } else {
+        p.weg.forEach(function (driveId) {
+          schritte.push(function () {
+            return drive.belegEntfernen(driveId).then(function () {
+              ergebnis.entfernt++;
+            });
           });
         });
-      });
+      }
 
       /* Nacheinander, nicht alles auf einmal: Ein Dutzend Fotos
          gleichzeitig hochzuladen bringt auf einer Mobilverbindung
