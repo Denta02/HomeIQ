@@ -639,15 +639,61 @@
     return 'fern';
   }
 
+  /**
+   * Was beim Belegabgleich herauskam, in einem Satz.
+   *
+   * Der Abgleich hat seine Ergebnisse immer schon gezählt - geladen,
+   * hochgeladen, entfernt, fehlgeschlagen - und ausser den verwaisten
+   * nie eines davon gezeigt. Das hat zweimal an einem Abend Zeit
+   * gekostet: Beim Belegverlust am 25.12.2026 wären "8 Belege in
+   * Drive entfernt" der Hinweis gewesen, der alles sofort erklärt
+   * hätte; eine Stunde später suchten wir eine Datei, deren
+   * Übertragung mit einem gezählten, aber stummen Fehler gescheitert
+   * war.
+   *
+   * Ein Abgleich, der schweigt, ist nicht unauffällig. Er ist
+   * unprüfbar.
+   */
+  function belegMeldungText(e) {
+    var teile = [];
+    if (e.geladen) {
+      teile.push(e.geladen === 1 ? 'Ein Beleg aus Drive geladen'
+        : e.geladen + ' Belege aus Drive geladen');
+    }
+    if (e.hochgeladen) {
+      teile.push(e.hochgeladen === 1 ? 'einer nach Drive gesichert'
+        : e.hochgeladen + ' nach Drive gesichert');
+    }
+    if (e.entfernt) {
+      teile.push(e.entfernt === 1 ? 'einer in Drive entfernt'
+        : e.entfernt + ' in Drive entfernt');
+    }
+    if (e.verwaist && e.verwaist.length) {
+      teile.push(e.verwaist.length === 1
+        ? 'zu einem Dokument fehlt die Datei - sie liegt weder hier noch in Drive'
+        : 'zu ' + e.verwaist.length + ' Dokumenten fehlen die Dateien');
+    }
+    if (e.nichtGeloescht) {
+      teile.push(e.nichtGeloescht === 1
+        ? 'eine Datei in Drive wurde vorsichtshalber behalten'
+        : e.nichtGeloescht + ' Dateien in Drive wurden vorsichtshalber behalten');
+    }
+    if (e.fehler && e.fehler.length) {
+      teile.push(e.fehler.length === 1 ? 'Fehler: ' + e.fehler[0]
+        : e.fehler.length + ' Fehler, der erste: ' + e.fehler[0]);
+    }
+    if (!teile.length) return null;
+
+    var satz = teile.shift();
+    if (teile.length) satz += ', ' + teile.join(', ');
+    return satz + '.';
+  }
+
   function belegeNachziehen() {
     if (!window.App.belegeAbgleichen) return Promise.resolve();
     return window.App.belegeAbgleichen().then(function (e) {
-      if (e && e.verwaist && e.verwaist.length) {
-        meldung = e.verwaist.length === 1
-          ? 'Zu einem Dokument fehlt die Datei. Sie liegt weder hier noch in Drive.'
-          : 'Zu ' + e.verwaist.length + ' Dokumenten fehlen die Dateien.';
-        zeichnen();
-      }
+      var text = e ? belegMeldungText(e) : null;
+      if (text) { meldung = text; zeichnen(); }
       return e;
     }).catch(function () { /* Der Abgleich der Daten zählt, nicht dieser. */ });
   }

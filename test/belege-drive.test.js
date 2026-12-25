@@ -232,6 +232,79 @@ function standMit(dokumente) {
   p('sauber abgelehnt', e.fehler.length, 1);
 }
 
+/* ─── Einzelnen Beleg bei Bedarf nachholen ───────────────────── */
+
+{
+  /* Der Normalfall auf einem frisch eingerichteten Geraet: Der
+     Datensatz kennt die Datei, lokal liegt sie nicht. */
+  const sp = speicher([]);
+  const dr = {
+    status: () => ({ angemeldet: true }),
+    belegHolen: (dId) => Promise.resolve(dId === 'dr1' ? 'inhalt-aus-drive' : null)
+  };
+  const r = await BD.nachladen({ belege: sp, drive: dr, dokument: {
+    id: 'a', driveFileId: 'dr1', dateiname: 'r.pdf', mime: 'application/pdf' } });
+  p('geholt', r.erfolg, true);
+  p('und da', r.eintrag.inhalt, 'inhalt-aus-drive');
+  p('auch fuer das naechste Mal', (await sp.holen('a')).inhalt, 'inhalt-aus-drive');
+  p('mit Dateiname', (await sp.holen('a')).dateiname, 'r.pdf');
+}
+
+{
+  /* Wer nicht angemeldet ist, soll das lesen - und nicht, die Datei
+     sei "eventuell auf einem anderen Geraet aufgenommen worden". */
+  const dr = { status: () => ({ angemeldet: false }), belegHolen: () => Promise.resolve('x') };
+  const r = await BD.nachladen({ belege: speicher([]), drive: dr,
+    dokument: { id: 'a', driveFileId: 'dr1' } });
+  p('nicht angemeldet benannt', r.grund, 'nichtAngemeldet');
+}
+
+{
+  /* Ohne Kennung im Datensatz gibt es nichts anzufordern. */
+  const dr = { status: () => ({ angemeldet: true }), belegHolen: () => Promise.resolve('x') };
+  const r = await BD.nachladen({ belege: speicher([]), drive: dr, dokument: { id: 'a' } });
+  p('keine Kennung', r.grund, 'keineKennung');
+}
+
+{
+  /* Der Fehler von der Gegenseite gehoert weitergereicht, nicht
+     verschluckt: "Der Beleg ist zu gross fuer die Uebertragung" ist
+     die Antwort, die den Abend am 25.12.2026 gekostet hat. */
+  const dr = {
+    status: () => ({ angemeldet: true }),
+    belegHolen: () => Promise.reject(new Error('Der Beleg ist zu groß für die Übertragung.'))
+  };
+  const r = await BD.nachladen({ belege: speicher([]), drive: dr,
+    dokument: { id: 'a', driveFileId: 'dr1' } });
+  p('als Fehler', r.grund, 'fehler');
+  p('mit dem echten Grund', /zu groß/.test(r.fehler), true);
+}
+
+{
+  /* In Drive nicht mehr da: ein eigener Grund, kein Fehler. */
+  const dr = { status: () => ({ angemeldet: true }), belegHolen: () => Promise.resolve(null) };
+  const r = await BD.nachladen({ belege: speicher([]), drive: dr,
+    dokument: { id: 'a', driveFileId: 'weg' } });
+  p('nicht in Drive', r.grund, 'nichtInDrive');
+}
+
+{
+  /* Ein voller Speicher darf nicht als Erfolg durchgehen. */
+  const sp = speicher([]);
+  sp.ablegen = () => Promise.resolve({ erfolg: false, fehler: 'Der Speicher ist voll.' });
+  const dr = { status: () => ({ angemeldet: true }), belegHolen: () => Promise.resolve('x') };
+  const r = await BD.nachladen({ belege: sp, drive: dr,
+    dokument: { id: 'a', driveFileId: 'dr1' } });
+  p('Speicher benannt', r.grund, 'speicher');
+  p('mit Grund', /voll/.test(r.fehler), true);
+}
+
+{
+  /* Ohne alles: keine Ausnahme, ein Grund. */
+  const r = await BD.nachladen({});
+  p('nichts anzufordern', r.grund, 'nichtsAnzufordern');
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();
