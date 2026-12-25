@@ -421,6 +421,36 @@
   function zuruecksetzen() {
     if (!zustand.speicher) return Promise.resolve();
 
+    /* Zuerst die Verbindung kappen, erst dann löschen.
+       "Alle Daten auf diesem Gerät entfernen" steht so in der
+       Datenschutzerklärung, und Google verlangt es für den Play
+       Store – aber ein Gerät, das weiter abgleicht, holt sich
+       alles beim nächsten Start aus Drive zurück: Der Schalter
+       stand weiter auf "an", das Konto war noch hinterlegt, und
+       bei leerem lokalem Stand gewinnt Drive ohne Rückfrage. Dann
+       hat der Mensch gelöscht und sieht Sekunden später alles
+       wieder.
+
+       In dieser Reihenfolge, weil ein Abbruch dazwischen sonst
+       genau diesen Zustand hinterlässt: gelöscht und trotzdem
+       verbunden. Abgeschaltet und nicht gelöscht ist der
+       harmlosere Halbzustand.
+
+       Was in Drive liegt, bleibt liegen. Das ist kein Versehen:
+       Dort löscht die Konto-Löschen-Seite, und genau so steht es
+       in der Datenschutzerklärung. */
+    var trennen = Promise.resolve();
+    if (zustand.sync && zustand.sync.abschalten) {
+      trennen = trennen
+        .then(function () { return zustand.sync.abschalten(); })
+        .catch(function (e) { if (window.console) console.warn('Abgleich aus:', e); });
+    }
+    if (zustand.drive && zustand.drive.abmelden) {
+      trennen = trennen
+        .then(function () { return zustand.drive.abmelden(); })
+        .catch(function (e) { if (window.console) console.warn('Abmelden:', e); });
+    }
+
     /* Erst die Belege, dann der Datenstand. Andersherum wäre nach
        einem Abbruch dazwischen der Stand weg und die Dateien da –
        und ohne Stand weiß niemand mehr, zu wem sie gehörten.
@@ -428,12 +458,14 @@
        "Alle Daten auf diesem Gerät entfernen" steht so in der
        Datenschutzerklärung, und Google verlangt es für den Play
        Store. Bisher blieb jedes Foto und jede Rechnung liegen. */
-    var belege = zustand.belege
-      ? zustand.belege.aufraeumen([]).catch(function (e) {
-          if (window.console) console.warn('Belege löschen:', e);
-          return null;
-        })
-      : Promise.resolve(null);
+    var belege = trennen.then(function () {
+      return zustand.belege
+        ? zustand.belege.aufraeumen([]).catch(function (e) {
+            if (window.console) console.warn('Belege löschen:', e);
+            return null;
+          })
+        : null;
+    });
 
     return belege
       .then(function () { return zustand.speicher.loeschen(NAME); })
@@ -558,6 +590,41 @@
    * wirklich geladen wurde – auf einem beschädigten wäre sie ein
    * Datenverlust statt einer Aufräumaktion.
    */
+  /**
+   * Erreicht eine Löschung jetzt auch Drive?
+   *
+   * Sie muss es, sonst hält sie nicht. Beim nächsten Abgleich
+   * führt sync.js beide Seiten zusammen, und ein Gerät, das nur
+   * noch in Drive steht, bleibt dabei erhalten – es kommt also
+   * zurück. Einen Vermerk "das war Absicht" gibt es nicht.
+   *
+   * Besonders still ist der Fall, in dem hier gar kein Gerät mehr
+   * steht: Dann gewinnt Drive ohne Rückfrage. Das ist Absicht und
+   * hat einen Preis gehabt – die Frage mit der leeren Seite als
+   * Wahl kostete am 21.12.2026 sieben erfasste Geräte. Richtig
+   * bleibt sie trotzdem, also muss die Warnung vor dem Löschen
+   * stehen und nicht die Frage danach.
+   *
+   * Rückgabe: null, wenn die Löschung ankommt oder Drive hier
+   * keine Rolle spielt, sonst 'abgeschaltet' | 'anmeldung' |
+   * 'fehler'.
+   */
+  function loeschHindernis() {
+    var dr = zustand.drive, sy = zustand.sync;
+    if (!dr || !sy || !sy.zustand) return null;
+
+    /* Wer nie verbunden war, hat dort auch nichts liegen. Eine
+       Warnung über Drive wäre dann nur Lärm. */
+    var st = dr.status ? dr.status() : null;
+    if (!st || (!st.verbunden && !st.konto)) return null;
+
+    var l = sy.zustand();
+    if (l.anmeldungFehlt) return 'anmeldung';
+    if (l.drive === 'fehler') return 'fehler';
+    if (l.drive === 'abgeschaltet') return 'abgeschaltet';
+    return null;
+  }
+
   function belegeAufraeumen() {
     var nichts = { entfernt: 0, bytes: 0 };
     if (!zustand.belege || !window.BelegeDrive) return Promise.resolve(nichts);
@@ -603,6 +670,7 @@
     starten: starten,
     belegeAbgleichen: belegeAbgleichen,
     belegeAufraeumen: belegeAufraeumen,
+    loeschHindernis: loeschHindernis,
     plattform: plattform,
     nachUebernahme: nachUebernahme,
     ersetzen: ersetzen,
