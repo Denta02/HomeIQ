@@ -730,6 +730,55 @@ function bau(opts){
 }
 
 {
+  /* Der Verlust vom 25.12.2026, als Test.
+     In Drive lag die Hülle von `laden` – gültiges JSON, aber kein
+     Datenstand. Für `istLeer` sah sie aus wie "null Geräte", also
+     fanden eine frische App und Drive zwei leere Seiten; die neuere
+     gewann, und das war die frische App. Sieben Geräte wurden damit
+     überschrieben. Niemals wieder. */
+  const dr = driveAttrappe({ stand: {
+    daten: { schemaVersion: 2, geaendert: '2026-12-25T19:35:00.000Z',
+             objekte: [{ id: 'o1', name: 'Mein Zuhause',
+                         geraete: [{ id: 'g1' }, { id: 'g2' }] }] },
+    gefunden: true, migriert: false, defekt: false, fehler: null
+  } });
+  const { sy } = bau({ drive: dr });
+  const frisch = { schemaVersion: 2, geaendert: '2026-12-25T20:37:00.000Z',
+                   objekte: [{ id: 'neu', name: 'Mein Zuhause', geraete: [] }] };
+  const r = await sy.beimStart(frisch);
+  p('nichts übernommen', r.quelle, 'nur lokal (Drive unlesbar)');
+  p('nichts hochgeladen', dr.schreibVersuche, 0);
+  p('die fremde Datei steht noch', !!dr.stand.daten, true);
+  p('mit ihren Geräten', dr.stand.daten.objekte[0].geraete.length, 2);
+  p('und es steht dran, wo nachzusehen ist',
+    /Versionen verwalten/.test(sy.zustand().letzterFehler), true);
+}
+
+{
+  /* Derselbe Schutz, wenn jemand den Abgleich einschaltet. */
+  const dr = driveAttrappe({ stand: { irgendwas: 'kein Datenstand' } });
+  const { sy } = bau({ drive: dr });
+  const r = await sy.einschalten({ schemaVersion: 2, geaendert: '2026-12-25T20:00:00.000Z',
+                               objekte: [{ id: 'o', name: 'Haus', geraete: [{ id: 'g' }] }] });
+  p('keine Wahl, sondern Halt', r.entscheidungNoetig, false);
+  p('mit Begründung', /nicht lesen kann/.test(r.fehler), true);
+  p('nichts überschrieben', dr.schreibVersuche, 0);
+}
+
+{
+  /* Ein alter Stand aus Schema 1 ist lesbar, nur alt – der darf
+     nicht in denselben Topf. */
+  const dr = driveAttrappe({ stand: {
+    name: 'Mein Zuhause', geaendert: '2026-12-25T19:00:00.000Z',
+    geraete: [{ id: 'g1' }]
+  } });
+  const { sy } = bau({ drive: dr });
+  const r = await sy.beimStart({ schemaVersion: 2, geaendert: '2026-12-25T18:00:00.000Z',
+                                 objekte: [] });
+  p('Schema 1 gilt als lesbar', r.quelle !== 'nur lokal (Drive unlesbar)', true);
+}
+
+{
   /* Ein echter Ausfall bleibt einer. */
   const dr = driveAttrappe();
   dr.laden = () => Promise.reject(new Error('Netz weg'));

@@ -271,6 +271,21 @@ function erzeugeSync(optionen) {
         }
 
         var fern = ergebnis.fern;
+
+        /* Derselbe Schutz beim Start. Ohne ihn führt die nächste
+           Änderung den unlesbaren Stand mit dem hiesigen zusammen
+           und lädt das Ergebnis hoch – die fremde Datei wäre dann
+           endgültig weg. */
+        if (fern && !brauchbarerFern(fern)) {
+          lage.drive = 'fehler';
+          lage.letzterFehler = FERN_UNLESBAR;
+          melden();
+          return {
+            daten: lokal, quelle: 'nur lokal (Drive unlesbar)', konflikte: [],
+            defekt: lokalErgebnis.defekt, offenerVermerk: vermerk.offen
+          };
+        }
+
         var z = zusammenfuehren(lokal, fern);
 
         if (vermerk.offen && lokal) {
@@ -601,6 +616,17 @@ function erzeugeSync(optionen) {
           ' Der Abgleich bleibt abgeschaltet.' };
       }
 
+      /* Unlesbares aus Drive ist kein leeres Drive. Hier wird
+         angehalten, nicht geraten: Weder wird übernommen noch
+         überschrieben, und der Mensch erfährt, wo er nachsehen
+         muss. */
+      if (fern && !brauchbarerFern(fern)) {
+        lage.drive = 'fehler';
+        lage.letzterFehler = FERN_UNLESBAR;
+        melden();
+        return { entscheidungNoetig: false, fehler: FERN_UNLESBAR };
+      }
+
       offeneWahl = { lokal: lokal, fern: fern };
 
       /* Kein Konflikt, wenn eine Seite leer ist oder beide gleich alt. */
@@ -870,6 +896,36 @@ function erzeugeSync(optionen) {
    * – diese Hülle kommt aus `speicher.laden`, und sie hat hier
    * nichts zu suchen.
    */
+  /**
+   * Ist das, was aus Drive kam, überhaupt ein Datenstand?
+   *
+   * Hier hing am 25.12.2026 ein Datenverlust. In Drive lag eine
+   * Datei, die HomeIQ nicht lesen konnte – gültiges JSON, aber ohne
+   * `objekte`, weil eine ältere Fassung die Hülle von `laden`
+   * hochgeladen hatte. Für `istLeer` sah das aus wie "null Geräte".
+   * Eine frisch installierte App fand also zwei leere Seiten, nahm
+   * die neuere – ihre eigene – und lud sie hoch. Sieben Geräte
+   * waren damit in Drive überschrieben.
+   *
+   * "Ich kann es nicht lesen" ist nicht dasselbe wie "da ist
+   * nichts". Das Erste verlangt Vorsicht, das Zweite erlaubt
+   * Überschreiben. Diese Unterscheidung hat gefehlt.
+   */
+  function brauchbarerFern(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
+    /* `objekte` ist Schema 2, `geraete` war Schema 1 – ein alter
+       Stand aus Drive ist lesbar, nur eben alt; dafür gibt es die
+       Migration. Unlesbar ist, was weder das eine noch das andere
+       hat: Dann hat jemand etwas anderes in diese Datei geschrieben
+       als einen Datenstand. */
+    return Array.isArray(x.objekte) || Array.isArray(x.geraete);
+  }
+
+  var FERN_UNLESBAR = 'In Drive liegt eine Datei, die HomeIQ nicht lesen kann. '
+    + 'Zum Schutz deiner Daten wird von hier nichts hochgeladen und nichts '
+    + 'übernommen. Sieh in Drive unter HomeIQ/Daten nach – über "Versionen '
+    + 'verwalten" lässt sich eine frühere Fassung zurückholen.';
+
   function istHuelle(x) {
     return !!x && typeof x === 'object' && !Array.isArray(x)
       && Object.prototype.hasOwnProperty.call(x, 'daten')
