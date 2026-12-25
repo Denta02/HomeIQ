@@ -231,10 +231,70 @@ function abgleichen(o) {
     });
 }
 
+/**
+ * Holt einen einzelnen Beleg bei Bedarf aus Drive nach.
+ *
+ * Der Abgleich zieht beim Start alles nach, was fehlt. Nur dauert
+ * das: Ein Handbuch mit 8 MB geht nicht in einem Wimpernschlag über
+ * die Brücke, und wer in dieser Zeit auf einen Beleg tippt, bekam
+ * "Die Datei zu diesem Beleg ist nicht auffindbar. Sie wurde
+ * eventuell auf einem anderen Gerät aufgenommen." Beides war falsch:
+ * Die Datei liegt in Drive, und aufgenommen wurde sie hier.
+ *
+ * Auf einem frisch eingerichteten Gerät ist das der Normalfall, kein
+ * Sonderfall - dort liegt zuerst gar kein Beleg lokal.
+ *
+ * Die Kennung der Drive-Datei steht im Datensatz (`driveFileId`), der
+ * Abgleich schreibt sie bei jedem Hoch- und Runterladen hinein. Sie
+ * ist damit die zweite, unabhängige Zuordnung neben der privaten
+ * Eigenschaft an der Datei selbst.
+ *
+ * Rückgabe: { erfolg, eintrag, grund, fehler }
+ * `grund` benennt, warum es nicht ging, damit die Oberfläche etwas
+ * Wahres sagen kann statt etwas Beruhigendes.
+ */
+function nachladen(o) {
+  var belege = o && o.belege;
+  var drive = o && o.drive;
+  var dok = o && o.dokument;
+
+  function nein(grund, fehler) {
+    return Promise.resolve({ erfolg: false, eintrag: null,
+      grund: grund, fehler: fehler || null });
+  }
+
+  if (!belege || !drive || !dok || !dok.id) return nein('nichtsAnzufordern');
+  if (typeof drive.belegHolen !== 'function') return nein('keinDrive');
+
+  var st = drive.status ? drive.status() : null;
+  if (!st || !st.angemeldet) return nein('nichtAngemeldet');
+  if (!dok.driveFileId) return nein('keineKennung');
+
+  return Promise.resolve(drive.belegHolen(dok.driveFileId))
+    .then(function (inhalt) {
+      if (!inhalt) return nein('nichtInDrive');
+      return belege.ablegen(dok.id, inhalt, {
+        dateiname: dok.dateiname, mime: dok.mime,
+        groesseBytes: dok.groesseBytes
+      }).then(function (a) {
+        if (a && a.erfolg === false) return nein('speicher', a.fehler);
+        return belege.holen(dok.id).then(function (e) {
+          if (!e || !e.inhalt) return nein('speicher');
+          return { erfolg: true, eintrag: e, grund: null, fehler: null };
+        });
+      });
+    })
+    .catch(function (e) {
+      return { erfolg: false, eintrag: null, grund: 'fehler',
+        fehler: (e && e.message) ? e.message : String(e) };
+    });
+}
+
 var BelegeDrive = {
   dokumenteAus: dokumenteAus,
   plan: plan,
-  abgleichen: abgleichen
+  abgleichen: abgleichen,
+  nachladen: nachladen
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = BelegeDrive;

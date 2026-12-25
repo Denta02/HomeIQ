@@ -1898,11 +1898,53 @@
     var belege = window.App.zustand.belege;
     if (!belege) return;
     belege.holen(id).then(function (e) {
-      if (!e || !e.inhalt) {
-        belegMeldung = { art: 'fehler',
-          text: 'Die Datei zu diesem Beleg ist nicht auffindbar. Sie wurde eventuell auf einem anderen Gerät aufgenommen.' };
-        zeichnen(); return;
-      }
+      if (e && e.inhalt) return zeigen(e);
+      /* Nicht hier, aber vielleicht in Drive: Dann wird geholt,
+         nicht weggeschickt. Auf einem frisch eingerichteten Gerät
+         ist das der Normalfall. */
+      return nachladenUndZeigen(id);
+    });
+  }
+
+  /** Meldungstexte zu den Gründen aus BelegeDrive.nachladen. */
+  function nachladeText(r) {
+    if (r.grund === 'nichtAngemeldet') {
+      return 'Die Datei liegt nicht auf diesem Gerät. Zum Nachladen aus Drive anmelden.';
+    }
+    if (r.grund === 'keineKennung' || r.grund === 'nichtInDrive') {
+      return 'Die Datei zu diesem Beleg ist nicht auffindbar. Sie wurde eventuell auf einem anderen Gerät aufgenommen.';
+    }
+    if (r.grund === 'speicher') {
+      return 'Beleg geholt, aber nicht zu speichern.' + (r.fehler ? ' ' + r.fehler : '');
+    }
+    if (r.grund === 'fehler') {
+      return 'Beleg lässt sich nicht aus Drive holen: ' + (r.fehler || 'unbekannter Grund');
+    }
+    return 'Die Datei zu diesem Beleg ist nicht auffindbar.';
+  }
+
+  function nachladenUndZeigen(id) {
+    var dok = (geraet.dokumente || []).filter(function (d) { return d.id === id; })[0];
+    if (!window.BelegeDrive || !window.BelegeDrive.nachladen || !dok) {
+      belegMeldung = { art: 'fehler', text: nachladeText({ grund: 'keineKennung' }) };
+      zeichnen(); return Promise.resolve();
+    }
+
+    belegMeldung = { art: 'hinweis', text: 'Beleg wird aus Drive geholt …' };
+    zeichnen();
+
+    return window.BelegeDrive.nachladen({
+      belege: window.App.zustand.belege,
+      drive: window.App.zustand.drive,
+      dokument: dok
+    }).then(function (r) {
+      if (r.erfolg) { belegMeldung = null; return zeigen(r.eintrag); }
+      belegMeldung = { art: 'fehler', text: nachladeText(r) };
+      zeichnen();
+    });
+  }
+
+  function zeigen(e) {
       /* In der App geht kein window.open: Eine WebView hat kein
          zweites Fenster, in dem ein PDF erscheinen könnte, und
          eine blob:-Adresse kann sie an keine andere App
@@ -1930,7 +1972,6 @@
         belegMeldung = { art: 'fehler', text: 'Öffnen fehlgeschlagen: ' + f.message };
         zeichnen();
       }
-    });
   }
 
   function belegEntfernen(id) {
