@@ -70,6 +70,68 @@
 
 var VORGABE_TIMEOUT_MS = 30000;
 
+/* Antworten, bei denen nur zählt, dass es geklappt hat. */
+var JA_ODER_NEIN = {
+  sichern: true, anmelden: true, abmelden: true,
+  jetztSichern: true, belegEntfernen: true
+};
+
+/* Antworten, die Text sind und kein JSON. */
+var ALS_TEXT = { belegSichern: true, tokenHolen: true };
+
+/**
+ * Macht aus dem, was Android schickt, wieder eine Datei.
+ *
+ * Über die Brücke geht nur Text, Belege sind aber Bilder und PDFs.
+ * Android schickt sie darum als Daten-URI – die trägt den Typ gleich
+ * mit, sodass hier nichts geraten werden muss. Ohne richtigen Typ
+ * zeigt der Betrachter später ein leeres Blatt.
+ */
+function alsDatei(text) {
+  var trenn = text.indexOf(',');
+  var kopf = trenn >= 0 ? text.slice(0, trenn) : '';
+  if (kopf.indexOf('base64') === -1) {
+    throw new Error('Erwartet wurde eine Daten-URI mit base64.');
+  }
+  var mime = kopf.slice(5, kopf.indexOf(';'));
+  var roh = atob(text.slice(trenn + 1));
+  var bytes = new Uint8Array(roh.length);
+  for (var i = 0; i < roh.length; i++) bytes[i] = roh.charCodeAt(i);
+  return new Blob([bytes], { type: mime || 'application/octet-stream' });
+}
+
+/**
+ * Und zurück: eine Datei als base64, ohne den Kopf.
+ *
+ * FileReader statt eigener Schleife, weil der die Umwandlung im
+ * Browser selbst erledigt – bei einem 8-MB-Handbuch ist das der
+ * Unterschied zwischen einem Augenblick und einer hängenden Seite.
+ */
+function alsBase64(inhalt) {
+  return new Promise(function (aufloesen, ablehnen) {
+    if (typeof inhalt === 'string') { aufloesen(btoa(inhalt)); return; }
+
+    /* Ohne FileReader (Testlauf, alte Umgebung) der langsamere Weg.
+       Er kommt zum selben Ergebnis und hält die Umwandlung prüfbar. */
+    if (typeof FileReader === 'undefined') {
+      inhalt.arrayBuffer().then(function (puffer) {
+        var bytes = new Uint8Array(puffer), teile = '';
+        for (var i = 0; i < bytes.length; i++) teile += String.fromCharCode(bytes[i]);
+        aufloesen(btoa(teile));
+      }, function () { ablehnen(new Error('Beleg ließ sich nicht lesen.')); });
+      return;
+    }
+
+    var leser = new FileReader();
+    leser.onerror = function () { ablehnen(new Error('Beleg ließ sich nicht lesen.')); };
+    leser.onload = function () {
+      var t = String(leser.result || '');
+      aufloesen(t.slice(t.indexOf(',') + 1));
+    };
+    leser.readAsDataURL(inhalt);
+  });
+}
+
 function erzeugeDrive(optionen) {
   var o = optionen || {};
   var bruecke = o.bruecke || null;
@@ -140,8 +202,28 @@ function erzeugeDrive(optionen) {
       return true;
     }
 
-    if (eintrag.art === 'sichern' || eintrag.art === 'anmelden') {
+    /* Nicht jede Antwort ist JSON. Ein Beleg kommt als Datei zurück,
+       eine Kennung als nackte Zeichenkette, ein Token als Text – wer
+       das alles durch JSON.parse schickt, scheitert an genau den
+       Antworten, die in Ordnung sind. */
+    if (JA_ODER_NEIN[eintrag.art]) {
       eintrag.aufloesen(true);
+      return true;
+    }
+
+    if (ALS_TEXT[eintrag.art]) {
+      eintrag.aufloesen(inhalt === null || inhalt === undefined || inhalt === ''
+        ? null : String(inhalt));
+      return true;
+    }
+
+    if (eintrag.art === 'belegHolen') {
+      if (!inhalt) { eintrag.aufloesen(null); return true; }
+      try {
+        eintrag.aufloesen(alsDatei(String(inhalt)));
+      } catch (e) {
+        eintrag.ablehnen(new Error('Beleg aus Drive war unlesbar: ' + e.message));
+      }
       return true;
     }
 
@@ -276,6 +358,49 @@ function erzeugeDrive(optionen) {
         var s = w && w.sessionStorage;
         return (s && s.getItem('homeiq_token')) || null;
       } catch (e) { return null; }
+    },
+
+    /* Die Belege. Der Vertrag im Kopf dieser Datei nennt sie seit
+       jeher, angeboten wurden sie bisher nicht – im WebView blieb
+       `plattform().belege` damit falsch, und kein Beleg ging je nach
+       Drive. Fehlen sie der Brücke, fehlen sie auch hier, und die
+       Oberfläche sagt es, statt es zu versuchen. */
+    belegListe: !kann('driveBelegListe') ? undefined : function () {
+      return anfrage('belegListe', function (kennung) {
+        bruecke.driveBelegListe(kennung);
+      }).then(function (liste) { return liste || []; });
+    },
+
+    belegSichern: function (belegId, inhalt, angaben) {
+      if (!kann('driveBelegSichern')) {
+        return Promise.reject(new Error('Diese App-Version kann keine Belege sichern.'));
+      }
+      var a = angaben || {};
+      var mime = a.mime || (inhalt && inhalt.type) || 'application/octet-stream';
+      var name = a.dateiname || String(belegId);
+      return alsBase64(inhalt).then(function (base64) {
+        return anfrage('belegSichern', function (kennung) {
+          bruecke.driveBelegSichern(kennung, String(belegId), base64, mime, name);
+        });
+      });
+    },
+
+    belegHolen: function (driveId) {
+      if (!kann('driveBelegHolen')) {
+        return Promise.reject(new Error('Diese App-Version kann keine Belege holen.'));
+      }
+      return anfrage('belegHolen', function (kennung) {
+        bruecke.driveBelegHolen(kennung, String(driveId));
+      });
+    },
+
+    belegEntfernen: function (driveId) {
+      if (!kann('driveBelegEntfernen')) {
+        return Promise.reject(new Error('Diese App-Version kann keine Belege entfernen.'));
+      }
+      return anfrage('belegEntfernen', function (kennung) {
+        bruecke.driveBelegEntfernen(kennung, String(driveId));
+      });
     },
 
     tokenHolen: function () {

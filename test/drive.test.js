@@ -212,6 +212,90 @@ function bruecke(opts){
     });
 }
 
+/* ---------- Belege über die Brücke ---------- */
+
+{
+  /* Der Vertrag im Kopf von drive.js nannte die vier Beleg-Methoden
+     seit jeher, angeboten wurden sie nicht. Im WebView blieb
+     plattform().belege damit falsch und kein Beleg ging nach Drive. */
+  const rufe = [];
+  const bruecke = {
+    driveLaden(k) {}, driveSichern(k, t) {},
+    driveStatus() { return JSON.stringify({ angemeldet: true }); },
+    driveAnmelden(k) {},
+    driveBelegListe(k) { rufe.push(['liste', k]); },
+    driveBelegSichern(k, id, b64, mime, name) { rufe.push(['sichern', k, id, b64, mime, name]); },
+    driveBelegHolen(k, driveId) { rufe.push(['holen', k, driveId]); },
+    driveBelegEntfernen(k, driveId) { rufe.push(['weg', k, driveId]); }
+  };
+  const a = DA.erzeuge({ bruecke: bruecke });
+
+  p('bietet die Liste an', typeof a.belegListe, 'function');
+  p('bietet Sichern an', typeof a.belegSichern, 'function');
+
+  const liste = a.belegListe();
+  a.antwort(rufe[0][1], JSON.stringify([
+    { driveId: 'd1', beleg: 'b1', name: 'Rechnung.pdf', groesseBytes: 120 }]), null);
+  await liste.then((l) => {
+    p('Liste kommt an', l.length, 1);
+    p('mit der Drive-Kennung', l[0].driveId, 'd1');
+  }, (e) => p('Liste kommt an', 'abgelehnt: ' + e.message, 1));
+
+  /* Kennung kommt als nackter Text zurueck, nicht als JSON - genau
+     daran waere der alte Antwortweg gescheitert. */
+  rufe.length = 0;
+  const hoch = a.belegSichern('b7', 'PDF-Inhalt', { mime: 'application/pdf', dateiname: 'Heizung.pdf' });
+  await new Promise((f) => setTimeout(f, 0));   // alsBase64 ist ein Promise
+  p('Bruecke bekam den Beleg', rufe[0][0], 'sichern');
+  p('mit der Belegkennung', rufe[0][2], 'b7');
+  p('als base64', rufe[0][3], Buffer.from('PDF-Inhalt').toString('base64'));
+  p('mit dem Typ', rufe[0][4], 'application/pdf');
+  p('und dem Namen', rufe[0][5], 'Heizung.pdf');
+  a.antwort(rufe[0][1], 'drive-id-99', null);
+  await hoch.then((id) => p('Drive-Kennung kommt zurueck', id, 'drive-id-99'),
+    (e) => p('Drive-Kennung kommt zurueck', 'abgelehnt: ' + e.message, 'drive-id-99'));
+
+  /* Und zurueck: aus der Daten-URI wird wieder eine Datei mit Typ. */
+  rufe.length = 0;
+  const runter = a.belegHolen('d1');
+  p('Brücke bekam die Drive-Kennung', rufe[0][2], 'd1');
+  a.antwort(rufe[0][1], 'data:application/pdf;base64,' + Buffer.from('Hallo').toString('base64'), null);
+  await runter.then(async (datei) => {
+    p('kommt als Datei', typeof datei.arrayBuffer, 'function');
+    p('mit dem richtigen Typ', datei.type, 'application/pdf');
+    p('und dem Inhalt', Buffer.from(await datei.arrayBuffer()).toString(), 'Hallo');
+  }, (e) => p('kommt als Datei', 'abgelehnt: ' + e.message, 'function'));
+
+  /* Eine kaputte Antwort darf nicht als leerer Beleg durchgehen:
+     sonst gilt die Datei als verschwunden und wird neu hochgeladen. */
+  rufe.length = 0;
+  const kaputt = a.belegHolen('d2');
+  a.antwort(rufe[0][1], 'das ist keine Daten-URI', null);
+  await kaputt.then(() => p('kaputte Antwort faellt auf', 'durchgelassen', 'abgelehnt'),
+    (e) => p('kaputte Antwort faellt auf', /unlesbar/.test(e.message), true));
+
+  rufe.length = 0;
+  const weg = a.belegEntfernen('d1');
+  a.antwort(rufe[0][1], null, null);
+  await weg.then(() => p('Entfernen meldet Erfolg', true, true),
+    () => p('Entfernen meldet Erfolg', 'abgelehnt', true));
+}
+
+{
+  /* Aeltere App auf demselben Server: Die Oberfläche fragt, statt
+     an einem Knopf zu scheitern, den die Bruecke nicht kennt. */
+  const alt = {
+    driveLaden(k) {}, driveSichern(k, t) {},
+    driveStatus() { return JSON.stringify({ angemeldet: true }); },
+    driveAnmelden(k) {}
+  };
+  const b = DA.erzeuge({ bruecke: alt });
+  p('ohne Bruecke keine Liste', !!b.belegListe, false);
+  await b.belegSichern('b1', 'x', {}).then(
+    () => p('und kein stilles Sichern', 'durchgelassen', 'abgelehnt'),
+    (e) => p('und kein stilles Sichern', /keine Belege sichern/.test(e.message), true));
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();
