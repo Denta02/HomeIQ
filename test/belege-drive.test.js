@@ -140,12 +140,53 @@ function standMit(dokumente) {
 }
 
 {
-  /* Gerät gelöscht: die Drive-Datei kommt in den Papierkorb. */
-  const stand = standMit([]);
-  const dr = driveAttrappe([{ driveId: 'dr-alt', beleg: 'weg' }]);
-  const e = await BD.abgleichen({ belege: speicher([]), drive: dr, stand: stand });
+  /* Gerät gelöscht: die verwaiste Drive-Datei kommt in den
+     Papierkorb - aber nur, solange der Stand ueberhaupt noch
+     Dokumente kennt. */
+  const stand = standMit([{ id: 'a', driveFileId: 'dr-a' }]);
+  const dr = driveAttrappe([
+    { driveId: 'dr-a', beleg: 'a' },
+    { driveId: 'dr-alt', beleg: 'weg' }
+  ]);
+  const e = await BD.abgleichen({
+    belege: speicher([{ id: 'a', inhalt: 'x' }]), drive: dr, stand: stand });
   p('in den Papierkorb gelegt', dr._tat.weg, ['dr-alt']);
   p('gezählt', e.entfernt, 1);
+}
+
+{
+  /* Die Bremse, die am 25.12.2026 gefehlt hat.
+
+     Eine frisch installierte App hatte sich angemeldet, ihr Stand
+     war noch leer - und dieser Abgleich fand in Drive acht
+     Dateien, zu denen es kein Dokument gab. Also warf er sie weg,
+     eine pro Sekunde.
+
+     Kennt der Stand kein einziges Dokument, wird in Drive nichts
+     geloescht: Dann ist nicht zu unterscheiden, ob dort wirklich
+     nichts mehr gebraucht wird oder ob der Stand nur noch nicht da
+     ist. Von zwei moeglichen Irrtuemern ist "eine Datei zu viel
+     behalten" der harmlose. */
+  const stand = standMit([]);
+  const dr = driveAttrappe([
+    { driveId: 'dr-1', beleg: 'a' },
+    { driveId: 'dr-2', beleg: 'b' }
+  ]);
+  const e = await BD.abgleichen({ belege: speicher([]), drive: dr, stand: stand });
+  p('ohne Dokumente wird nichts geloescht', dr._tat.weg, []);
+  p('nichts entfernt', e.entfernt, 0);
+  p('aber benannt', e.nichtGeloescht, 2);
+
+  /* Und sobald wieder ein Dokument da ist, wird aufgeraeumt. */
+  const stand2 = standMit([{ id: 'a', driveFileId: 'dr-1' }]);
+  const dr2 = driveAttrappe([
+    { driveId: 'dr-1', beleg: 'a' },
+    { driveId: 'dr-2', beleg: 'b' }
+  ]);
+  const e2 = await BD.abgleichen({
+    belege: speicher([{ id: 'a', inhalt: 'x' }]), drive: dr2, stand: stand2 });
+  p('spaeter doch', dr2._tat.weg, ['dr-2']);
+  p('und dann gezaehlt', e2.entfernt, 1);
 }
 
 {

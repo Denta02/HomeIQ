@@ -536,6 +536,38 @@ function fenster(lager) {
     p('ohne Bruecke klaglos', geworfen, null);
   }
 
+  /* ---------- Kein Belegabgleich auf einem leeren Stand ---------- */
+
+  {
+    /* Die erste Bremse, vor dem Weg nach Drive. Am 25.12.2026 hat
+       sich eine frisch installierte App angemeldet und den
+       Belegabgleich gestartet, waehrend ihr Stand noch leer war -
+       acht Belege landeten im Papierkorb. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    let gefragt = 0;
+    z.driveArt = 'android';
+    z.drive = {
+      status: () => ({ angemeldet: true }),
+      belegListe: () => { gefragt++; return Promise.resolve([]); }
+    };
+
+    z.objekt.geraete = [];
+    const r = await w.App.belegeAbgleichen();
+    p('leerer Stand: gar nicht erst anfangen', gefragt, 0);
+    p('und nichts entfernt', r.entfernt, 0);
+
+    z.defekt = true;
+    z.objekt.geraete = [{ id: 'g1', name: 'TV', dokumente: [] }];
+    await w.App.belegeAbgleichen();
+    p('beschaedigter Stand auch nicht', gefragt, 0);
+    z.defekt = false;
+
+    /* Mit Geraeten laeuft er wieder. */
+    await w.App.belegeAbgleichen();
+    p('mit Geraeten laeuft er', gefragt, 1);
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();

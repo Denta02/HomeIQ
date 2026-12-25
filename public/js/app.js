@@ -687,13 +687,33 @@
   }
 
   function belegeAbgleichen() {
-    var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [], fehler: [] };
+    var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [],
+      fehler: [], nichtGeloescht: 0 };
     if (!window.BelegeDrive) return Promise.resolve(leer);
     if (!zustand.belege || !zustand.drive || !zustand.bestand) return Promise.resolve(leer);
     if (!plattform().belege) return Promise.resolve(leer);
 
     var st = zustand.drive.status && zustand.drive.status();
     if (!st || !st.angemeldet) return Promise.resolve(leer);
+
+    /* Nicht auf einem Stand arbeiten, der nicht gilt.
+       -------------------------------------------------------------
+       Der Belegabgleich räumt in Drive auf, und wer aufräumt, muss
+       wissen, was gebraucht wird. Ein beschädigter Stand weiß das
+       nicht, und ein Stand ohne ein einziges Gerät auch nicht – auf
+       einem frisch eingerichteten Telefon steht er nur noch nicht
+       zur Verfügung.
+
+       Genau daran sind am 25.12.2026 acht Belege in den Papierkorb
+       gewandert: angemeldet, Abgleich gestartet, lokaler Stand noch
+       leer. Die zweite Bremse sitzt in belege-drive.js; diese hier
+       spart den Weg dorthin. */
+    if (zustand.defekt) return Promise.resolve(leer);
+    if (!window.Sync || !window.Sync.erzeuge) return Promise.resolve(leer);
+    if (zustand.sync && zustand.sync.istLeer
+        && zustand.sync.istLeer(zustand.bestand)) {
+      return Promise.resolve(leer);
+    }
 
     return window.BelegeDrive.abgleichen({
       belege: zustand.belege,
