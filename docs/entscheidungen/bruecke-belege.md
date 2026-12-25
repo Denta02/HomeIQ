@@ -36,3 +36,16 @@ Adapter: `belegListe` ist dann gar nicht da, und die anderen drei
 scheitern mit einer Begruendung, die man anzeigen kann. Eine
 aeltere App auf demselben Server darf nicht an einem Knopf
 scheitern, den sie nicht bedienen kann.
+
+## Gründe, die mehr sind als ein Fehlertext
+
+`sync.js` fragt `e.grund === 'neuer'` ab und zeigt dann "wartet"
+statt Rot: Es ist nichts kaputt, es ist etwas verhindert worden.
+Über die Brücke kam bisher nur Text, also wurde auf Android aus
+einer verhinderten Überschreibung eine rote Meldung.
+
+Android stellt den Grund dem Text voran - "neuer: In Drive liegt
+ein neuerer Stand." Der Adapter kennt vier (neuer, berechtigung,
+netz, speicher) und schneidet den Vorsatz ab. Ein gewöhnlicher
+Text bleibt gewöhnlich, auch einer mit Doppelpunkt: Nur die vier
+bekannten Wörter zählen als Grund.

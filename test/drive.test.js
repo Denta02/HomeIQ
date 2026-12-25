@@ -296,6 +296,43 @@ function bruecke(opts){
     (e) => p('und kein stilles Sichern', /keine Belege sichern/.test(e.message), true));
 }
 
+/* ---------- Gruende, die mehr sind als ein Fehlertext ---------- */
+
+{
+  const rufe = [];
+  const bruecke = {
+    driveLaden(k) { rufe.push(k); }, driveSichern(k, t) { rufe.push(k); },
+    driveStatus() { return '{}'; }, driveAnmelden(k) {}
+  };
+  const a = DA.erzeuge({ bruecke: bruecke });
+
+  /* sync.js zeigt bei grund 'neuer' "wartet" statt Rot. Ohne den
+     Grund wurde auf Android aus einer verhinderten Ueberschreibung
+     eine rote Meldung - nichts war kaputt, etwas war verhindert. */
+  const eins = a.sichern({ objekte: [] });
+  a.antwort(rufe[0], null, 'neuer: In Drive liegt ein neuerer Stand. Nicht ueberschrieben.');
+  await eins.then(() => p('neuer faellt auf', 'durchgelassen', 'abgelehnt'), (e) => {
+    p('Grund kommt an', e.grund, 'neuer');
+    p('Text ohne Vorsatz', /^In Drive/.test(e.message), true);
+  });
+
+  rufe.length = 0;
+  const zwei = a.laden();
+  a.antwort(rufe[0], null, 'berechtigung: Zugriff auf Drive fehlt.');
+  await zwei.then(() => p('berechtigung faellt auf', 'durchgelassen', 'abgelehnt'),
+    (e) => p('auch die Berechtigung', e.grund, 'berechtigung'));
+
+  /* Ein gewoehnlicher Text bleibt ein gewoehnlicher Text - auch
+     einer mit Doppelpunkt. */
+  rufe.length = 0;
+  const drei = a.laden();
+  a.antwort(rufe[0], null, 'Fehler 500: Drive antwortet nicht');
+  await drei.then(() => p('Text faellt auf', 'durchgelassen', 'abgelehnt'), (e) => {
+    p('ohne erfundenen Grund', e.grund, undefined);
+    p('und ungekuerzt', e.message, 'Fehler 500: Drive antwortet nicht');
+  });
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

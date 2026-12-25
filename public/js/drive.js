@@ -79,6 +79,27 @@ var JA_ODER_NEIN = {
 /* Antworten, die Text sind und kein JSON. */
 var ALS_TEXT = { belegSichern: true, tokenHolen: true };
 
+/* Gründe, die mehr sind als ein Fehlertext. Android stellt sie dem
+   Text voran: "neuer: In Drive liegt ein neuerer Stand." */
+var GRUENDE = { neuer: true, berechtigung: true, netz: true, speicher: true };
+
+/**
+ * Baut den Fehler, den sync.js auswerten kann.
+ *
+ * "In Drive liegt etwas Neueres, ich habe nicht überschrieben" ist
+ * kein Fehler, sondern die Vorsicht, die wir wollen – sync.js zeigt
+ * dafür "wartet" statt Rot, aber nur, wenn `grund` gesetzt ist. Über
+ * die Brücke kam bisher nur Text, also wurde auf Android aus einer
+ * verhinderten Überschreibung eine rote Meldung.
+ */
+function alsFehler(text) {
+  var doppel = text.indexOf(':');
+  var kopf = doppel > 0 ? text.slice(0, doppel) : '';
+  var e = new Error(doppel > 0 && GRUENDE[kopf] ? text.slice(doppel + 1).trim() : text);
+  if (GRUENDE[kopf]) e.grund = kopf;
+  return e;
+}
+
 /**
  * Macht aus dem, was Android schickt, wieder eine Datei.
  *
@@ -198,7 +219,7 @@ function erzeugeDrive(optionen) {
     delete offen[kennung];
 
     if (fehler) {
-      eintrag.ablehnen(new Error(String(fehler)));
+      eintrag.ablehnen(alsFehler(String(fehler)));
       return true;
     }
 
