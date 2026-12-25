@@ -81,7 +81,8 @@ var ALS_TEXT = { belegSichern: true, tokenHolen: true };
 
 /* Gründe, die mehr sind als ein Fehlertext. Android stellt sie dem
    Text voran: "neuer: In Drive liegt ein neuerer Stand." */
-var GRUENDE = { neuer: true, berechtigung: true, netz: true, speicher: true };
+var GRUENDE = { neuer: true, berechtigung: true, netz: true, speicher: true,
+  anmeldung: true };
 
 /**
  * Baut den Fehler, den sync.js auswerten kann.
@@ -97,6 +98,15 @@ function alsFehler(text) {
   var kopf = doppel > 0 ? text.slice(0, doppel) : '';
   var e = new Error(doppel > 0 && GRUENDE[kopf] ? text.slice(doppel + 1).trim() : text);
   if (GRUENDE[kopf]) e.grund = kopf;
+
+  /* "Niemand ist angemeldet" ist kein Fehler, sondern ein
+     Zustand – und einer, den ein Klick behebt. sync.js kennt dafür
+     `nichtAngemeldet` und zeigt dann die Anmeldezeile statt eines
+     roten Kastens. Der Webadapter setzt das seit jeher; über die
+     Brücke kam es nicht an, und so begrüßte eine frisch
+     installierte App ihren Besitzer mit "Drive beim Start nicht
+     erreichbar". */
+  if (kopf === 'anmeldung') e.nichtAngemeldet = true;
   return e;
 }
 
