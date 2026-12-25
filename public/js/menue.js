@@ -283,6 +283,13 @@ function gruppen(lage, t) {
   if (L.driveDa) {
     daten.push({ key: 'laden', titel: t('menue.laden'), hilfe: t('menue.laden.hilfe'), art: 'aktion' });
   }
+  /* Der Weg ohne Google. Wer kein Konto will, hat sonst keine
+     Sicherung; wer eines hat, bekommt eine Kopie, die auch dann
+     noch da ist, wenn an Drive etwas schiefgeht. */
+  daten.push({ key: 'alsDatei', titel: t('menue.alsDatei'),
+    hilfe: t('menue.alsDatei.hilfe'), art: 'aktion' });
+  daten.push({ key: 'ausDatei', titel: t('menue.ausDatei'),
+    hilfe: t('menue.ausDatei.hilfe'), art: 'aktion' });
   g.push({ key: 'daten', titel: t('menue.gruppe.daten'), eintraege: daten });
 
   /* ---- Google Drive ---- */
@@ -642,6 +649,103 @@ function erzeugeMenue(einst) {
   }
 
   /**
+   * Schreibt die Daten in eine Datei auf dem Gerät.
+   *
+   * Der Weg ohne Google. Erst der Dateiauswahl-Dialog des Systems,
+   * wenn der Browser ihn kennt – dann landet die Datei dort, wo der
+   * Mensch sie haben will, und nicht in "Downloads". Kennt er ihn
+   * nicht, der gewöhnliche Weg über einen Verweis.
+   */
+  function alsDatei() {
+    if (!app || !window.Datei) return Promise.resolve();
+    var bestand = app.zustand && app.zustand.bestand;
+    if (!bestand || !(bestand.objekte || []).length) {
+      melden(t('datei.nichts'), 'fehler');
+      return Promise.resolve();
+    }
+
+    var text = window.Datei.alsText(bestand);
+    var name = window.Datei.dateiname();
+
+    function ueberVerweis() {
+      var blob = new Blob([text], { type: 'application/json' });
+      var adresse = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = adresse;
+      a.download = name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(adresse); }, 10000);
+      melden(t('datei.gesichert', { name: name }) + ' ' + t('datei.ohneBelege'), 'erfolg');
+    }
+
+    if (!window.showSaveFilePicker) { ueberVerweis(); return Promise.resolve(); }
+
+    return window.showSaveFilePicker({
+      suggestedName: name,
+      types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+    }).then(function (griff) {
+      return griff.createWritable().then(function (schreiber) {
+        return schreiber.write(text).then(function () { return schreiber.close(); });
+      });
+    }).then(function () {
+      melden(t('datei.gesichert', { name: name }) + ' ' + t('datei.ohneBelege'), 'erfolg');
+    }, function (e) {
+      /* Abgebrochen ist kein Fehler – dann war es Absicht. Alles
+         andere könnte am Browser liegen; dafür der zweite Weg. */
+      if (e && e.name === 'AbortError') return;
+      ueberVerweis();
+    });
+  }
+
+  /**
+   * Liest eine gesicherte Datei zurück.
+   *
+   * Geprüft wird vor dem Übernehmen: Eine Datei, die man erst
+   * einspielt und dann als untauglich erkennt, hat den alten Stand
+   * schon überschrieben. Und gefragt wird mit Zahlen – "3 Haushalte
+   * mit 12 Geräten" sagt mehr als "wirklich fortfahren?".
+   */
+  function ausDatei() {
+    if (!app || !window.Datei) return Promise.resolve();
+
+    var feld = document.createElement('input');
+    feld.type = 'file';
+    feld.accept = 'application/json,.json';
+    feld.addEventListener('change', function () {
+      var datei = feld.files && feld.files[0];
+      if (!datei) return;
+      var leser = new FileReader();
+      leser.onerror = function () { melden(t('fehler.lesen'), 'fehler'); };
+      leser.onload = function (e) { ausDateiUebernehmen(String(e.target.result || '')); };
+      leser.readAsText(datei);
+    });
+    feld.click();
+    return Promise.resolve();
+  }
+
+  function ausDateiUebernehmen(text) {
+    var pr = window.Datei.pruefe(text);
+    if (!pr.ok) { melden(pr.fehler, 'fehler'); return; }
+
+    var frage = t('datei.frage', { haushalte: pr.haushalte, geraete: pr.geraete });
+    if (!window.confirm(frage)) return;
+
+    /* Mit neuem Zeitstempel, sonst hält der Abgleich die Sicherung
+       für alt und überschreibt sie beim nächsten Start mit dem, was
+       in Drive liegt. */
+    var neuerStand = window.Datei.alsJetzigerStand(pr.daten);
+
+    Promise.resolve(app.ersetzen ? app.ersetzen(neuerStand) : null)
+      .then(function () {
+        melden(t('datei.uebernommen',
+          { haushalte: pr.haushalte, geraete: pr.geraete }), 'erfolg');
+        /* Die Oberfläche hält noch die alten Daten. Neu laden ist
+           ehrlicher, als an zwanzig Stellen nachzuziehen. */
+        setTimeout(function () { window.location.reload(); }, 600);
+      }, function (e) { melden(fehlerText(e), 'fehler'); });
+  }
+
+  /**
    * Holt den Stand von Drive. Der bisherige lokale Stand wird dabei
    * von sync.js gesichert und ist über die Sicherung wiederholbar –
    * sonst wäre ein Fehlgriff hier unwiderruflich.
@@ -770,6 +874,8 @@ function erzeugeMenue(einst) {
       case 'haushaltLoeschen':    return haushaltLoeschen();
       case 'speichern':     return speichern();
       case 'laden':         return laden();
+      case 'alsDatei':      return alsDatei();
+      case 'ausDatei':      return ausDatei();
       /* Immer mit Kontoauswahl. Der Eintrag erscheint nur, wenn
          gerade niemand angemeldet ist – wer ihn drückt, meint es
          also. Und wer zwei Adressen hat, muss wählen können: Ohne
