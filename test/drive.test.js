@@ -324,6 +324,29 @@ function bruecke(opts){
 
   /* Ein gewoehnlicher Text bleibt ein gewoehnlicher Text - auch
      einer mit Doppelpunkt. */
+  /* "Niemand ist angemeldet" ist kein Fehler, sondern ein Zustand.
+     sync.js zeigt dafuer die Anmeldezeile statt eines roten
+     Kastens - aber nur, wenn nichtAngemeldet gesetzt ist. Ueber die
+     Bruecke kam es nicht an, und eine frisch installierte App
+     begruesste ihren Besitzer mit "Drive beim Start nicht
+     erreichbar". */
+  rufe.length = 0;
+  const vier = a.laden();
+  a.antwort(rufe[0], null, 'anmeldung: Kein angemeldetes Konto.');
+  await vier.then(() => p('nicht angemeldet faellt auf', 'durchgelassen', 'abgelehnt'), (e) => {
+    p('als Zustand erkannt', e.nichtAngemeldet, true);
+    p('mit eigenem Grund', e.grund, 'anmeldung');
+    p('und lesbarem Text', e.message, 'Kein angemeldetes Konto.');
+  });
+
+  /* Eine fehlende Berechtigung ist etwas anderes: Da ist jemand
+     angemeldet, hat aber nicht zugestimmt. */
+  rufe.length = 0;
+  const fuenf = a.laden();
+  a.antwort(rufe[0], null, 'berechtigung: Zugriff fehlt.');
+  await fuenf.then(() => {}, (e) =>
+    p('Berechtigung ist nicht dasselbe', !!e.nichtAngemeldet, false));
+
   rufe.length = 0;
   const drei = a.laden();
   a.antwort(rufe[0], null, 'Fehler 500: Drive antwortet nicht');

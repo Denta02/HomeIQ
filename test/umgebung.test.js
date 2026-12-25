@@ -145,6 +145,23 @@ seiten.forEach(seite => {
       quelle.indexOf('driveWarnung()') < quelle.indexOf(knopf), true);
   });
 
+/* Nach einer Anmeldung, die den Stand aus Drive holt, muss die
+   Seite neu geladen werden - sonst steht auf einem frisch
+   eingerichteten Geraet weiter "Noch kein Geraet erfasst", obwohl
+   alles da ist. Fuer den Weg ueber die Rueckfrage war das geloest;
+   ohne Rueckfrage fehlte es, und ohne Rueckfrage ist gerade der
+   haeufigste Fall. Von aussen nicht pruefbar, also am Quelltext. */
+{
+  const quelle = fs.readFileSync(path.join(JS, 'seite-uebersicht.js'), 'utf8');
+  const stellen = (quelle.match(/App\.nachUebernahme\(/g) || []).length;
+  p('seite-uebersicht.js: zieht nach der Uebernahme nach', stellen >= 2, true);
+
+  const anmelden = quelle.indexOf('function driveAnmeldenUndWaehlen');
+  const danach = quelle.slice(anmelden, anmelden + 2500);
+  p('auch auf dem Weg ueber die Anmeldung',
+    /App\.nachUebernahme\(/.test(danach), true);
+}
+
 /* ---------- 6. Kein Script im HTML ---------- */
 
 /* Eine strenge Content-Security-Policy wirkt nur, wenn keine Seite

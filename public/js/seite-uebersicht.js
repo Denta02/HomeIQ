@@ -622,6 +622,23 @@
     });
   }
 
+  /**
+   * Welcher Stand gilt jetzt – und muss die Seite deshalb neu
+   * geladen werden?
+   *
+   * `sync.einschalten` sagt es in `quelle`, mit denselben Worten
+   * wie bei der Rückfrage. Alles, was nicht erkennbar von hier
+   * stammt, gilt als übernommen: Lieber einmal zu viel neu laden
+   * als einmal zu wenig – ein Neuladen kostet einen Augenblick,
+   * ein veralteter Bildschirm kostet Vertrauen.
+   */
+  function uebernahmeArt(r) {
+    var q = String((r && r.quelle) || '');
+    if (/zusammen/i.test(q)) return 'zusammen';
+    if (/lokal/i.test(q)) return 'lokal';
+    return 'fern';
+  }
+
   function belegeNachziehen() {
     if (!window.App.belegeAbgleichen) return Promise.resolve();
     return window.App.belegeAbgleichen().then(function (e) {
@@ -655,6 +672,20 @@
           ? T('drive.leerAufDrive')
           : 'Abgleich eingeschaltet. ' + (r.begruendung || '');
         zeichnen();
+
+        /* Kam der Stand aus Drive, hält die Oberfläche noch den
+           alten in der Hand – Haushalt, Liste, Fristen, alles von
+           vorhin. Auf einem frisch eingerichteten Gerät heißt das:
+           Man meldet sich an, der Abgleich läuft durch, und auf
+           dem Bildschirm steht weiter "Noch kein Gerät erfasst".
+           Erst ein Neustart der App zeigt, dass alles da ist.
+
+           Für den Weg über die Rückfrage war das schon gelöst.
+           Hier fehlte es, weil ohne Rückfrage niemand nachzieht –
+           und ohne Rückfrage ist gerade der häufigste Fall: das
+           erste Gerät, auf dem lokal noch nichts steht. */
+        if (window.App.nachUebernahme(uebernahmeArt(r), r)) return;
+
         /* Jetzt erst die Belege: vorher ist nicht entschieden,
            welcher Datenstand gilt, und damit auch nicht, welche
            Dokumente es überhaupt gibt. */
