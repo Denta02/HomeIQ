@@ -1903,6 +1903,25 @@
           text: 'Die Datei zu diesem Beleg ist nicht auffindbar. Sie wurde eventuell auf einem anderen Gerät aufgenommen.' };
         zeichnen(); return;
       }
+      /* In der App geht kein window.open: Eine WebView hat kein
+         zweites Fenster, in dem ein PDF erscheinen könnte, und
+         eine blob:-Adresse kann sie an keine andere App
+         weiterreichen. Der Klick lief deshalb auf Android ins
+         Leere – ohne Fehler, ohne Hinweis.
+
+         Also über die Brücke: Android legt die Datei in seinen
+         Zwischenspeicher und übergibt sie dem Betrachter des
+         Geräts. Dieselbe Lösung wie in VehicleIQ. */
+      var dr = window.App.zustand.drive;
+      if (dr && typeof dr.belegOeffnen === 'function') {
+        dr.belegOeffnen(e.inhalt, e.mime, e.dateiname).then(function () { },
+          function (f) {
+            belegMeldung = { art: 'fehler', text: 'Öffnen fehlgeschlagen: ' + f.message };
+            zeichnen();
+          });
+        return;
+      }
+
       try {
         var url = URL.createObjectURL(e.inhalt);
         window.open(url, '_blank');

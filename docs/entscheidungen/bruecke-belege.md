@@ -49,3 +49,28 @@ ein neuerer Stand." Der Adapter kennt vier (neuer, berechtigung,
 netz, speicher) und schneidet den Vorsatz ab. Ein gewöhnlicher
 Text bleibt gewöhnlich, auch einer mit Doppelpunkt: Nur die vier
 bekannten Wörter zählen als Grund.
+
+## Belege anzeigen
+
+Die Seite öffnete einen Beleg mit `window.open(blobUrl)`. Im
+Browser erscheint er damit; in einer WebView passiert nichts, und
+zwar lautlos: Es gibt kein zweites Fenster, und eine blob:-Adresse
+lässt sich an keine andere App weiterreichen.
+
+Also über die Brücke: Die Datei geht als base64 hinüber, Android
+legt sie in seinen Zwischenspeicher und übergibt sie per
+FileProvider dem Betrachter des Geräts. Dieselbe Lösung wie in
+VehicleIQ.
+
+Der Ordner wird bei jedem Öffnen leer geräumt. Was einmal
+angesehen wurde, hat im Zwischenspeicher nichts mehr verloren -
+sonst sammeln sich dort Rechnungen, die niemand mehr sucht und
+niemand mehr löscht.
+
+Der Dateiname bekommt eine Endung, wenn er keine hat. Viele Apps
+schauen auf die Endung und nicht auf den MIME-Typ; ein "Rechnung"
+ohne Punkt öffnet deshalb oft gar nichts, auch wenn der Typ
+stimmt.
+
+Fehlt der Brücke die Methode - ältere App auf demselben Server -,
+bleibt es beim alten Weg. Im Browser ist der richtig.
