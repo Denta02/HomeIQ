@@ -53,6 +53,11 @@ function fristenDesGeraets(geraet, stichtag, F) {
         datum: auskunft.ende,
         status: auskunft.status,
         restTage: auskunft.restTage,
+        /* Ab wann es "bald" heißt – und ab wann erinnert wird.
+           Dieselbe Zahl, die oben in die Auskunft geht: Was die
+           Oberfläche gelb färbt, soll auch die Meldung auslösen,
+           sonst erklärt die eine das Gegenteil der anderen. */
+        vorlauf: 30,
         fehler: null
       });
     } catch (e) {
@@ -87,6 +92,11 @@ function fristenDesGeraets(geraet, stichtag, F) {
       datum: f.faellig,
       status: f.status,
       restTage: f.restTage,
+      /* Die Aufgabe bringt ihren Vorlauf selbst mit – er steht am
+         Eintrag, weil eine Heizungswartung anders vorbereitet
+         werden will als ein Filterwechsel. 14 Tage nur, wo nichts
+         gesetzt ist; dieselbe Vorgabe benutzt bewerteStichtag. */
+      vorlauf: Number.isInteger(auf.vorlaufTage) ? auf.vorlaufTage : 14,
       fehler: null
     });
   });

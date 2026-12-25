@@ -259,6 +259,10 @@
            ein anderer gemeint als am Rechner im Büro. */
         return einstellungLesen('haushalt', null).then(function (id) {
           waehle(id);
+          /* Auch beim Start, nicht nur nach Änderungen: Nach einer
+             Neuinstallation oder nachdem der Stand aus Drive kam,
+             weiß die App sonst von keinem einzigen Termin. */
+          erinnerungenPflegen();
           if (!geladen.gefunden && zustand.bestand) {
             zustand.ersteinrichtung = true;
             return zustand.sync.aenderung(zustand.bestand).then(function () { return zustand; });
@@ -280,7 +284,44 @@
   function speichern() {
     if (!zustand.sync || !zustand.bestand) return Promise.resolve({ erfolg: false });
     if (zustand.objekt) zustand.objekt.geaendert = new Date().toISOString();
-    return zustand.sync.aenderung(zustand.bestand);
+    var fertig = zustand.sync.aenderung(zustand.bestand);
+    erinnerungenPflegen();
+    return fertig;
+  }
+
+  /* Die zuletzt übergebene Liste. Ein Vergleich spart der App das
+     Neuplanen der Alarme bei jedem Tastendruck. */
+  var letzteErinnerungen = null;
+
+  /**
+   * Gibt der App weiter, woran sie erinnern soll.
+   *
+   * Nur auf Android, und nur wenn die Brücke es anbietet: Im
+   * Browser gibt es keine Benachrichtigung, die Tage später noch
+   * kommt – eine Seite, die niemand offen hat, kann nicht
+   * erinnern.
+   *
+   * Entschieden wird hier, nicht dort. Die Java-Seite muss nicht
+   * wissen, was eine Gewährleistung ist; sie bekommt Titel, Text
+   * und Datum und weckt das Telefon zur rechten Zeit.
+   */
+  function erinnerungenPflegen() {
+    var dr = zustand.drive;
+    if (!dr || typeof dr.erinnerungenSetzen !== 'function') return;
+    if (!window.Erinnerungen || !window.Objekt || !window.Fristen) return;
+    if (!zustand.bestand || zustand.defekt) return;
+
+    try {
+      var liste = window.Erinnerungen.ausBestand(
+        zustand.bestand, window.Fristen.heute(), window.Fristen, window.Objekt);
+      if (window.Erinnerungen.gleich(letzteErinnerungen, liste)) return;
+      letzteErinnerungen = liste;
+      dr.erinnerungenSetzen(liste);
+    } catch (e) {
+      /* Eine Erinnerung, die nicht gestellt werden kann, darf das
+         Speichern nicht aufhalten. */
+      if (window.console) console.warn('Erinnerungen:', e);
+    }
   }
 
   /* ---------- Haushalte ---------- */
@@ -670,6 +711,7 @@
     starten: starten,
     belegeAbgleichen: belegeAbgleichen,
     belegeAufraeumen: belegeAufraeumen,
+    erinnerungenPflegen: erinnerungenPflegen,
     loeschHindernis: loeschHindernis,
     plattform: plattform,
     nachUebernahme: nachUebernahme,
