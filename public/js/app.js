@@ -261,6 +261,7 @@
       zustand.bestand = geladen.daten || vorgabe;
       zustand.defekt = !!geladen.defekt;
       zustand.quelle = 'lokal';
+      zustand.geaendertSeitStart = false;
 
       /* Welcher Haushalt zuletzt offen war, gehört auf dieses Gerät
          und nicht in den Abgleich: auf dem Telefon im Keller ist
@@ -272,15 +273,33 @@
            weiß die App sonst von keinem einzigen Termin. */
         erinnerungenPflegen();
 
-        /* Beim allerersten Start liegt nichts im Speicher. Das leere
-           Zuhause wird gleich hier festgeschrieben und nicht im
-           Hintergrund: Es ist ein lokaler Schreibvorgang, er dauert
-           nichts, und bis er durch wäre, liefe die erste Änderung
-           ins Nichts. */
+        /* Beim allerersten Start liegt nichts im Speicher, und die
+           App erfindet ein leeres "Mein Zuhause". Dieses Zuhause
+           wird lokal festgeschrieben - und auf keinen Fall nach
+           Drive geschickt.
+           -------------------------------------------------------
+           Hier hing am 25.12.2026 die dritte Überschreibung des
+           Abends. `sync.aenderung` schreibt lokal und plant den
+           Upload; die Anmeldung beim ersten Start klappte seit
+           kurzem, also hatte der Upload ein Konto, lief los und
+           setzte das erfundene leere Zuhause über sieben Geräte -
+           Sekunden bevor der Abgleich überhaupt dazu kam, in Drive
+           nachzusehen.
+
+           Ein Stand, den kein Mensch angelegt hat, darf nichts
+           überschreiben. VehicleIQ hält es genauso: Dort lädt ein
+           Gerät nur hoch, wenn es selbst schon etwas gespeichert
+           hat (`lokal > 0`). Es muss sich das Überschreiben erst
+           verdienen.
+
+           Nach Drive geht dieses Zuhause erst, wenn der Abgleich
+           durch ist und dort nichts Besseres liegt - oder, viel
+           wahrscheinlicher, wenn der Mensch sein erstes Gerät
+           anlegt. */
         var erst = Promise.resolve();
         if (!geladen.gefunden && zustand.bestand) {
           zustand.ersteinrichtung = true;
-          erst = zustand.sync.aenderung(zustand.bestand);
+          erst = zustand.speicher.sichern(NAME, zustand.bestand);
         }
 
         return erst.then(function () {
@@ -352,6 +371,29 @@
           : JSON.stringify(jetzt) !== JSON.stringify(r.daten);
         if (!anders) return;
 
+        /* Hat seit dem Start niemand etwas angefasst, gibt es hier
+           nichts zu schützen - und dann gilt, was der Abgleich
+           entschieden hat.
+           -------------------------------------------------------
+           Der Zeitstempelvergleich unten ist für den Fall gedacht,
+           dass jemand tippt, während Drive antwortet. Beim ersten
+           Start nach einer Neuinstallation richtet er Schaden an:
+           Dort hält die Oberfläche ein leeres Zuhause, das die App
+           sich selbst gerade ausgedacht hat, mit dem Zeitstempel
+           von eben. Gegen sieben Geräte von vor einer Stunde
+           gewinnt dieses Nichts jeden Vergleich - und der Mensch
+           sieht nach erfolgreicher Anmeldung eine leere App.
+
+           Der Abgleich hat da längst richtig entschieden ("eine
+           Seite ist leer, die volle gewinnt"). Diese Stelle darf
+           ihn nicht überstimmen, solange sie nichts zu verteidigen
+           hat. */
+        if (!zustand.geaendertSeitStart) {
+          zustand.bestand = r.daten;
+          nachUebernahme('fern', r);
+          return;
+        }
+
         /* Nur der echt jüngere gewinnt, und "gleich alt" heißt
            verlieren.
 
@@ -394,6 +436,9 @@
    */
   function speichern() {
     if (!zustand.sync || !zustand.bestand) return Promise.resolve({ erfolg: false });
+    /* Ab jetzt hält die Oberfläche etwas, das ein Mensch gemacht
+       hat. Der Hintergrundabgleich liest das und wird vorsichtig. */
+    zustand.geaendertSeitStart = true;
     if (zustand.objekt) zustand.objekt.geaendert = new Date().toISOString();
     var fertig = zustand.sync.aenderung(zustand.bestand);
     erinnerungenPflegen();

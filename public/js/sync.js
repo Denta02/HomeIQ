@@ -288,6 +288,31 @@ function erzeugeSync(optionen) {
 
         var z = zusammenfuehren(lokal, fern);
 
+        /* Ein leeres Gerät führt nie.
+           -------------------------------------------------------
+           `zusammenfuehren` entscheidet nach Zeitstempel, und darin
+           liegt eine Falle, die am 25.12.2026 dreimal zugeschnappt
+           hat: Eine frisch installierte App denkt sich beim Start
+           ein leeres "Mein Zuhause" aus - mit dem Zeitstempel von
+           eben. Gegen sieben Geräte von vor einer Stunde gewinnt
+           dieses Nichts jeden Vergleich. Der Mensch meldet sich an,
+           alles klappt, und er sieht eine leere App; beim nächsten
+           Schreiben ist auch Drive leer.
+
+           Beim Einschalten gilt die Regel längst ("eine Seite ist
+           leer, die volle gewinnt"), beim Start fehlte sie.
+           VehicleIQ hält es ebenso: Dort gewinnt ein Gerät nur mit
+           `lokal > 0`, also wenn es selbst schon etwas gespeichert
+           hat. Ein Gerät muss sich das Überschreiben verdienen.
+
+           Wer absichtlich alles löscht, ist davon nicht betroffen:
+           Diese Änderung geht sofort nach Drive, dann sind beide
+           Seiten leer. Leer gegen voll heißt immer: Hier fehlt
+           etwas, dort nicht. */
+        if (fern && istLeer(lokal) && !istLeer(fern)) {
+          z = { objekt: fern, quelle: 'fern (hier war nichts)', konflikte: [] };
+        }
+
         if (vermerk.offen && lokal) {
           /* Lokale Änderungen haben Drive nie erreicht. Die
              Zusammenführung bleibt, aber lokal gibt bei Gleichstand
