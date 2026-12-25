@@ -1923,11 +1923,36 @@
     return 'Die Datei zu diesem Beleg ist nicht auffindbar.';
   }
 
+  /* Ab hier lohnt der Umweg über die Seite nicht mehr.
+     -----------------------------------------------------------------
+     Ein Beleg, der von Drive in die App soll, wird auf dem Weg durch
+     die Seite zu Base64-Text (ein Drittel grösser), liegt dabei
+     mehrfach im Speicher und geht am Ende doch nur an den Betrachter
+     des Geräts. Bis zu ein paar Megabyte ist das die bessere Wahl,
+     weil der Beleg dabei lokal landet und danach auch ohne Netz da
+     ist. Beim 8,6-MB-Handbuch des Fernsehers ist es Unfug. */
+  var DIREKT_AB_BYTES = 2 * 1024 * 1024;
+
   function nachladenUndZeigen(id) {
     var dok = (geraet.dokumente || []).filter(function (d) { return d.id === id; })[0];
     if (!window.BelegeDrive || !window.BelegeDrive.nachladen || !dok) {
       belegMeldung = { art: 'fehler', text: nachladeText({ grund: 'keineKennung' }) };
       zeichnen(); return Promise.resolve();
+    }
+
+    var dr = window.App.zustand.drive;
+    var gross = !dok.groesseBytes || dok.groesseBytes >= DIREKT_AB_BYTES;
+    if (gross && dok.driveFileId && dr && typeof dr.belegAusDriveOeffnen === 'function') {
+      belegMeldung = { art: 'hinweis', text: 'Beleg wird aus Drive geöffnet …' };
+      zeichnen();
+      return Promise.resolve(dr.belegAusDriveOeffnen(
+        dok.driveFileId, dok.mime, dok.dateiname))
+        .then(function () { belegMeldung = null; zeichnen(); },
+          function (f) {
+            belegMeldung = { art: 'fehler',
+              text: 'Beleg lässt sich nicht aus Drive öffnen: ' + f.message };
+            zeichnen();
+          });
     }
 
     belegMeldung = { art: 'hinweis', text: 'Beleg wird aus Drive geholt …' };

@@ -432,6 +432,43 @@ function bruecke(opts){
   p('aeltere App bietet es nicht an', !!alt.belegOeffnen, false);
 }
 
+{
+  /* Grosse Belege gehen gar nicht erst durch die Seite: Die Brücke
+     bekommt nur die Kennung, Android laedt selbst und zeigt an. */
+  const rufe = [];
+  const a = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {},
+    belegAusDriveOeffnen(k, id, mime, name) { rufe.push([k, id, mime, name]); }
+  } });
+
+  const offen = a.belegAusDriveOeffnen('dr-7', 'application/pdf', 'Handbuch.pdf');
+  await new Promise((f) => setTimeout(f, 0));
+  p('nur die Kennung hinueber', rufe[0][1], 'dr-7');
+  p('mit dem Typ', rufe[0][2], 'application/pdf');
+  p('und dem Namen', rufe[0][3], 'Handbuch.pdf');
+  a.antwort(rufe[0][0], null, null);
+  await offen.then(() => p('meldet Erfolg', true, true),
+    () => p('meldet Erfolg', 'abgelehnt', true));
+
+  /* Und der Fehler von drueben kommt an, statt still zu versickern. */
+  rufe.length = 0;
+  const zweit = a.belegAusDriveOeffnen('weg', 'application/pdf', 'R.pdf');
+  await new Promise((f) => setTimeout(f, 0));
+  a.antwort(rufe[0][0], null, 'Der Beleg ließ sich nicht aus Drive holen: 404');
+  await zweit.then(() => p('Fehler kommt an', 'durchgelassen', 'abgelehnt'),
+    (e) => p('Fehler kommt an', /aus Drive/.test(e.message), true));
+}
+
+{
+  /* Eine aeltere App ohne diese Methode: Die Seite nimmt dann den
+     Weg ueber den Belegspeicher, also darf hier nichts stehen. */
+  const alt2 = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {} } });
+  p('aeltere App bietet auch das nicht an', !!alt2.belegAusDriveOeffnen, false);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

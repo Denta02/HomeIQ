@@ -73,7 +73,8 @@ var VORGABE_TIMEOUT_MS = 30000;
 /* Antworten, bei denen nur zählt, dass es geklappt hat. */
 var JA_ODER_NEIN = {
   sichern: true, anmelden: true, abmelden: true,
-  jetztSichern: true, belegEntfernen: true, belegOeffnen: true
+  jetztSichern: true, belegEntfernen: true, belegOeffnen: true,
+  belegAusDriveOeffnen: true
 };
 
 /* Antworten, die Text sind und kein JSON. */
@@ -449,6 +450,28 @@ function erzeugeDrive(optionen) {
         });
       });
     },
+
+    /**
+     * Zeigt einen Beleg aus Drive, ohne ihn durch die Seite zu
+     * schicken.
+     *
+     * Der Umweg über `belegHolen` macht aus der Datei einen
+     * Base64-Text, schiebt ihn in die Seite, dort wird er wieder zu
+     * Bytes und geht als Blob zurück nach Java. Beim 8,6-MB-Handbuch
+     * sind das 11,5 MB Text und mehrere Kopien im Speicher - für
+     * etwas, das am Ende ohnehin nur beim Betrachter des Geräts
+     * landet.
+     *
+     * Lokal abgelegt wird dabei nichts. Wer den Beleg auch ohne Netz
+     * haben will, bekommt ihn beim Abgleich.
+     */
+    belegAusDriveOeffnen: !kann('belegAusDriveOeffnen') ? undefined
+      : function (driveId, mime, name) {
+        return anfrage('belegAusDriveOeffnen', function (kennung) {
+          bruecke.belegAusDriveOeffnen(kennung, String(driveId || ''),
+            String(mime || ''), String(name || ''));
+        });
+      },
 
     /**
      * Gibt der App die Terminliste. Ohne Rückfrage und ohne
