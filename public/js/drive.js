@@ -434,6 +434,22 @@ function erzeugeDrive(optionen) {
       });
     },
 
+    /**
+     * Gibt der App die Terminliste. Ohne Rückfrage und ohne
+     * Antwort: Die App plant daraufhin ihre Weckzeiten, und ob das
+     * geklappt hat, ändert für die Seite nichts – sie kann es
+     * weder reparieren noch anzeigen.
+     */
+    erinnerungenSetzen: !kann('erinnerungenSetzen') ? undefined : function (liste) {
+      try {
+        bruecke.erinnerungenSetzen(JSON.stringify(liste || []));
+      } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('Erinnerungen an die App:', e);
+        }
+      }
+    },
+
     tokenHolen: function () {
       if (!kann('driveTokenHolen')) return Promise.resolve(null);
       return anfrage('tokenHolen', function (kennung) {

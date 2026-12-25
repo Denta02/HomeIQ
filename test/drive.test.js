@@ -356,6 +356,43 @@ function bruecke(opts){
   });
 }
 
+/* ---------- Erinnerungen ---------- */
+
+{
+  const gesetzt = [];
+  const a = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {},
+    erinnerungenSetzen(json) { gesetzt.push(json); }
+  } });
+
+  a.erinnerungenSetzen([{ id: 'ans_1', titel: 'Gewährleistung endet',
+    text: 'Xiaomi TV · 06.12.2028', faellig: '2028-12-06', vorlauf: 30 }]);
+  p('die Liste geht als JSON hinueber', JSON.parse(gesetzt[0])[0].faellig, '2028-12-06');
+  p('mit dem Vorlauf', JSON.parse(gesetzt[0])[0].vorlauf, 30);
+
+  /* Ohne Rueckfrage und ohne Antwort: Die Seite kann daran nichts
+     reparieren und nichts anzeigen. */
+  a.erinnerungenSetzen([]);
+  p('auch die leere Liste geht durch', gesetzt[1], '[]');
+
+  /* Eine Bruecke, die eine Ausnahme wirft, darf das Speichern nicht
+     mitreissen. */
+  const b = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {},
+    erinnerungenSetzen() { throw new Error('kaputt'); }
+  } });
+  let geworfen = false;
+  try { b.erinnerungenSetzen([]); } catch (e) { geworfen = true; }
+  p('ein Fehler der App bleibt dort', geworfen, false);
+
+  const alt = DA.erzeuge({ bruecke: {
+    driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) {} } });
+  p('aeltere App bietet es nicht an', !!alt.erinnerungenSetzen, false);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

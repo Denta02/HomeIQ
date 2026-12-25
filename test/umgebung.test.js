@@ -129,6 +129,10 @@ seiten.forEach(seite => {
   const inhalt = fs.readFileSync(path.join(SEITEN, seite), 'utf8');
   if (!/src="js\/app\.js"/.test(inhalt)) return;
   p(seite + ': lädt den Belegsammler', /src="js\/belege-drive\.js"/.test(inhalt), true);
+  /* Dasselbe für die Termine: Fehlt das Modul, erinnert die App an
+     nichts mehr - ohne Fehler, ohne Hinweis, erst Wochen später
+     merkt es jemand an einer abgelaufenen Frist. */
+  p(seite + ': lädt die Erinnerungen', /src="js\/erinnerungen\.js"/.test(inhalt), true);
 });
 
 /* Die Warnung vor dem Loeschen steht im Verschluss der Seitencode-

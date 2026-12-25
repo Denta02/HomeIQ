@@ -18,8 +18,8 @@ function fenster(lager) {
     setTimeout, clearTimeout, document: { addEventListener(){} }
   };
   ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt',
-   'speicher','sync','drive','drive-web','belege','belege-drive','app','i18n','menue',
-   'belegleser','typenschild'].forEach(m => {
+   'speicher','sync','drive','drive-web','belege','belege-drive','erinnerungen','app',
+   'i18n','menue','belegleser','typenschild'].forEach(m => {
     new Function('window','module','document',
       fs.readFileSync(P+'js/'+m+'.js','utf8'))(win, {exports:{}}, win.document);
   });
@@ -490,6 +490,50 @@ function fenster(lager) {
 
     await w.App.zuruecksetzen();
     p('geloescht wird trotzdem', eigenes['homeiq:objekt'], undefined);
+  }
+
+  /* ---------- Erinnerungen gehen an die App ---------- */
+
+  {
+    const gesetzt = [];
+    const w = fenster({});
+    const z = await w.App.starten();
+    z.drive = { status: () => ({ angemeldet: true }),
+      erinnerungenSetzen: (l) => gesetzt.push(l) };
+
+    z.objekt.geraete = [{ id: 'g1', name: 'Xiaomi TV', aufgaben: [], ansprueche: [{
+      id: 'ans_1', art: 'gewaehrleistung_kauf', beginn: '2026-12-06',
+      dauerMonate: 24, aktiv: true }] }];
+    await w.App.speichern();
+
+    p('die Liste geht hinueber', gesetzt.length >= 1, true);
+    const letzte = gesetzt[gesetzt.length - 1];
+    p('mit dem Anspruch', letzte.length, 1);
+    p('und dem Enddatum', letzte[0].faellig, '2028-12-06');
+
+    /* Zweimal dasselbe heisst nicht zweimal planen: Die Liste geht
+       bei jedem Speichern hinueber, die Alarme sollen aber nicht
+       bei jedem Tastendruck neu gestellt werden. */
+    const vorher = gesetzt.length;
+    await w.App.speichern();
+    p('unveraendert wird nicht neu gesetzt', gesetzt.length, vorher);
+
+    z.objekt.geraete[0].ansprueche[0].dauerMonate = 36;
+    await w.App.speichern();
+    p('nach einer Aenderung schon', gesetzt.length, vorher + 1);
+    p('mit dem neuen Datum', gesetzt[gesetzt.length - 1][0].faellig, '2029-12-06');
+  }
+
+  {
+    /* Ohne Bruecke passiert nichts - im Browser gibt es keine
+       Benachrichtigung, die Tage spaeter noch kommt. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    z.drive = { status: () => ({ angemeldet: true }) };
+    z.objekt.geraete = [{ id: 'g1', name: 'TV', aufgaben: [], ansprueche: [] }];
+    let geworfen = null;
+    try { await w.App.speichern(); } catch (e) { geworfen = e; }
+    p('ohne Bruecke klaglos', geworfen, null);
   }
 
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
