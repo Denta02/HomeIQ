@@ -244,6 +244,37 @@ function fenster(lager) {
   }
 
   {
+    /* In der App aber schon: Der erste Start nach einer
+       Neuinstallation ist genau der Moment, in dem die Kontoauswahl
+       kommen muss. Ohne sie legt das Telefon still eine zweite,
+       leere Datenhaltung an - am 25.12.2026 hat das sieben Geraete
+       in Drive ueberschrieben. */
+    const w = fenster({});
+    await w.App.starten();
+    w.HomeIQBruecke = { driveStatus: () => '{"angemeldet":false}' };
+    const dr = driveFalle({ konto: null });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
+    p('frische App fragt nach', await w.App.anmeldungNachholen(), true);
+    p('und zwar mit Fenster', dr._t.laut, 1);
+    delete w.HomeIQBruecke;
+  }
+
+  {
+    /* "Nur auf diesem Geraet" gilt auch dort: Der Schalter wird vor
+       dem Fenster gelesen, nicht danach. */
+    const w = fenster({});
+    await w.App.starten();
+    w.HomeIQBruecke = { driveStatus: () => '{"angemeldet":false}' };
+    const dr = driveFalle({ konto: null });
+    w.App.zustand.drive = dr;
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(false);
+    p('frische App, aber abgewaehlt', await w.App.anmeldungNachholen(), false);
+    p('kein Fenster', dr._t.laut + dr._t.still, 0);
+    delete w.HomeIQBruecke;
+  }
+
+  {
     /* "Nur auf diesem Geraet" wird respektiert - und zwar nach dem
        gespeicherten Schalter, nicht nach der Vorgabe. Diese
        Funktion laeuft vor beimStart; istAktiv() stuende dort noch

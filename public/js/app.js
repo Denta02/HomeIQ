@@ -677,8 +677,25 @@
     /* `verbunden` statt `konto`: Die Adresse wird ueber einen
        zweiten Aufruf geholt und fehlt, wenn der scheitert. Dass
        hier jemand mit Drive arbeitet, steht dagegen fest, sobald
-       er sich einmal angemeldet hat. */
-    if (!st.verbunden && !st.konto) return Promise.resolve(false);
+       er sich einmal angemeldet hat.
+
+       Beim allerersten Start nach einer Neuinstallation steht hier
+       aber nichts: kein Konto, nie verbunden. Diese Zeile hat damit
+       genau den Fall ausgeschlossen, in dem ein Anmeldefenster am
+       nötigsten ist – die App startete, zeigte ein leeres Zuhause,
+       und wer nicht von selbst ins Menü ging, hatte stillschweigend
+       eine zweite, leere Datenhaltung.
+
+       In der App darf gefragt werden: Die Kontoauswahl ist ein
+       Fenster des Systems, es kommt an einer Stelle, an der ohnehin
+       nichts anderes zu tun ist, und ohne Anmeldung kann die App
+       nichts von dem, wofür sie installiert wurde. Im Browser wäre
+       dasselbe ein Pop-up, das kein Mensch angefordert hat und das
+       die meisten Browser ungefragt wegschließen; dort bleibt es
+       beim alten Verhalten. */
+    if (!st.verbunden && !st.konto && !bruecke()) {
+      return Promise.resolve(false);
+    }
 
     /* Den gespeicherten Schalter lesen, nicht istAktiv(): Diese
        Funktion läuft vor beimStart, und bis dahin steht dort nur
