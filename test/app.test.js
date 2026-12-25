@@ -29,6 +29,16 @@ function fenster(lager) {
 (async () => {
   const lager = {};
   let ok=0, fehler=0;
+  /* Seit der Start lokal zuerst zeichnet, laeuft der Abgleich noch,
+     wenn starten() zurueckkommt. Wer danach am Zustand dreht, muss
+     abwarten - sonst prueft der Test eine Sekunde, die es im
+     Gebrauch nicht gibt. */
+  const ruhe = async (w) => {
+    for (let i = 0; i < 200 && w.App.zustand.abgleichLaeuft; i++) {
+      await new Promise((f) => setTimeout(f, 5));
+    }
+  };
+
   const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
     else {fehler++; console.log('FEHLER: '+n+'\n  ist:  '+JSON.stringify(i)+'\n  soll: '+JSON.stringify(s));} };
 
@@ -498,6 +508,7 @@ function fenster(lager) {
     const gesetzt = [];
     const w = fenster({});
     const z = await w.App.starten();
+    await ruhe(w);
     z.drive = { status: () => ({ angemeldet: true }),
       erinnerungenSetzen: (l) => gesetzt.push(l) };
 
@@ -529,6 +540,7 @@ function fenster(lager) {
        Benachrichtigung, die Tage spaeter noch kommt. */
     const w = fenster({});
     const z = await w.App.starten();
+    await ruhe(w);
     z.drive = { status: () => ({ angemeldet: true }) };
     z.objekt.geraete = [{ id: 'g1', name: 'TV', aufgaben: [], ansprueche: [] }];
     let geworfen = null;
@@ -545,6 +557,7 @@ function fenster(lager) {
        acht Belege landeten im Papierkorb. */
     const w = fenster({});
     const z = await w.App.starten();
+    await ruhe(w);
     let gefragt = 0;
     z.driveArt = 'android';
     z.drive = {
@@ -566,6 +579,74 @@ function fenster(lager) {
     /* Mit Geraeten laeuft er wieder. */
     await w.App.belegeAbgleichen();
     p('mit Geraeten laeuft er', gefragt, 1);
+  }
+
+  /* ---------- Lokal zuerst, Drive hinterher ---------- */
+
+  {
+    /* Die Zusage in einem Satz: Die Seite steht, auch wenn Drive
+       nie antwortet. Vorher wartete jeder Seitenwechsel auf
+       Anmeldung und Download, bevor das erste Pixel kam. */
+    const lager = {};
+    {
+      const vor = fenster(lager);
+      const z = await vor.App.starten();
+      z.objekt.name = 'Brückenstr. 3';
+      z.objekt.geraete = [{ id: 'g1', name: 'Heizung' }];
+      await vor.App.speichern();
+    }
+
+    const w = fenster(lager);
+    /* Ein Drive, das nie antwortet. */
+    w.App.zustand.drive = {
+      status: () => ({ angemeldet: true, konto: 'a@b.de' }),
+      laden: () => new Promise(() => { }),
+      sichern: () => new Promise(() => { })
+    };
+    w.App.zustand.driveArt = 'web';
+
+    const fertig = await Promise.race([
+      w.App.starten(),
+      new Promise((f) => setTimeout(() => f('zu langsam'), 400))
+    ]);
+
+    p('der Start wartet nicht auf Drive', fertig === 'zu langsam', false);
+    p('und bringt die Daten mit', fertig.objekt && fertig.objekt.name, 'Brückenstr. 3');
+    p('samt Geraeten', fertig.objekt.geraete.length, 1);
+    p('der Abgleich laeuft noch', fertig.abgleichLaeuft, true);
+  }
+
+  {
+    /* Der Hintergrundabgleich darf den Stand nicht unter der
+       Oberflaeche austauschen. Wer in dieser Sekunde einen
+       Haushalt anlegt, soll ihn behalten. */
+    const lager = {};
+    const w = fenster(lager);
+    let antworten;
+    w.App.zustand.drive = {
+      status: () => ({ angemeldet: true, konto: 'a@b.de' }),
+      laden: () => new Promise((f) => { antworten = f; }),
+      sichern: () => Promise.resolve({ erfolg: true })
+    };
+    w.App.zustand.driveArt = 'web';
+
+    const z = await w.App.starten();
+    const zweiter = await w.App.haushaltAnlegen('Ferienhaus');
+    p('zwei Haushalte angelegt', w.App.haushalte().length, 2);
+
+    /* Jetzt antwortet Drive - mit dem alten Stand von vorhin. */
+    if (antworten) antworten(null);
+    /* Auf den Zustand warten, nicht auf die Uhr: Eine feste Pause
+       macht den Test mal gruen und mal rot, und dann glaubt ihm
+       niemand mehr. */
+    for (let i = 0; i < 200 && z.abgleichLaeuft; i++) {
+      await new Promise((f) => setTimeout(f, 5));
+    }
+    p('der Abgleich ist durch', z.abgleichLaeuft, false);
+
+    p('der neue Haushalt ueberlebt', w.App.haushalte().length, 2);
+    p('und ist noch auffindbar',
+      w.App.haushalte().some(h => h.id === zweiter.id), true);
   }
 
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
