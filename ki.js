@@ -78,10 +78,27 @@ var MAX_TOKENS = 8192;
    nicht dem Bau. */
 var HANDBUCH = require('./public/js/handbuch.js');
 
-var ERLAUBTE_ZWECKE = ['rechnung', 'typenschild', 'handbuch'];
+var ERLAUBTE_ZWECKE = ['rechnung', 'typenschild', 'handbuch', 'hilfe'];
 
 /* Zwecke, die keine Datei mitschicken, sondern eine Frage stellen. */
-var TEXT_ZWECKE = ['handbuch'];
+var TEXT_ZWECKE = ['handbuch', 'hilfe'];
+
+/**
+ * Zwecke, die eine Frage stellen UND eine Datei mitschicken dürfen.
+ *
+ * `hilfe` ist beides: Die Frage kommt vom Menschen, und dabei liegt
+ * oft die Bedienungsanleitung - abfotografiert oder als PDF. Ohne
+ * sie bliebe nur die Websuche, und die kennt das Gerät nicht so
+ * genau wie sein eigenes Heft.
+ *
+ * Für die anderen Textzwecke bleibt es beim Verbot: Dort wäre eine
+ * mitgeschickte Datei ein Weg, die Dateiprüfung zu umgehen.
+ */
+var ZWECKE_MIT_BEIDEM = ['hilfe'];
+
+/* Wie viele Dateien höchstens - eine Anleitung hat Vorder- und
+   Rückseite, mehr braucht es für eine Frage nicht. */
+var MAX_HILFE_DATEIEN = 3;
 var ERLAUBTE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
 
 /* ================================================================
@@ -243,13 +260,36 @@ function pruefeKoerper(roh) {
      die Dateiprüfung nicht – aber auch nichts Mitgeschicktes: Ein
      Bild an dieser Stelle wäre ein Weg, die Prüfung zu umgehen. */
   if (TEXT_ZWECKE.indexOf(String(body.zweck)) !== -1) {
-    var hatDatei = body.messages.some(function (m) {
-      return Array.isArray(m.content) && m.content.some(function (t) {
-        return t && t.type === 'image_url';
+    var mitBeidem = ZWECKE_MIT_BEIDEM.indexOf(String(body.zweck)) !== -1;
+    var anhaenge = [];
+    body.messages.forEach(function (m) {
+      if (!Array.isArray(m.content)) return;
+      m.content.forEach(function (t) {
+        if (t && t.type === 'image_url') anhaenge.push(t);
       });
     });
-    if (hatDatei) {
-      return { ok: false, status: 400, fehler: 'Zu diesem Zweck gehört keine Datei.' };
+
+    if (!mitBeidem) {
+      if (anhaenge.length) {
+        return { ok: false, status: 400, fehler: 'Zu diesem Zweck gehört keine Datei.' };
+      }
+      return { ok: true, body: body };
+    }
+
+    /* Dieselbe Prüfung wie bei den Dateizwecken - nur die Anzahl
+       ist eine andere. Ein zweiter, laxerer Weg herein wäre genau
+       die Lücke, gegen die die erste Prüfung gebaut wurde. */
+    if (anhaenge.length > MAX_HILFE_DATEIEN) {
+      return { ok: false, status: 400,
+        fehler: 'Höchstens ' + MAX_HILFE_DATEIEN + ' Seiten auf einmal.' };
+    }
+    for (var h = 0; h < anhaenge.length; h++) {
+      var adr = String((anhaenge[h].image_url && anhaenge[h].image_url.url) || '');
+      var tr = /^data:([\w.+-]+\/[\w.+-]+);base64,/.exec(adr);
+      if (!tr) return { ok: false, status: 400, fehler: 'Dateien nur als data:-URL.' };
+      if (ERLAUBTE_MIMES.indexOf(tr[1].toLowerCase()) === -1) {
+        return { ok: false, status: 415, fehler: 'Dieses Dateiformat wird nicht gelesen.' };
+      }
     }
     return { ok: true, body: body };
   }
@@ -810,6 +850,8 @@ function erzeuge(optionen) {
 module.exports = {
   MAX_KOERPER_BYTES: MAX_KOERPER_BYTES,
   ERLAUBTE_ZWECKE: ERLAUBTE_ZWECKE,
+  ZWECKE_MIT_BEIDEM: ZWECKE_MIT_BEIDEM,
+  MAX_HILFE_DATEIEN: MAX_HILFE_DATEIEN,
   ERLAUBTE_MIMES: ERLAUBTE_MIMES,
   TEXT_ZWECKE: TEXT_ZWECKE,
   istPrivateAdresse: istPrivateAdresse,
