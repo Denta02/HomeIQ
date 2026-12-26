@@ -578,12 +578,20 @@
     var tok = anmeldeToken();
     if (tok) kopfzeilen['x-id-token'] = tok;
 
+    /* Von allen Wartezeiten die längste: Ein Bild geht hoch, ein
+       Modell sieht es an, ein Text kommt zurück. Hier liegt der
+       Balken nicht an einer Stelle, sondern über dem ganzen Weg -
+       alle vier KI-Funktionen gehen durch diese Tür. */
+    var b = lb();
+    var marke = b ? b.an('ki') : null;
+    function fertig(w) { if (b && marke) { b.aus(marke); marke = null; } return w; }
+
     return window.fetch(window.App.serverUrl('api/ki'), {
       method: 'POST', headers: kopfzeilen, body: JSON.stringify(koerper)
     }).then(function (a) {
       return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
                            function () { return { ok: false, daten: null }; });
-    });
+    }).then(fertig, function (f) { fertig(); throw f; });
   }
 
   /* ---------- Handbuch suchen ---------- */
@@ -1861,10 +1869,19 @@
     }
 
     var id = 'dok_' + Date.now();
+    /* Ein Foto aus der Kamera kann mehrere Megabyte haben: erst
+       verkleinern, dann ablegen, dann nach Drive. Dazwischen soll
+       nicht der Eindruck entstehen, der Knopf habe nicht
+       ausgelöst. */
+    var bAuf = lb();
+    var mAuf = bAuf ? bAuf.an('beleg-sichern') : null;
+    function aufFertig() { if (bAuf && mAuf) { bAuf.aus(mAuf); mAuf = null; } }
+
     belege.ablegen(id, datei, {
       dateiname: datei.name, mime: datei.type, groesseBytes: datei.size
     }).then(function (r) {
       if (!r.erfolg) {
+        aufFertig();
         belegMeldung = { art: 'fehler', text: r.fehler };
         zeichnen(); return;
       }
@@ -1890,8 +1907,8 @@
         : '';
       belegMeldung = { art: r.warnung ? 'hinweis' : 'erfolg',
         text: (r.warnung ? r.warnung + ' ' : '') + 'Beleg aufgenommen.' + kleiner };
-      sichern();
-    });
+      return Promise.resolve(sichern()).then(aufFertig, aufFertig);
+    }, function (f) { aufFertig(); throw f; });
   }
 
   function belegOeffnen(id) {
@@ -1907,6 +1924,27 @@
   }
 
   /** Meldungstexte zu den Gründen aus BelegeDrive.nachladen. */
+  function lb() {
+    return window.Laden ? window.Laden.gemeinsam() : null;
+  }
+
+  /**
+   * Auch der Weg zurück zur Übersicht ist ein Seitenwechsel, und
+   * der dauert. Der Streifen kommt beim Tippen, nicht erst drüben;
+   * ausgeschaltet wird er nie, weil diese Seite gleich weg ist und
+   * die neue ihren eigenen mitbringt.
+   */
+  function wechselZeigen() {
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      var ziel = a.getAttribute('href') || '';
+      if (!ziel || ziel.charAt(0) === '#' || /^[a-z]+:/i.test(ziel)) return;
+      var b = lb();
+      if (b) b.an('seitenwechsel');
+    });
+  }
+
   function nachladeText(r) {
     if (r.grund === 'nichtAngemeldet') {
       return 'Die Datei liegt nicht auf diesem Gerät. Zum Nachladen aus Drive anmelden.';
@@ -1945,8 +1983,12 @@
     if (gross && dok.driveFileId && dr && typeof dr.belegAusDriveOeffnen === 'function') {
       belegMeldung = { art: 'hinweis', text: 'Beleg wird aus Drive geöffnet …' };
       zeichnen();
+      var b1 = lb();
+      var m1 = b1 ? b1.an('beleg') : null;
       return Promise.resolve(dr.belegAusDriveOeffnen(
         dok.driveFileId, dok.mime, dok.dateiname))
+        .then(function (w) { if (b1 && m1) b1.aus(m1); return w; },
+          function (f) { if (b1 && m1) b1.aus(m1); throw f; })
         .then(function () { belegMeldung = null; zeichnen(); },
           function (f) {
             belegMeldung = { art: 'fehler',
@@ -1958,11 +2000,14 @@
     belegMeldung = { art: 'hinweis', text: 'Beleg wird aus Drive geholt …' };
     zeichnen();
 
+    var b2 = lb();
+    var m2 = b2 ? b2.an('beleg') : null;
     return window.BelegeDrive.nachladen({
       belege: window.App.zustand.belege,
       drive: window.App.zustand.drive,
       dokument: dok
     }).then(function (r) {
+      if (b2 && m2) b2.aus(m2);
       if (r.erfolg) { belegMeldung = null; return zeigen(r.eintrag); }
       belegMeldung = { art: 'fehler', text: nachladeText(r) };
       zeichnen();
@@ -3828,6 +3873,7 @@
       I.setze(beides[1]);
       menueBauen();
       zurueckAnmelden();
+      wechselZeigen();
       zeichnen();
     });
   }

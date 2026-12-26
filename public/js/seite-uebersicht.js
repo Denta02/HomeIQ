@@ -932,8 +932,12 @@
       var sy = window.App.zustand.sync;
       if (!sy) return;
       this.disabled = true;
+      var b = lb();
+      var marke = b ? b.an('sichern') : null;
       Promise.resolve(sy.sofortSchreiben())
         .then(function () { return belegeNachziehen(); })
+        .then(function (w) { if (b && marke) b.aus(marke); return w; },
+          function (f) { if (b && marke) b.aus(marke); throw f; })
         .then(function () {
           driveBlattZeichnen(true);
         }).catch(function () { driveBlattZeichnen(true); });
@@ -945,7 +949,10 @@
        Schalterstellung und Wirklichkeit auseinander. */
     einmal(document.querySelector('[data-drive="neuanmelden"]'), 'click', function () {
       this.disabled = true;
+      var b = lb();
+      var marke = b ? b.an('anmelden') : null;
       angemeldetSein().then(function (geht) {
+        if (b && marke) b.aus(marke);
         meldung = geht ? null : T('drive.anmeldungNoetig');
         zeichnen();
         if (geht) belegeNachziehen();
@@ -963,10 +970,13 @@
       var schalter = this;
       var soll = schalter.checked;
       schalter.disabled = true;
+      var b = lb();
+      var marke = b ? b.an('schalter') : null;
+      var frei = function () { if (b && marke) { b.aus(marke); marke = null; } };
 
       if (!soll) {
         meldung = sy.warnungAbschalten();
-        sy.abschalten().then(zeichnen);
+        sy.abschalten().then(function () { frei(); zeichnen(); }, frei);
         return;
       }
       /* Ohne Anmeldung zuerst anmelden. Dieser Klick ist der
@@ -1005,7 +1015,8 @@
           meldung = (e && e.message) || 'Abgleich ließ sich nicht einschalten.';
           schalter.checked = false;
           zeichnen();
-        });
+        })
+        .then(frei, frei);
     });
   }
 
@@ -1018,6 +1029,32 @@
    * nicht. Gibt true, wenn etwas zugegangen ist; dann bleibt
    * Android stehen, statt eine Seite zurückzugehen.
    */
+  function lb() {
+    return window.Laden ? window.Laden.gemeinsam() : null;
+  }
+
+  /**
+   * Der Weg in ein Gerät ist ein Seitenwechsel, und der dauert:
+   * Das Dokument wird geladen, eine halbe Million Zeichen
+   * JavaScript gelesen, dann erst steht etwas da. Bis dahin
+   * passiert für den Menschen nichts - er hat getippt und wartet
+   * auf eine Reaktion, die der Browser erst später liefert.
+   *
+   * Der Streifen kommt deshalb schon beim Tippen, nicht erst
+   * drüben. Ausgeschaltet wird er nie: Diese Seite ist gleich
+   * weg, und die neue bringt ihren eigenen mit.
+   */
+  function wechselZeigen() {
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      var ziel = a.getAttribute('href') || '';
+      if (!ziel || ziel.charAt(0) === '#' || /^[a-z]+:/i.test(ziel)) return;
+      var b = lb();
+      if (b) b.an('seitenwechsel');
+    });
+  }
+
   function zurueckAnmelden() {
     if (!window.Zurueck) return;
     var z = window.Zurueck.erzeuge({});
@@ -1087,6 +1124,7 @@
         I.setze(code);
         menueBauen();
         zurueckAnmelden();
+        wechselZeigen();
         zeichnen();
         driveHorcher();
         return driveErstfrage();
