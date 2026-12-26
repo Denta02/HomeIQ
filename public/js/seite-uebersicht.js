@@ -353,7 +353,10 @@
 
     var html =
       kopfzeile() +
-      anmeldeHinweis() +
+      /* In einer festen Hülle, damit der Balken nachgezogen werden
+         kann, ohne die ganze Seite neu zu zeichnen - im Suchfeld
+         ginge sonst die Schreibmarke verloren. */
+      '<div id="anmeldeBalken">' + anmeldeHinweis() + '</div>' +
       (meldung ? '<p class="meldung hinweis">' + esc(meldung) + '</p>' : '') +
       (leer ? '' : brennpunkt(liste) + bilanz(liste)) +
 
@@ -491,6 +494,24 @@
         alt.parentNode.replaceChild(huelle.firstChild, alt);
         driveVerdrahten();
       }
+      /* Und den Hinweis "die Anmeldung ist abgelaufen".
+         ---------------------------------------------------------
+         Der steht an derselben Stelle wie der Knopf im Kopf und
+         sagt dasselbe, nur in Worten - also muss er auch zugleich
+         verschwinden. Tat er nicht: Nach einer stillen Neuanmeldung
+         wurde der Knopf nachgezogen, der Balken blieb stehen. Wer
+         sich eben angemeldet hat und liest, dass seine Anmeldung
+         abgelaufen sei, glaubt eher dem Text als dem grünen Punkt -
+         und meldet sich noch einmal an. */
+      var balken = document.getElementById('anmeldeBalken');
+      if (balken) {
+        var jetzt = anmeldeHinweis();
+        if (balken.innerHTML !== jetzt) {
+          balken.innerHTML = jetzt;
+          driveVerdrahten();
+        }
+      }
+
       /* Und das Fenster, falls es offen steht. */
       if (driveBlatt && driveBlatt.istOffen()) driveBlattZeichnen(true);
     });
@@ -881,17 +902,28 @@
   }
 
   function driveVerdrahten() {
-    /* Nicht zweimal verdrahten: Der Knopf überlebt manches
+    /* Nicht zweimal verdrahten: Die Knöpfe überleben manches
        Neuzeichnen. Das Merkmal steht am Knoten selbst, weil es mit
-       ihm verschwindet – eine Liste daneben müsste man aufräumen. */
-    var auf = document.getElementById('driveAuf');
-    if (auf && !auf._verdrahtet) {
-      auf._verdrahtet = true;
-      auf.addEventListener('click', function () { driveBlattZeichnen(false); });
+       ihm verschwindet – eine Liste daneben müsste man aufräumen.
+       Wird ein Knopf neu gezeichnet, ist er ein neuer Knoten ohne
+       Merkmal und wird wieder verdrahtet; bleibt er stehen, bleibt
+       es bei dem einen Horcher.
+
+       Bisher hing das Merkmal nur am ersten Knopf. Solange nur das
+       Drive-Fenster neu gezeichnet wurde, fiel das nicht auf -
+       dessen Knöpfe sind jedes Mal neue Knoten. Beim Schalter im
+       Kopf wäre es ein zweiter Horcher gewesen: ein Klick, zwei
+       Umlegungen, und der Abgleich stünde wieder da, wo er war. */
+    function einmal(knoten, ereignis, fn) {
+      if (!knoten || knoten._verdrahtet) return;
+      knoten._verdrahtet = true;
+      knoten.addEventListener(ereignis, fn);
     }
 
-    var jetzt = document.querySelector('[data-drive="sichern"]');
-    if (jetzt) jetzt.addEventListener('click', function () {
+    einmal(document.getElementById('driveAuf'), 'click',
+      function () { driveBlattZeichnen(false); });
+
+    einmal(document.querySelector('[data-drive="sichern"]'), 'click', function () {
       var sy = window.App.zustand.sync;
       if (!sy) return;
       this.disabled = true;
@@ -906,8 +938,7 @@
        ihn – deshalb wird er beim Umlegen sofort gesperrt: Ein
        zweiter Klick, während der erste noch läuft, brächte
        Schalterstellung und Wirklichkeit auseinander. */
-    var neu = document.querySelector('[data-drive="neuanmelden"]');
-    if (neu) neu.addEventListener('click', function () {
+    einmal(document.querySelector('[data-drive="neuanmelden"]'), 'click', function () {
       this.disabled = true;
       angemeldetSein().then(function (geht) {
         meldung = geht ? null : T('drive.anmeldungNoetig');
@@ -919,12 +950,14 @@
       });
     });
 
-    var schalter = document.getElementById('driveSchalter');
-    if (schalter) schalter.addEventListener('change', function () {
+    einmal(document.getElementById('driveSchalter'), 'change', function () {
       var sy = window.App.zustand.sync;
       if (!sy) return;
-      var soll = this.checked;
-      this.disabled = true;
+      /* Der Schalter selbst, für die Rückfälle weiter unten: In den
+         `then`-Zweigen ist `this` nicht mehr der Knoten. */
+      var schalter = this;
+      var soll = schalter.checked;
+      schalter.disabled = true;
 
       if (!soll) {
         meldung = sy.warnungAbschalten();
