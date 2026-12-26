@@ -35,6 +35,12 @@
   var objekt = null;
   var stichtagStand = null;
   var alleOffen = false;
+  /* "Anstehend" beginnt zugeklappt: Was weder offen noch dringend
+     ist, soll beim Öffnen der App nicht die halbe Seite füllen.
+     Wer es aufklappt, findet es beim nächsten Zeichnen wieder
+     offen - sonst klappte es beim Tippen im Suchfeld jedes Mal
+     zu. */
+  var anstehendOffen = false;
   var alleFrage = false;
   var meldung = null;
 
@@ -309,11 +315,28 @@
         '<small>' + esc(restText(e.status, e.restTage)) + '</small></span></li>';
     };
 
+    var zeigen = offen.length ? offen : rest;
+
+    /* Gibt es etwas Offenes, steht es offen da - dafür ist es
+       offen. Sind es nur Termine, die irgendwann kommen, beginnt
+       der Abschnitt zugeklappt: Die Zahl im Kopf sagt, ob sich
+       das Aufklappen lohnt, und bis dahin ist der Bildschirm
+       frei für das, was zählt. */
+    if (!offen.length) {
+      return '<section style="margin-top:36px">' +
+        '<details class="anstehend" id="anstehend"' +
+          (anstehendOffen ? ' open' : '') + '>' +
+        '<summary><span class="atitel">' +
+          esc(T('uebersicht.agenda.anstehend')) + '</span>' +
+          '<span class="azahl">' + zeigen.length + '</span></summary>' +
+        '<ul class="agenda">' + zeigen.map(zeile).join('') + '</ul>' +
+        '</details></section>';
+    }
+
     return '<section style="margin-top:36px">' +
-      '<div class="abschnitt"><h2>' + esc(T(offen.length
-        ? 'uebersicht.agenda.offen' : 'uebersicht.agenda.anstehend')) + '</h2></div>' +
-      '<ul class="agenda">' + (offen.length ? offen : rest).map(zeile).join('') + '</ul>' +
-      (offen.length && rest.length
+      '<div class="abschnitt"><h2>' + esc(T('uebersicht.agenda.offen')) + '</h2></div>' +
+      '<ul class="agenda">' + zeigen.map(zeile).join('') + '</ul>' +
+      (rest.length
         ? '<details class="mehr" id="mehr"' + (alleOffen ? ' open' : '') + '><summary>' +
           esc(T(alleOffen ? 'uebersicht.mehr.zu' : 'uebersicht.mehr.auf')) + '</summary>' +
           '<ul class="agenda">' + rest.map(zeile).join('') + '</ul></details>'
@@ -458,6 +481,9 @@
 
     var mehr = document.getElementById('mehr');
     if (mehr) mehr.addEventListener('toggle', function () { alleOffen = mehr.open; });
+
+    var anst = document.getElementById('anstehend');
+    if (anst) anst.addEventListener('toggle', function () { anstehendOffen = anst.open; });
 
     verdrahteListe();
 
