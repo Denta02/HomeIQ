@@ -457,10 +457,13 @@
    * Abgleich nicht entscheiden, welcher von zwei Ständen desselben
    * Haushalts der neuere ist.
    */
-  function schreibeStand() {
+  function schreibeStand(technisch) {
     if (!zustand.sync || !zustand.bestand) return Promise.resolve({ erfolg: false });
-    if (zustand.objekt) zustand.objekt.geaendert = new Date().toISOString();
-    var fertig = zustand.sync.aenderung(zustand.bestand);
+    if (!technisch && zustand.objekt) {
+      zustand.objekt.geaendert = new Date().toISOString();
+    }
+    var fertig = zustand.sync.aenderung(zustand.bestand,
+      technisch ? { zeitBehalten: true } : null);
     erinnerungenPflegen();
     return fertig;
   }
@@ -489,7 +492,7 @@
    * ersten Runde gezeigt.
    */
   function speichernTechnisch() {
-    return schreibeStand();
+    return schreibeStand(true);
   }
 
   /* Die zuletzt übergebene Liste. Ein Vergleich spart der App das
