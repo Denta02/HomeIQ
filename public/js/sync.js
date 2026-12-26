@@ -396,6 +396,10 @@ function erzeugeSync(optionen) {
 
     daten.geaendert = new Date(jetzt()).toISOString();
 
+    /* Hier war ein Mensch am Werk: Ab jetzt ist es ein Datenstand
+       und kein Platzhalter mehr. */
+    platzhalter = false;
+
     /* Der lokale Schreibvorgang ist hiermit angestoßen. Auf sein
        Ergebnis wird erst unten gewartet – die Drive-Planung darf
        nicht an einer Mikrotask hängen. */
@@ -435,8 +439,42 @@ function erzeugeSync(optionen) {
     }, verzoegerung);
   }
 
+  /**
+   * Ein Stand, den kein Mensch angelegt hat, geht nirgendwohin.
+   *
+   * Beim ersten Start denkt sich die App ein leeres "Mein Zuhause"
+   * aus, damit es etwas gibt, woran man anlegen kann. Das ist ein
+   * Platzhalter und kein Datenstand - er darf lokal liegen, aber
+   * nie nach Drive.
+   *
+   * Am 25.12.2026 ist genau das trotzdem passiert, über einen Weg,
+   * an den niemand gedacht hatte: Die Kontoauswahl von Google ist
+   * eine eigene Activity. Sie zu öffnen heißt, dass die App in den
+   * Hintergrund geht, und das ruft `sofortSchreiben()` auf. Der
+   * Platzhalter ging also in dem Augenblick nach Drive, in dem die
+   * Anmeldung das Konto dafür besorgte - Sekunden bevor der
+   * Abgleich dort nachgesehen hätte. Danach war Drive leer, und
+   * der Abgleich fand nichts mehr, was er hätte übernehmen können.
+   *
+   * Deshalb hängt die Sperre hier unten am Schreiben und nicht bei
+   * den Aufrufern: `aenderung`, `sofortSchreiben`, `nachholen`, der
+   * Zeitgeber und der Wechsel in den Hintergrund führen alle
+   * hierher. Eine Regel an fünf Stellen ist keine Regel.
+   */
+  var platzhalter = false;
+
+  function platzhalterSetzen(an) {
+    platzhalter = !!an;
+    return platzhalter;
+  }
+
   function schreiben(versuch) {
     if (laeuft || !offenerStand || !drive) return Promise.resolve();
+
+    if (platzhalter) {
+      offenerStand = null;
+      return Promise.resolve();
+    }
 
     /* Das zweite Netz unter derselben Stelle. Was hier hochgeht,
        ersetzt den Stand aller anderen Geräte – also wird vorher
@@ -982,6 +1020,7 @@ function erzeugeSync(optionen) {
     entscheidung: entscheidung,
     warnungAbschalten: warnungAbschalten,
     istLeer: istLeer,
+    platzhalterSetzen: platzhalterSetzen,
     /* Für app.js: Nach einem Abgleich im Hintergrund muss die Seite
        nur dann neu geladen werden, wenn wirklich etwas anderes
        dasteht. Zeitstempel allein zählen nicht. */

@@ -1024,6 +1024,47 @@ function bau(opts){
   p('nichts zu tun', await sy.nachholen(), false);
 }
 
+/* ─── Der Platzhalter beim ersten Start ──────────────────────── */
+
+{
+  /* Der 26.12.2026, 12:28, als Test.
+     Frische App, lokal nur das erfundene leere "Mein Zuhause". Der
+     Mensch tippt auf Anmelden, Google oeffnet die Kontoauswahl -
+     eine eigene Activity, also geht die App in den Hintergrund,
+     also sofortSchreiben(). Genau da ging der Platzhalter nach
+     Drive und loeschte sieben Geraete. */
+  const { sp, sy, dr } = bau();
+  const platzhalter = { schemaVersion: 2, geaendert: '2026-12-26T12:28:00.000Z',
+    objekte: [{ id: 'neu', name: 'Mein Zuhause', geraete: [] }] };
+  await sp.sichern('objekt', platzhalter);
+  sy.platzhalterSetzen(true);
+
+  await sy.sofortSchreiben();
+  p('nichts nach Drive', dr.schreibVersuche, 0);
+  p('und Drive unangetastet', dr.stand, null);
+}
+
+{
+  /* Die erste echte Aenderung hebt die Sperre auf - sonst waere die
+     App fuer immer stumm. */
+  const { sy, dr } = bau();
+  sy.platzhalterSetzen(true);
+  await sy.aenderung({ schemaVersion: 2,
+    objekte: [{ id: 'o', name: 'Mein Zuhause', geraete: [{ id: 'g' }] }] });
+  await sy.sofortSchreiben();
+  p('jetzt geht es hoch', dr.schreibVersuche > 0, true);
+  p('mit dem Geraet', dr.stand.objekte[0].geraete.length, 1);
+}
+
+{
+  /* Ohne Platzhalter bleibt alles wie bisher. */
+  const { sp, sy, dr } = bau();
+  await sp.sichern('objekt', { schemaVersion: 2,
+    objekte: [{ id: 'o', name: 'Haus', geraete: [{ id: 'g' }] }] });
+  await sy.sofortSchreiben();
+  p('normaler Stand geht hoch', dr.schreibVersuche > 0, true);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();
