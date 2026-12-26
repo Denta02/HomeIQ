@@ -292,9 +292,47 @@ function nachladen(o) {
 
   var st = drive.status ? drive.status() : null;
   if (!st || !st.angemeldet) return nein('nichtAngemeldet');
-  if (!dok.driveFileId) return nein('keineKennung');
 
-  return mitLimit(Promise.resolve(drive.belegHolen(dok.driveFileId)), 'Der Beleg', o)
+  /* Ohne Kennung ist noch nichts verloren.
+     -------------------------------------------------------------
+     Hier stand "keineKennung" und damit das Ende: "Die Datei zu
+     diesem Beleg ist nicht auffindbar." Das stimmte nicht. Die
+     Datei lag in Drive, nur kannte dieser Rechner ihre Kennung
+     noch nicht - sie entsteht beim Hochladen auf dem anderen
+     Gerät und kommt erst mit dem nächsten Datenabgleich herüber.
+     Wer die Seite geöffnet hatte, bevor das passierte, bekam die
+     Meldung, obwohl alles da war. Am Telefon ging dasselbe
+     Dokument einwandfrei auf.
+
+     Die Kennung ist aber gar nicht nötig: Jede Datei trägt in
+     Drive die Belegkennung als eigene Eigenschaft (`appProperties`),
+     eben damit ein umbenanntes "rechnung.pdf" auffindbar bleibt.
+     Also wird danach gesucht - direkt, wo Drive das anbietet,
+     sonst über die Liste. */
+  function kennungBesorgen() {
+    if (dok.driveFileId) return Promise.resolve(dok.driveFileId);
+    if (typeof drive.belegSuchen === 'function') {
+      return mitLimit(Promise.resolve(drive.belegSuchen(dok.id)),
+        'Die Suche in Drive', o);
+    }
+    if (typeof drive.belegListe === 'function') {
+      return mitLimit(Promise.resolve(drive.belegListe()), 'Die Liste aus Drive', o)
+        .then(function (fern) {
+        var treffer = (fern || []).filter(function (f) {
+          return f && f.beleg === dok.id;
+        })[0];
+        return treffer ? treffer.driveId : null;
+      });
+    }
+    return Promise.resolve(null);
+  }
+
+  return kennungBesorgen().then(function (driveId) {
+    if (!driveId) return nein('keineKennung');
+    /* Gefunden heißt auch: Der Datensatz darf es sich merken. */
+    if (dok.driveFileId !== driveId) dok.driveFileId = driveId;
+
+  return mitLimit(Promise.resolve(drive.belegHolen(driveId)), 'Der Beleg', o)
     .then(function (inhalt) {
       if (!inhalt) return nein('nichtInDrive');
       return belege.ablegen(dok.id, inhalt, {
@@ -312,13 +350,85 @@ function nachladen(o) {
       return { erfolg: false, eintrag: null, grund: 'fehler',
         fehler: (e && e.message) ? e.message : String(e) };
     });
+  }).catch(function (e) {
+    return { erfolg: false, eintrag: null, grund: 'fehler',
+      fehler: (e && e.message) ? e.message : String(e) };
+  });
+}
+
+/**
+ * Bringt einen einzelnen Beleg sofort nach Drive.
+ *
+ * Das Gegenstück zu `nachladen`, und der Grund dafür ist derselbe
+ * wie dort, nur andersherum: Der volle Abgleich lief bisher nur,
+ * wenn jemand in der Übersicht einen Knopf drückte. Wer ein Gerät
+ * anlegte und vier Seiten Handbuch fotografierte, hatte die Bilder
+ * danach auf genau einem Telefon. Auf dem zweiten Gerät standen
+ * die vier Seiten in der Liste - die Daten gehen ja von selbst -
+ * und beim Antippen kam "Die Datei zu diesem Beleg ist nicht
+ * auffindbar". Ein Foto, das nur auf einem Telefon liegt, ist beim
+ * nächsten Handywechsel weg.
+ *
+ * Hier wird deshalb nur eine Datei hochgeladen, nichts gelistet
+ * und nichts gelöscht. Das ist Absicht: Aufräumen heißt
+ * entscheiden, was niemand mehr braucht, und das kann niemand
+ * mitten im Anlegen eines Geräts beurteilen - am 25.12.2026 hat
+ * genau so eine Entscheidung acht Belege gekostet.
+ *
+ * Rückgabe: { erfolg, driveFileId, standGeaendert, grund, fehler }
+ */
+function hochladen(o) {
+  var belege = o && o.belege;
+  var drive = o && o.drive;
+  var dok = o && o.dokument;
+
+  function nein(grund, fehler) {
+    return Promise.resolve({ erfolg: false, driveFileId: null,
+      standGeaendert: false, grund: grund, fehler: fehler || null });
+  }
+
+  if (!belege || !drive || !dok || !dok.id) return nein('nichtsZuSenden');
+  if (typeof drive.belegSichern !== 'function') return nein('keinDrive');
+
+  var st = drive.status ? drive.status() : null;
+  if (!st || !st.angemeldet) return nein('nichtAngemeldet');
+  /* Liegt die Datei schon dort, ist hier nichts zu tun. Ein
+     erneutes Senden legte in Drive eine zweite Fassung an. */
+  if (dok.driveFileId) {
+    return Promise.resolve({ erfolg: true, driveFileId: dok.driveFileId,
+      standGeaendert: false, grund: 'schonDort', fehler: null });
+  }
+
+  return Promise.resolve(belege.holen(dok.id))
+    .then(function (eintrag) {
+      if (!eintrag || !eintrag.inhalt) return nein('nichtLokal');
+
+      return mitLimit(Promise.resolve(drive.belegSichern(dok.id, eintrag.inhalt, {
+        dateiname: dok.dateiname || eintrag.dateiname || dok.id,
+        mime: dok.mime || eintrag.mime
+      })), 'Das Hochladen', o).then(function (driveId) {
+        if (!driveId) return nein('keineKennung');
+        /* Die Kennung gehört in den Datensatz, sonst sucht das
+           nächste Gerät von vorn - und der nächste Abgleich lädt
+           dieselbe Datei ein zweites Mal hoch. */
+        var neu = dok.driveFileId !== driveId;
+        dok.driveFileId = driveId;
+        return { erfolg: true, driveFileId: driveId,
+          standGeaendert: neu, grund: null, fehler: null };
+      });
+    })
+    .catch(function (e) {
+      return { erfolg: false, driveFileId: null, standGeaendert: false,
+        grund: 'fehler', fehler: (e && e.message) ? e.message : String(e) };
+    });
 }
 
 var BelegeDrive = {
   dokumenteAus: dokumenteAus,
   plan: plan,
   abgleichen: abgleichen,
-  nachladen: nachladen
+  nachladen: nachladen,
+  hochladen: hochladen
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = BelegeDrive;
