@@ -307,6 +307,48 @@ const einstMitLogin = KI.einstellungen({ KI_AN: 'an', KI_LOGIN: 'an', HOMEIQ_CLI
     p('Zustand meldet aus', k.zustand().an, false);
   }
 
+  /* Die eigene App darf, eine fremde Seite nicht.
+     In der App kommt die Oberflaeche aus der APK und liegt unter
+     appassets.androidplatform.net. Fuer den Browser ist das eine
+     fremde Seite - er schickt einen Origin-Kopf, und ohne Freigabe
+     verwirft er die Antwort, noch bevor die Seite sie sieht. */
+  {
+    const app = 'https://appassets.androidplatform.net';
+    p('die App gilt als eigen',
+      KI.eigenerUrsprung({ headers: { origin: app, host: 'homeiq.run.app' } }), true);
+    p('eine fremde Seite nicht',
+      KI.eigenerUrsprung({ headers: { origin: 'https://boese.example',
+        host: 'homeiq.run.app' } }), false);
+    p('die eigene Seite weiter ja',
+      KI.eigenerUrsprung({ headers: { origin: 'https://homeiq.run.app',
+        host: 'homeiq.run.app' } }), true);
+    p('ohne Origin wie bisher durch',
+      KI.eigenerUrsprung({ headers: { host: 'homeiq.run.app' } }), true);
+  }
+
+  {
+    /* Und die Freigabe haengt an jeder Antwort, nicht nur an der
+       guten: Ohne sie sieht die App statt "Kontingent aufgebraucht"
+       nur einen Netzwerkfehler. */
+    const app = 'https://appassets.androidplatform.net';
+    const k = KI.erzeuge({ einstellungen: KI.einstellungen({}), hole: holeAttrappe([]) });
+    const a = antwortAttrappe();
+    await k.bearbeite(a, anfrageAttrappe(guterKoerper, { origin: app }));
+    p('auch der Fehler traegt die Freigabe',
+      a.kopf['Access-Control-Allow-Origin'], app);
+    p('und sagt, dass es am Ursprung haengt', a.kopf.Vary, 'Origin');
+  }
+
+  {
+    /* Ohne App-Ursprung keine Freigabe - sonst stuende sie an jeder
+       Antwort, die irgendwer abholt. */
+    const k = KI.erzeuge({ einstellungen: KI.einstellungen({}), hole: holeAttrappe([]) });
+    const a = antwortAttrappe();
+    await k.bearbeite(a, anfrageAttrappe(guterKoerper));
+    p('keine Freigabe ohne Grund',
+      a.kopf['Access-Control-Allow-Origin'], undefined);
+  }
+
   /* GET wird abgewiesen */
   {
     const k = KI.erzeuge({ einstellungen: KI.einstellungen({ KI_AN: 'an' }), hole: holeAttrappe([]) });

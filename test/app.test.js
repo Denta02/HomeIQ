@@ -759,6 +759,36 @@ function fenster(lager) {
       w.App.haushalte().some(h => h.id === meins.id), true);
   }
 
+  {
+    /* Die Adresse des eigenen Servers.
+       Im Browser relativ: Die Seite kommt von dort, und ein lokaler
+       Server soll sich selbst fragen und nicht die Wolke. */
+    const w = fenster({});
+    p('ohne Bruecke relativ', w.App.serverUrl('api/ki'), 'api/ki');
+
+    w.HOMEIQ_SERVER = 'https://beispiel.run.app';
+    p('mit Adresse, aber ohne Bruecke: trotzdem relativ',
+      w.App.serverUrl('api/ki'), 'api/ki');
+
+    /* In der App absolut - dort liegt die Oberflaeche unter
+       appassets.androidplatform.net, und 'api/ki' zeigt ins Leere. */
+    w.HomeIQBruecke = { driveStatus: () => '{}' };
+    p('in der App absolut', w.App.serverUrl('api/ki'),
+      'https://beispiel.run.app/api/ki');
+    p('auch mit fuehrendem Schraegstrich', w.App.serverUrl('/api/ki'),
+      'https://beispiel.run.app/api/ki');
+
+    w.HOMEIQ_SERVER = 'https://beispiel.run.app/';
+    p('und mit Schraegstrich am Ende kein doppelter',
+      w.App.serverUrl('api/ki'), 'https://beispiel.run.app/api/ki');
+
+    /* Eine aeltere APK ohne hinterlegte Adresse faellt auf relativ
+       zurueck - dann fehlt die KI wie bisher, aber nichts bricht. */
+    w.HOMEIQ_SERVER = '';
+    p('ohne Adresse relativ', w.App.serverUrl('api/ki'), 'api/ki');
+    delete w.HomeIQBruecke;
+  }
+
   console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();

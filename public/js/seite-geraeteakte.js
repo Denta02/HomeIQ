@@ -578,7 +578,7 @@
     var tok = anmeldeToken();
     if (tok) kopfzeilen['x-id-token'] = tok;
 
-    return window.fetch('api/ki', {
+    return window.fetch(window.App.serverUrl('api/ki'), {
       method: 'POST', headers: kopfzeilen, body: JSON.stringify(koerper)
     }).then(function (a) {
       return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
@@ -3811,7 +3811,8 @@
     /* Was der Server kann, sagt der Server. Scheitert die Frage –
        offline, altes Abbild –, bleibt der Scan einfach aus. */
     var koennen = (window.fetch
-      ? window.fetch('api/faehigkeiten').then(function (a) { return a.json(); })
+      ? window.fetch(window.App.serverUrl('api/faehigkeiten'))
+          .then(function (a) { return a.json(); })
       : Promise.resolve(null)
     ).then(function (f) {
       kiDa = !!(f && f.ki && (f.kiZwecke || []).indexOf('rechnung') !== -1);

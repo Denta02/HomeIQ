@@ -143,6 +143,9 @@ function zaehler(jetzt) {
   return { pruefe: pruefe, erstatten: erstatten, stand: stand };
 }
 
+/** Unter dieser Adresse liefert die Android-App ihre Oberfläche aus. */
+var APP_URSPRUNG = 'https://appassets.androidplatform.net';
+
 /**
  * Kommt die Anfrage von der eigenen Seite?
  *
@@ -157,6 +160,13 @@ function eigenerUrsprung(anfrage) {
   var kopf = (anfrage && anfrage.headers) || {};
   var ursprung = kopf.origin;
   if (!ursprung || ursprung === 'null') return true;
+  /* Die eigene Android-App. Ihre Oberfläche kommt aus der APK und
+     wird vom WebViewAssetLoader unter dieser festen Adresse
+     ausgeliefert - für den Browser also eine fremde Seite, obwohl
+     es dieselbe App ist. Der Kommentar oben gilt weiter, nur die
+     Annahme war falsch: Eine WebView schickt sehr wohl einen
+     Origin-Kopf, sobald die Seite unter https: läuft. */
+  if (ursprung === APP_URSPRUNG) return true;
   var host = kopf['x-forwarded-host'] || kopf.host;
   if (!host) return true;
   var ohneSchema = String(ursprung).replace(/^https?:\/\//i, '');
@@ -700,12 +710,21 @@ function erzeuge(optionen) {
   var abbruch = o.abbruch ||
     (typeof AbortController === 'function' ? function () { return new AbortController(); } : null);
 
-  function antwortJson(antwort, status, daten) {
+  function antwortJson(antwort, status, daten, anfrage) {
     var text = JSON.stringify(daten);
-    antwort.writeHead(status, {
+    var kopf = {
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Length': Buffer.byteLength(text)
-    });
+    };
+    /* Ohne diesen Kopf verwirft der Browser in der App die Antwort,
+       noch bevor die Seite sie sieht - auch die mit dem Ergebnis.
+       Er gehört deshalb an jede Antwort, nicht nur an die guten. */
+    var ursprung = ((anfrage && anfrage.headers) || {}).origin;
+    if (ursprung === APP_URSPRUNG) {
+      kopf['Access-Control-Allow-Origin'] = APP_URSPRUNG;
+      kopf['Vary'] = 'Origin';
+    }
+    antwort.writeHead(status, kopf);
     antwort.end(text);
   }
 
@@ -721,19 +740,19 @@ function erzeuge(optionen) {
 
   function bearbeite(antwort, anfrage) {
     if (!anfrage || String(anfrage.method).toUpperCase() !== 'POST') {
-      return antwortJson(antwort, 405, { fehler: 'Nur POST.' });
+      return antwortJson(antwort, 405, { fehler: 'Nur POST.' }, anfrage);
     }
     if (!einst.an || !hole) {
       return antwortJson(antwort, 503, {
         fehler: 'Das Lesen von Rechnungen ist auf diesem Server nicht eingeschaltet.',
         code: 'AUS'
-      });
+      }, anfrage);
     }
 
     if (!eigenerUrsprung(anfrage)) {
       return antwortJson(antwort, 403, {
         fehler: 'Diese Anfrage kommt nicht von der App.', code: 'FREMD'
-      });
+      }, anfrage);
     }
 
     var absender = absenderVon(anfrage);
@@ -744,7 +763,7 @@ function erzeuge(optionen) {
           ? 'Für heute ist das Kontingent aufgebraucht. Morgen geht es weiter.'
           : 'Zu viele Anfragen hintereinander. Bitte eine Minute warten.',
         code: erlaubt.grund === 'tag' ? 'TAGESLIMIT' : 'ZU_SCHNELL'
-      });
+      }, anfrage);
     }
 
     var anmeldung = einst.loginNoetig
@@ -754,7 +773,7 @@ function erzeuge(optionen) {
     return anmeldung.then(function (a) {
       if (!a.ok) {
         grenze.erstatten();
-        antwortJson(antwort, 401, { fehler: a.fehler, code: 'ANMELDUNG' });
+        antwortJson(antwort, 401, { fehler: a.fehler, code: 'ANMELDUNG' }, anfrage);
         return;
       }
 
@@ -762,14 +781,14 @@ function erzeuge(optionen) {
         var geprueft = pruefeKoerper(roh);
         if (!geprueft.ok) {
           grenze.erstatten();
-          antwortJson(antwort, geprueft.status, { fehler: geprueft.fehler });
+          antwortJson(antwort, geprueft.status, { fehler: geprueft.fehler }, anfrage);
           return;
         }
         return frageVertex(geprueft.body, einst, { hole: hole, metadaten: meta, abbruch: abbruch })
           .then(function (r) {
             console.log('KI ' + geprueft.body.zweck + ' | ' + r.modell +
                         ' | rest heute ' + erlaubt.rest);
-            antwortJson(antwort, 200, { text: r.text, modell: r.modell });
+            antwortJson(antwort, 200, { text: r.text, modell: r.modell }, anfrage);
           });
       });
     }).catch(function (e) {
@@ -781,7 +800,7 @@ function erzeuge(optionen) {
           ? 'Die Datei ist zu groß.'
           : 'Die Rechnung konnte nicht gelesen werden. Bitte später noch einmal.',
         code: status === 413 ? 'ZU_GROSS' : 'FEHLGESCHLAGEN'
-      });
+      }, anfrage);
     });
   }
 

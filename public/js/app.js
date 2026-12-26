@@ -91,6 +91,24 @@
   }
 
   /**
+   * Die Adresse eines eigenen Endpunkts.
+   *
+   * In der App absolut, sonst relativ. `pfad` ohne führenden
+   * Schrägstrich, so wie er bisher im `fetch` stand: 'api/ki'.
+   *
+   * Warum überhaupt: In der App liegt die Oberfläche unter
+   * `appassets.androidplatform.net`, nicht beim Server. 'api/ki'
+   * zeigt dort ins Leere - dieselbe Zeile, zwei Orte, zwei
+   * Bedeutungen. Darum fragt diese Funktion, wo sie steht.
+   */
+  function serverUrl(pfad) {
+    var rein = String(pfad || '').replace(/^\/+/, '');
+    var basis = (typeof window !== 'undefined' && window.HOMEIQ_SERVER) || '';
+    if (!bruecke() || !basis) return rein;
+    return basis.replace(/\/+$/, '') + '/' + rein;
+  }
+
+  /**
    * Startet die App. Liefert ein Promise auf den Zustand.
    * Wirft nicht – Fehler stehen im Zustand und werden angezeigt.
    */
@@ -931,6 +949,7 @@
 
   window.App = {
     starten: starten,
+    serverUrl: serverUrl,
     belegeAbgleichen: belegeAbgleichen,
     belegeAufraeumen: belegeAufraeumen,
     erinnerungenPflegen: erinnerungenPflegen,
