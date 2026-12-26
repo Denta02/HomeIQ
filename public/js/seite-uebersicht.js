@@ -203,7 +203,16 @@
           '<div class="schiene"><i style="width:0%"></i></div></div>';
       }
 
+      /* Das Bild, wenn es eines gibt. Ohne Adresse und verborgen -
+         sie wird nach dem Zeichnen nachgereicht. Ein Platzhalter
+         für Geräte ohne Bild wäre eine Reihe grauer Kästen, die
+         aussähe, als fehlte überall etwas. */
+      var bild = g.bildId
+        ? '<img class="geraetebildchen" data-bild="' + esc(g.bildId) + '" alt="" hidden>'
+        : '';
+
       return '<li><a href="geraeteakte.html?g=' + encodeURIComponent(g.id) + '">' +
+        bild +
         '<div class="zeile1"><span class="name">' + esc(g.name) + '</span>' +
         (kennzahl ? '<span class="kennzahl">' + esc(kennzahl) + '</span>' : '') + '</div>' +
         (g.standort ? '<div class="raum">' + esc(g.standort) + '</div>' : '') +
@@ -395,6 +404,13 @@
 
   /** Die Griffe, die in der Liste stecken und mit ihr neu entstehen. */
   function verdrahteListe() {
+    /* Die Bilder kommen nach. Beim Tippen im Suchfeld wird die
+       Liste bei jedem Buchstaben neu gezeichnet; die Adressen
+       bleiben dabei gemerkt, es wird also nicht jedes Mal neu aus
+       der Datenbank gelesen. */
+    var bst = bildStelle();
+    if (bst) bst.einsetzen(document.getElementById('geraeteliste') || document);
+
     var sl = document.getElementById('sucheLeeren');
     if (sl) sl.addEventListener('click', function () {
       suchText = '';
@@ -1031,6 +1047,16 @@
    */
   function lb() {
     return window.Laden ? window.Laden.gemeinsam() : null;
+  }
+
+  /** Die Bildstelle dieser Seite. Eine für alle Zeichnungen. */
+  var bilder = null;
+  function bildStelle() {
+    if (!bilder && window.Geraetebild) {
+      bilder = window.Geraetebild.erzeuge({
+        belege: window.App.zustand.belege, dokument: document });
+    }
+    return bilder;
   }
 
   /**
