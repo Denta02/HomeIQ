@@ -78,6 +78,17 @@ function erzeugeGeraetebild(einst) {
           if (k.setAttribute) k.setAttribute('hidden', 'hidden');
           return;
         }
+        /* Ein Format, das der Browser nicht entschlüsseln kann -
+           HEIC aus einer Sicherung, die auf dem Telefon vor der
+           Umwandlung entstanden ist -, lädt nicht. Dann bleibt der
+           Platz leer statt mit einem kaputten Rahmen besetzt. In
+           der App gibt es das nicht mehr: Dort wandelt die
+           Dateiauswahl HEIC in JPEG, bevor die Seite es sieht. */
+        if ('onerror' in k) {
+          k.onerror = function () {
+            if (k.setAttribute) k.setAttribute('hidden', 'hidden');
+          };
+        }
         k.setAttribute('src', a);
         if (k.removeAttribute) k.removeAttribute('hidden');
         gesetzt++;
