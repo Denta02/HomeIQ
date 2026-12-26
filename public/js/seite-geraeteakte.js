@@ -2364,7 +2364,8 @@
     abnahme: '',
     firma: '',
     ergebnis: null,      // Vorschau von folgeAusReparatur
-    meldung: null
+    meldung: null,
+    rat: null            // { laeuft } | { text, quellen } | { fehler }
   };
 
   function ablaufLesen() {
@@ -2443,6 +2444,102 @@
     sichern();
   }
 
+  /**
+   * Die Seiten der Bedienungsanleitung, die mitgeschickt werden.
+   *
+   * Was hier liegt, kennt das Gerät besser als jede Websuche: die
+   * Fehlercodetabelle, die Reinigungsanleitung, die Angabe, welcher
+   * Filter wo sitzt. Liegt nichts vor, sucht das Modell im Netz -
+   * dann ist die Antwort allgemeiner, aber immer noch eine.
+   */
+  function anleitungsSeiten() {
+    var max = 3;
+    return (geraet.dokumente || []).filter(function (d) {
+      return (d.typ === 'handbuch' || d.typ === 'anleitung') && (d.dateiname || d.mime);
+    }).slice(0, max);
+  }
+
+  function ratAntwort() {
+    if (!ablauf.rat) return '';
+    if (ablauf.rat.laeuft) return '';
+    if (ablauf.rat.fehler) {
+      return '<p class="meldung fehler">' + esc(ablauf.rat.fehler) + '</p>';
+    }
+    /* Als Absätze, nicht als eine Wand: Das Modell antwortet in
+       Schritten, und die liest man einzeln ab. */
+    var teile = String(ablauf.rat.text || '').split(/\n{2,}/)
+      .map(function (t) { return t.trim(); })
+      .filter(Boolean);
+    return '<div class="rat">' +
+      '<h3 class="ablaufkopf">Rat zum Anliegen</h3>' +
+      teile.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') +
+      '<p class="zusatz">' + esc(ablauf.rat.quelle === 'anleitung'
+        ? 'Gelesen aus deiner hinterlegten Anleitung.'
+        : 'Aus einer Suche im Netz - ohne deine Anleitung, die hier nicht hinterlegt ist.') +
+      ' Antworten einer KI können falsch sein. Im Zweifel gilt die Anleitung.</p>' +
+      '</div>';
+  }
+
+  /**
+   * Fragt das Modell - nach den Gattern, nicht davor.
+   *
+   * `bewerteAnliegen` entscheidet hier ein zweites Mal, obwohl der
+   * Knopf schon nur bei Erlaubnis erscheint. Ein Knopf ist
+   * Darstellung; die Entscheidung gehört an die Stelle, an der es
+   * ernst wird. Wer das Gatter umgeht, kommt hier nicht vorbei.
+   */
+  function ratHolen() {
+    var urteil = SH.bewerteAnliegen(geraet.kategorie, ablauf.symptom);
+    if (!urteil.darfModellFragen) {
+      ablauf.rat = { fehler: 'Für dieses Anliegen gibt es keine Selbsthilfe.' };
+      zeichnen(); return;
+    }
+
+    var seiten = anleitungsSeiten();
+    ablauf.rat = { laeuft: true };
+    zeichnen();
+
+    var bezeichnung = [geraet.identitaet.hersteller, geraet.identitaet.modell || geraet.name]
+      .filter(Boolean).join(' ');
+
+    var auftrag = SH.selbsthilfePrompt(urteil, bezeichnung) +
+      '\n\nAnliegen: ' + String(ablauf.symptom || '').trim() +
+      (seiten.length
+        ? '\n\nDie mitgeschickten Seiten stammen aus der Bedienungsanleitung dieses Geräts. ' +
+          'Beziehe dich zuerst auf sie; nur was dort fehlt, ergänze aus allgemeinem Wissen.'
+        : '\n\nEs liegt keine Anleitung vor. Suche im Netz nach der Anleitung dieses Geräts ' +
+          'und sage dazu, worauf du dich stützt.');
+
+    var belege = window.App.zustand.belege;
+    var holen = seiten.map(function (d) {
+      return Promise.resolve(belege && belege.holen ? belege.holen(d.id) : null)
+        .then(function (e) { return (e && e.inhalt) ? alsDatenUrl(e.inhalt) : null; })
+        .catch(function () { return null; });
+    });
+
+    Promise.all(holen).then(function (urls) {
+      var inhalt = [{ type: 'text', text: auftrag }];
+      urls.filter(Boolean).forEach(function (u) {
+        inhalt.push({ type: 'image_url', image_url: { url: u } });
+      });
+      return kiSenden(null, {
+        zweck: 'hilfe',
+        messages: [{ role: 'user', content: inhalt }]
+      });
+    }).then(function (a) {
+      if (!a.ok || !a.daten || !a.daten.text) {
+        ablauf.rat = { fehler: (a.daten && a.daten.fehler) || 'Es kam keine Antwort.' };
+      } else {
+        ablauf.rat = { text: a.daten.text,
+          quelle: seiten.length ? 'anleitung' : 'netz' };
+      }
+      zeichnen();
+    }).catch(function (f) {
+      ablauf.rat = { fehler: 'Die Anfrage ging nicht durch: ' + (f && f.message) };
+      zeichnen();
+    });
+  }
+
   function stoerungsAblauf() {
     var urteil = SH.bewerteAnliegen(geraet.kategorie, ablauf.symptom);
 
@@ -2459,8 +2556,20 @@
         '<br>Themen: ' + esc(urteil.erlaubteThemen.join(' · ')) + '</div>';
     }
 
+    /* Der Knopf stand hier seit dem Entwurf, abgeschaltet, mit dem
+       Hinweis "Im Prototyp ohne Modellanbindung". Jetzt tut er
+       etwas - und zwar nur, wenn die Gatter es erlauben und ein
+       Anliegen dasteht. Ohne Beschreibung gäbe es nichts zu
+       fragen, und das Modell würde raten. */
+    var ratBereit = urteil.darfModellFragen && kiDa
+      && String(ablauf.symptom || '').trim().length >= 5;
     var knopfKI = urteil.darfModellFragen
-      ? '<button type="button" class="knopf zart" disabled title="Im Prototyp ohne Modellanbindung">KI um Rat fragen</button>'
+      ? '<button type="button" class="knopf zart" data-rat="1"' +
+          (ratBereit && !(ablauf.rat && ablauf.rat.laeuft) ? '' : ' disabled') +
+          (!kiDa ? ' title="Auf diesem Server ist die KI nicht eingeschaltet"'
+                 : (ratBereit ? '' : ' title="Beschreibe zuerst, was passiert ist"')) +
+          '>' + (ablauf.rat && ablauf.rat.laeuft ? 'Wird gelesen …' : 'KI um Rat fragen') +
+          '</button>' + ratAntwort()
       : '';
 
     var vorschau = '';
@@ -4054,6 +4163,7 @@
     if (vorl) { alleSchliessen(null); vorlageHinzufuegen(vorl.getAttribute('data-vorlage')); return; }
 
     if (e.target.closest('[data-pruefen]')) { alleSchliessen(null); ablaufLesen(); zeichnen(); return; }
+    if (e.target.closest('[data-rat]')) { alleSchliessen(null); ablaufLesen(); ratHolen(); return; }
     if (e.target.closest('[data-folge]'))   { alleSchliessen(null); folgeBerechnen(); return; }
     if (e.target.closest('[data-uebernehmen]')) { alleSchliessen(null); folgeUebernehmen(); return; }
     if (e.target.closest('[data-verwerfen]')) {
