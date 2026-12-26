@@ -2072,9 +2072,33 @@
     var mAuf = bAuf ? bAuf.an('beleg-sichern') : null;
     function aufFertig() { if (bAuf && mAuf) { bAuf.aus(mAuf); mAuf = null; } }
 
-    belege.ablegen(id, datei, {
-      dateiname: datei.name, mime: datei.type, groesseBytes: datei.size
-    }).then(function (r) {
+    /* Hier fehlte das Verkleinern.
+       -------------------------------------------------------
+       Der Eintrag unten benutzt `fassung` - Name, Typ und Größe
+       der verkleinerten Datei -, nur wurde nie eine erzeugt. Das
+       Ergebnis war `ReferenceError: fassung is not defined`,
+       mitten in einem Versprechen: Der Beleg lag danach im
+       Speicher, stand aber in keinem Datensatz, und auf dem
+       Bildschirm passierte gar nichts. Seit dem Verkleinern war
+       jedes Anhängen eines Belegs so.
+
+       Eine Anleitung wird weniger stark verkleinert als ein
+       Kassenbon: Sie soll später lesbar sein, auch das
+       Kleingedruckte. 3000 Punkte lange Kante bei hoher Güte
+       sind etwa ein Megabyte - genug zum Lesen und wenig genug
+       für den Weg über die Brücke nach Drive. */
+    var lesbar = (typ === 'handbuch' || typ === 'garantiebedingungen');
+    var ohne = { datei: datei, name: datei.name, mime: datei.type,
+      groesse: datei.size, verkleinert: false };
+    var vorbereiten = window.Bild
+      ? window.Bild.verkleinern(datei,
+          lesbar ? { maxKante: 3000, guete: 0.9 } : {})
+      : Promise.resolve(ohne);
+
+    vorbereiten.then(function (fassung) {
+      return belege.ablegen(id, fassung.datei || datei, {
+        dateiname: fassung.name, mime: fassung.mime, groesseBytes: fassung.groesse
+      }).then(function (r) {
       if (!r.erfolg) {
         aufFertig();
         belegMeldung = { art: 'fehler', text: r.fehler };
@@ -2103,7 +2127,17 @@
       belegMeldung = { art: r.warnung ? 'hinweis' : 'erfolg',
         text: (r.warnung ? r.warnung + ' ' : '') + 'Beleg aufgenommen.' + kleiner };
       return Promise.resolve(sichern()).then(aufFertig, aufFertig);
-    }, function (f) { aufFertig(); throw f; });
+      });
+    }).catch(function (f) {
+      /* Ein Fehler hier blieb bisher unsichtbar: Er landete in
+         einem Versprechen, das niemand abfing, und auf dem
+         Bildschirm stand weiter das Formular. */
+      aufFertig();
+      belegMeldung = { art: 'fehler',
+        text: 'Der Beleg ließ sich nicht aufnehmen: ' +
+          ((f && f.message) || 'unbekannter Grund') };
+      zeichnen();
+    });
   }
 
   function belegOeffnen(id) {
