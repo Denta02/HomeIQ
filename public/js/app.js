@@ -931,6 +931,45 @@
     });
   }
 
+  /**
+   * Bringt einen frisch angelegten Beleg sofort nach Drive.
+   *
+   * Der volle Abgleich lief bisher nur auf Knopfdruck in der
+   * Übersicht. Wer ein Gerät anlegte und vier Seiten Handbuch
+   * fotografierte, hatte die Bilder danach auf genau einem
+   * Telefon - und beim nächsten Handywechsel gar nicht mehr.
+   *
+   * Hier geht nur diese eine Datei hinauf: kein Listen, kein
+   * Aufräumen. Scheitert es, ist nichts verloren - der Beleg liegt
+   * lokal, und der nächste Abgleich nimmt ihn mit. Deshalb wirft
+   * diese Funktion auch nie; sie meldet nur, was war.
+   */
+  function belegHochladen(dokument) {
+    var leer = { erfolg: false, grund: 'nichtMoeglich' };
+    if (!window.BelegeDrive || !window.BelegeDrive.hochladen) return Promise.resolve(leer);
+    if (!zustand.belege || !zustand.drive || !dokument) return Promise.resolve(leer);
+    if (!plattform().belege) return Promise.resolve(leer);
+    if (zustand.defekt) return Promise.resolve(leer);
+
+    var st = zustand.drive.status && zustand.drive.status();
+    if (!st || !st.angemeldet) return Promise.resolve(leer);
+
+    return window.BelegeDrive.hochladen({
+      belege: zustand.belege,
+      drive: zustand.drive,
+      dokument: dokument
+    }).then(function (r) {
+      /* Die Kennung gehört in den gespeicherten Stand, sonst sucht
+         das nächste Gerät von vorn und lädt dieselbe Datei noch
+         einmal hoch. */
+      if (r && r.standGeaendert) return speichernTechnisch().then(function () { return r; });
+      return r;
+    }).catch(function (e) {
+      return { erfolg: false, grund: 'fehler',
+        fehler: (e && e.message) ? e.message : String(e) };
+    });
+  }
+
   function belegeAbgleichen() {
     var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [],
       fehler: [], nichtGeloescht: 0 };
@@ -980,6 +1019,7 @@
     starten: starten,
     serverUrl: serverUrl,
     belegeAbgleichen: belegeAbgleichen,
+    belegHochladen: belegHochladen,
     belegeAufraeumen: belegeAufraeumen,
     erinnerungenPflegen: erinnerungenPflegen,
     loeschHindernis: loeschHindernis,
