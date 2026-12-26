@@ -33,6 +33,17 @@
 var LADEN_VERZUG_MS = 180;
 var LADEN_MINDEST_MS = 400;
 
+/**
+ * Nach dieser Zeit geht der Balken aus, auch wenn niemand seine
+ * Marke zurückgegeben hat.
+ *
+ * Ein Balken, der nie endet, ist eine Lüge - er behauptet Arbeit,
+ * wo nichts mehr geschieht. Die Zeitlimits an den Wegen nach
+ * draußen sorgen dafür, dass das kaum vorkommt; dies ist das Netz
+ * darunter, für den Fall, dass jemand eine Marke vergisst.
+ */
+var LADEN_HOECHSTENS_MS = 90000;
+
 function erzeugeLaden(einst) {
   var o = einst || {};
   var dok = o.dokument || (typeof document !== 'undefined' ? document : null);
@@ -40,6 +51,7 @@ function erzeugeLaden(einst) {
   var abbrechen = o.clearTimeout || (typeof clearTimeout !== 'undefined' ? clearTimeout : null);
   var verzug = typeof o.verzug === 'number' ? o.verzug : LADEN_VERZUG_MS;
   var mindest = typeof o.mindest === 'number' ? o.mindest : LADEN_MINDEST_MS;
+  var hoechstens = typeof o.hoechstens === 'number' ? o.hoechstens : LADEN_HOECHSTENS_MS;
   var jetzt = o.jetzt || function () { return Date.now(); };
 
   var offen = {};
@@ -48,6 +60,7 @@ function erzeugeLaden(einst) {
   var seit = 0;
   var uhrAn = null;
   var uhrAus = null;
+  var uhrNotaus = null;
   var knoten = null;
 
   function anzahl() {
@@ -88,7 +101,23 @@ function erzeugeLaden(einst) {
     offen[marke] = grund || true;
     if (!sichtbar && !uhrAn && spaeter) uhrAn = spaeter(zeigen, verzug);
     if (uhrAus && abbrechen) { abbrechen(uhrAus); uhrAus = null; }
+    /* Das Netz darunter: Nach spätestens anderthalb Minuten ist
+       Schluss, auch wenn niemand seine Marke zurückgibt. */
+    if (!uhrNotaus && spaeter && hoechstens > 0) {
+      uhrNotaus = spaeter(notaus, hoechstens);
+    }
     return marke;
+  }
+
+  function notaus() {
+    uhrNotaus = null;
+    if (!anzahl()) return;
+    offen = {};
+    if (uhrAn && abbrechen) { abbrechen(uhrAn); uhrAn = null; }
+    verstecken();
+    if (typeof console !== 'undefined' && console.warn) {
+      console.warn('Ladebalken: niemand hat sich zurückgemeldet, Balken abgeschaltet.');
+    }
   }
 
   /** Gibt eine Marke zurück. Unbekannte Marken sind harmlos. */
@@ -98,6 +127,7 @@ function erzeugeLaden(einst) {
     if (anzahl()) return anzahl();
 
     if (uhrAn && abbrechen) { abbrechen(uhrAn); uhrAn = null; }
+    if (uhrNotaus && abbrechen) { abbrechen(uhrNotaus); uhrNotaus = null; }
     if (!sichtbar) return 0;
 
     var gesehen = jetzt() - seit;
@@ -144,7 +174,8 @@ var Laden = {
   erzeuge: erzeugeLaden,
   gemeinsam: gemeinsam,
   VERZUG_MS: LADEN_VERZUG_MS,
-  MINDEST_MS: LADEN_MINDEST_MS
+  MINDEST_MS: LADEN_MINDEST_MS,
+  HOECHSTENS_MS: LADEN_HOECHSTENS_MS
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Laden;

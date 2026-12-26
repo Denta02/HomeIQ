@@ -131,6 +131,36 @@ function bau(o) {
   p('die echte zaehlt', l.sichtbar(), false);
 }
 
+{
+  /* Das Netz darunter: Vergisst jemand seine Marke, geht der
+     Balken trotzdem irgendwann aus. Einer, der nie endet,
+     behauptet Arbeit, wo nichts mehr geschieht. */
+  const stillerWarner2 = console.warn;
+  console.warn = () => {};
+  const { u, l } = bau({ hoechstens: 5000 });
+  l.an('vergessen');
+  u.lauf(300);
+  p('erst sichtbar', l.sichtbar(), true);
+  u.lauf(6000);
+  p('dann von selbst aus', l.sichtbar(), false);
+  p('und nichts mehr offen', l.offen(), 0);
+  console.warn = stillerWarner2;
+}
+
+{
+  /* Wer sich zurueckmeldet, loest das Netz wieder auf - sonst
+     ginge ein spaeterer, langer Vorgang zu frueh aus. */
+  const { u, l } = bau({ hoechstens: 5000 });
+  const a = l.an();
+  u.lauf(300);
+  l.aus(a);
+  u.lauf(1000);
+  const b = l.an();
+  u.lauf(4500);
+  p('der neue laeuft weiter', l.sichtbar(), true);
+  l.aus(b);
+}
+
 (async () => {
   {
     /* waehrend(): nimmt ein Versprechen ab, auch ein scheiterndes. */
