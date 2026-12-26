@@ -30,7 +30,7 @@ function urlKlasse() {
 
 function knoten(id) {
   const attr = { 'data-bild': id };
-  return { attr,
+  return { attr, onerror: null,
     getAttribute: (k) => (k in attr ? attr[k] : null),
     setAttribute: (k, v) => { attr[k] = v; },
     removeAttribute: (k) => { delete attr[k]; } };
@@ -118,6 +118,20 @@ function wurzelMit(liste) {
     const g = G.erzeuge({});
     p('ohne alles null', await g.adresse('b1'), null);
     p('und nichts einzusetzen', await g.einsetzen(null), 0);
+  }
+
+  {
+    /* Ein Format, das der Browser nicht lesen kann - HEIC aus
+       einer alten Sicherung -, laedt nicht. Dann bleibt der Platz
+       leer statt mit einem kaputten Rahmen besetzt. */
+    const a = knoten('b1');
+    const g = G.erzeuge({ belege: speicher({ b1: { inhalt: 'A' } }), URL: urlKlasse() });
+    await g.einsetzen(wurzelMit([a]));
+    p('Adresse gesetzt', a.getAttribute('src').slice(0, 5), 'blob:');
+    p('und sichtbar', a.getAttribute('hidden'), null);
+    p('ein Fehlerweg ist da', typeof a.onerror, 'function');
+    a.onerror();
+    p('nach dem Fehler verborgen', a.getAttribute('hidden'), 'hidden');
   }
 
   {
