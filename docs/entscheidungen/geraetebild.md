@@ -51,3 +51,46 @@ zusätzlich durch die Brücke.
 
 Das alte Bild wird erst gelöscht, wenn das neue steht. Scheitert
 das Speichern, ist das bisherige noch da.
+
+## Was der Abgleich mit VehicleIQ gebracht hat
+
+Zwei Unterschiede, beide nicht sichtbar, beide wichtig.
+
+**`toBlob` antwortet auf Android nicht immer.** In VehicleIQ steht
+an der Stelle ein Kommentar: "liefert in manchen Android-WebViews
+nichts — Rückruf bleibt aus oder null". HomeIQs `bild.js` hatte
+weder Notlösung noch Zeitlimit. Der Fall "null" wäre glimpflich
+ausgegangen (das Original bliebe), der Fall "gar keine Antwort"
+nicht: Das Versprechen bliebe für immer offen, und in der
+Oberfläche stünde ewig "Bild wird gespeichert".
+
+Jetzt wie dort: erst `toBlob`, bei leerem Ergebnis `toDataURL`,
+und nach zweieinhalb Sekunden ohne Antwort ebenfalls `toDataURL`.
+Kommt auch dabei nichts heraus, bleibt das Original - verkleinert
+ist schön, kein Beleg ist schlimm.
+
+Das galt für Belege genauso. Die Lücke war also älter als dieses
+Bild und hätte uns irgendwann ohne erkennbaren Grund getroffen.
+
+**Kein `capture="environment"`.** Das öffnet auf Android sofort
+die Kamera und nimmt die Galerie weg. Wer das Foto vom Hersteller
+oder ein vorhandenes Bild nehmen will, käme nicht mehr daran.
+VehicleIQ lässt beides zu; der gewöhnliche Dateidialog bietet die
+Kamera als eine Möglichkeit unter mehreren.
+
+Beim Typenschild bleibt `capture` stehen: Dort steht man vor dem
+Gerät und fotografiert.
+
+## Was VehicleIQ hat und hier (noch) fehlt
+
+Einen Zuschnitt. Dort wird jedes Fahrzeugbild auf 960×480
+zugeschnitten, mit Schieben und Zoomen in einem eigenen Fenster.
+Das gibt überall gleich hohe Karten und kleine, berechenbare
+Dateien.
+
+Hier übernimmt das vorerst die Darstellung: In der Liste schneidet
+`object-fit: cover` auf ein Quadrat zu, in der Akte begrenzt
+`max-height` die Höhe. Das sieht in den meisten Fällen gleich aus
+- nur bestimmt der Mensch den Ausschnitt nicht selbst, und ein
+Hochformat zeigt in der Liste seine Mitte statt dessen, was
+gemeint war.

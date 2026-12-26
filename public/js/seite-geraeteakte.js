@@ -1162,8 +1162,17 @@
    */
   function bildBlock() {
     var hat = !!geraet.bildId;
+    /* Ohne `capture`: VehicleIQ macht es genauso, und das ist
+       richtig. `capture="environment"` öffnet auf Android sofort
+       die Kamera und nimmt damit die Galerie weg - wer das Foto
+       vom Hersteller oder ein altes Bild nehmen will, kommt nicht
+       mehr daran. Der gewöhnliche Dateidialog bietet die Kamera
+       als eine Möglichkeit unter mehreren an.
+
+       Beim Typenschild ist es umgekehrt richtig: Dort steht man
+       vor dem Gerät und fotografiert, deshalb bleibt es dort. */
     var datei = '<input type="file" id="ge_bilddatei" class="versteckt" ' +
-      'accept="image/*" capture="environment">';
+      'accept="image/*">';
 
     if (bildLauf) {
       return '<div class="geraetebild laeuft">' + datei +
@@ -1210,20 +1219,44 @@
     }
 
     var altId = geraet.bildId;
-    bildLauf = true;
     bildMeldung = null;
-    zeichnen();
 
     var lb2 = lb();
     var m2 = lb2 ? lb2.an('bild') : null;
     function fertig() { if (lb2 && m2) { lb2.aus(m2); m2 = null; } }
 
-    var kleiner = window.Bild
-      ? window.Bild.verkleinern(datei, { maxKante: 1280 })
-      : Promise.resolve({ datei: datei, name: datei.name, mime: datei.type,
-                          groesse: datei.size, verkleinert: false });
+    /* Erst zuschneiden, dann ablegen.
+       -------------------------------------------------------
+       Der Zuschnitt liefert ein Quadrat fester Größe - damit
+       zeigt die Liste denselben Ausschnitt wie die Akte, und der
+       Mensch hat ihn selbst bestimmt. Bricht er ab oder kann der
+       Browser das Bild nicht lesen, kommt null zurück; dann wird
+       wie bisher nur verkleinert. Ein Abbruch im Zuschnitt soll
+       nicht heißen, dass gar kein Bild geht. */
+    var vorbereitet = window.Zuschnitt
+      ? window.Zuschnitt.erzeuge({}).oeffnen(datei).then(function (blob) {
+          if (!blob) return null;
+          var name = String(datei.name || 'bild')
+            .replace(/\.[a-z0-9]+$/i, '') + '.jpg';
+          return { datei: blob, name: name, mime: 'image/jpeg',
+            groesse: blob.size, verkleinert: true, vorher: datei.size };
+        })
+      : Promise.resolve(null);
 
-    kleiner.then(function (fassung) {
+    vorbereitet.then(function (zugeschnitten) {
+      if (zugeschnitten) return zugeschnitten;
+      return window.Bild
+        ? window.Bild.verkleinern(datei, { maxKante: 1280 })
+        : { datei: datei, name: datei.name, mime: datei.type,
+            groesse: datei.size, verkleinert: false };
+    }).then(function (fassung) {
+      /* Jetzt erst "wird gespeichert": Solange das
+         Zuschnittfenster offen stand, wartete niemand - da wurde
+         gearbeitet. Der Hinweis gehört an die Stelle, an der die
+         Seite wirklich nichts tun kann. */
+      bildLauf = true;
+      zeichnen();
+
       var id = 'dok_' + Date.now();
       return belege.ablegen(id, fassung.datei || datei, {
         dateiname: fassung.name, mime: fassung.mime, groesseBytes: fassung.groesse

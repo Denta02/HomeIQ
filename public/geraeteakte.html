@@ -613,6 +613,41 @@
      begrenzt: Ein Hochformat vom Telefon füllte sonst den ganzen
      Bildschirm, und die Daten, derentwegen man die Akte öffnet,
      stünden darunter außer Sicht. */
+  /* Das Zuschnittfenster.
+     ---------------------------------------------------------
+     Über allem, mit abgedunkeltem Grund: Hier gibt es genau eine
+     Sache zu tun, und die Seite dahinter soll nicht mitreden.
+
+     Die Leinwand rechnet in 1024 Punkten, zeigt sich aber so
+     groß, wie das Fenster es zulässt - `touch-action: none`,
+     damit Schieben und Aufziehen hier ankommen und nicht die
+     Seite darunter scrollen. */
+  .zuschnitt {
+    position: fixed; inset: 0; z-index: 3000;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.72); padding: 16px;
+  }
+  .zuschnitt-kasten {
+    background: var(--karte); border: 1px solid var(--linie);
+    border-radius: 16px; padding: 16px; max-width: min(92vw, 520px);
+  }
+  .zuschnitt-titel {
+    margin: 0 0 10px; font-family: var(--schmal);
+    font-size: 13px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--stumm);
+  }
+  .zuschnitt-feld {
+    width: min(78vw, 440px); height: min(78vw, 440px);
+    overflow: hidden; border-radius: 12px;
+    background: var(--erhoben); border: 1px solid var(--linie);
+    touch-action: none; cursor: grab;
+  }
+  .zuschnitt-leinwand { width: 100%; height: 100%; display: block; }
+  .zuschnitt-hinweis {
+    margin: 10px 0 0; font-size: 12.5px; color: var(--stumm);
+  }
+  .zuschnitt-knoepfe { margin-top: 12px; }
+
   .geraetebild { margin: 14px 0 4px; }
   .geraetebild img {
     display: block; max-width: 100%; max-height: 220px;
@@ -898,6 +933,7 @@
 <script src="js/zurueck.js"></script>
 <script src="js/laden.js"></script>
 <script src="js/geraetebild.js"></script>
+<script src="js/zuschnitt.js"></script>
 <script src="js/seite-geraeteakte.js"></script>
 </body>
 </html>
