@@ -170,7 +170,10 @@ function bau(opts){
   dr.stand = {name:'Aus Drive', geaendert:'2026-09-20T10:00:00Z', geraete:[]};
   const r = await sy.beimStart({name:'Vorgabe', geaendert:'2026-09-01T10:00:00Z', geraete:[]});
   p('Drive fuehrt', r.daten.name, 'Aus Drive');
-  p('Quelle benannt', r.quelle, 'fern führend');
+  /* Hiess frueher "fern fuehrend". Ohne offenen Vermerk wird der
+     Stand aus Drive jetzt ganz uebernommen statt zusammengefuehrt
+     - nur so kommt auch an, was dort geloescht wurde. */
+  p('Quelle benannt', r.quelle, 'fern (ganz übernommen)');
   p('kein offener Vermerk', r.offenerVermerk, false);
 }
 
@@ -1087,6 +1090,82 @@ function bau(opts){
   p('gelesen zaehlt als Abgleich', !!z.letzterErfolg, true);
   p('nichts hochgeladen', dr.schreibVersuche, 0);
   p('und es steht dran, was dabei herauskam', !!z.letzteQuelle, true);
+}
+
+/* ─── Geloeschtes muss ankommen ──────────────────────────────── */
+
+{
+  /* Der 26.12.2026, 18:44, als Test.
+     In der Webfassung wurde der Haushalt "Test" um 18:43 geloescht.
+     Das Telefon glich um 18:44 ab, meldete "fern fuehrend" - und
+     zeigte "Test" weiter an. Der Abgleich hatte die richtige Seite
+     gewaehlt und trotzdem das Falsche getan: Eine Vereinigung nach
+     Kennung kann nichts loeschen. */
+  const { sp, sy, dr } = bau();
+  await sp.sichern('objekt', { schemaVersion: 2, geaendert: '2026-12-26T17:40:00.000Z',
+    objekte: [{ id: 'o1', name: 'Brückenstr. 3', geaendert: '2026-12-26T17:40:00.000Z',
+                geraete: [] },
+              { id: 'o2', name: 'Test', geaendert: '2026-12-26T17:19:03.978Z',
+                geraete: [] }] });
+
+  dr.stand = { schemaVersion: 2, geaendert: '2026-12-26T17:43:43.900Z',
+    objekte: [{ id: 'o1', name: 'Brückenstr. 3',
+                geaendert: '2026-12-26T17:43:43.900Z', geraete: [] }] };
+
+  const r = await sy.beimStart();
+  p('ganz uebernommen', r.quelle, 'fern (ganz übernommen)');
+  p('"Test" ist weg', r.daten.objekte.map(function (o) { return o.name; }),
+    ['Brückenstr. 3']);
+}
+
+{
+  /* Die Gegenprobe: Wer etwas Eigenes offen hat, verliert es
+     nicht. Dann wird weiter zusammengefuehrt - auch wenn dabei
+     etwas zurueckkommt, das drueben geloescht wurde. Lieber ein
+     Haushalt zu viel als die Arbeit von heute Nachmittag weg. */
+  const { u, sy, dr } = bau({ schreibenSchlaegtFehl: true });
+  await sy.aenderung({ schemaVersion: 2, geaendert: '2026-12-26T17:40:00.000Z',
+    objekte: [{ id: 'o1', name: 'Hier getippt',
+                geaendert: '2026-12-26T17:40:00.000Z', geraete: [] }] });
+  await u.lauf(0);
+  p('der Vermerk steht offen', (await sy.vermerkLesen()).offen, true);
+
+  dr.schreibenSchlaegtFehl = false;
+  dr.stand = { schemaVersion: 2, geaendert: '2026-12-26T17:43:43.900Z',
+    objekte: [{ id: 'o2', name: 'Nur in Drive',
+                geaendert: '2026-12-26T17:43:43.900Z', geraete: [] }] };
+  const r = await sy.beimStart();
+  p('nichts weggeworfen', r.daten.objekte.length, 2);
+}
+
+{
+  /* Buchhaltung stellt die Uhr nicht vor.
+     Der Belegabgleich traegt Drive-Kennungen nach. Das ist eine
+     Aenderung an der Datei, aber keine am Inhalt - und machte das
+     Telefon nach jedem Start neuer als alle anderen. Am 26.12.2026
+     hiess es deshalb um 18:44 "lokal fuehrend", obwohl eine Stunde
+     zuvor in der Webfassung gearbeitet worden war. */
+  const { sy, dr } = bau();
+  const stand = { schemaVersion: 2, geaendert: '2026-12-26T17:40:00.000Z',
+    objekte: [{ id: 'o1', name: 'Haus', geraete: [] }] };
+  await sy.aenderung(stand, { zeitBehalten: true });
+  p('die Uhr steht still', stand.geaendert, '2026-12-26T17:40:00.000Z');
+
+  await sy.aenderung(stand);
+  p('eine echte Aenderung stellt sie',
+    stand.geaendert !== '2026-12-26T17:40:00.000Z', true);
+}
+
+{
+  /* Und ein Platzhalter bleibt einer: Wer nur Kennungen nachtraegt,
+     hat noch keinen Haushalt angelegt. */
+  const { sy, dr } = bau();
+  sy.platzhalterSetzen(true);
+  await sy.aenderung({ schemaVersion: 2, geaendert: '2026-12-26T17:40:00.000Z',
+    objekte: [{ id: 'o1', name: 'Mein Zuhause', geraete: [] }] },
+    { zeitBehalten: true });
+  await sy.sofortSchreiben();
+  p('nichts nach Drive', dr.schreibVersuche, 0);
 }
 
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');

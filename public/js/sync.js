@@ -314,6 +314,38 @@ function erzeugeSync(optionen) {
           z = { objekt: fern, quelle: 'fern (hier war nichts)', konflikte: [] };
         }
 
+        /* Wer nichts Eigenes offen hat, bekommt die neuere Seite
+           ganz - auch das, was dort fehlt.
+           -------------------------------------------------------
+           `zusammenfuehren` vereinigt Haushalte und Geräte nach
+           Kennung. Das ist richtig, wenn zwei Geräte unabhängig
+           gearbeitet haben: Niemand verliert etwas. Es ist falsch,
+           wenn nur eine Seite gearbeitet hat - denn eine
+           Vereinigung kann nichts löschen. Was auf dem anderen
+           Gerät gelöscht wurde, kommt von hier zurück, und zwar
+           für immer.
+
+           Am 26.12.2026 war das der Haushalt "Test": in der
+           Webfassung um 18:43 gelöscht, auf dem Telefon um 18:44
+           abgeglichen, und er stand weiter da. Der Abgleich hatte
+           sogar "fern führend" gemeldet - er hat die richtige
+           Seite gewählt und trotzdem das Falsche getan.
+
+           `vermerk.offen` sagt, ob dieses Gerät etwas hat, das
+           Drive noch nie gesehen hat. Steht dort nichts, ist der
+           lokale Stand nichts weiter als eine ältere Abschrift von
+           Drive - und eine ältere Abschrift hat nichts zu
+           verteidigen.
+
+           Nur in diese Richtung. Umgekehrt - lokal neuer, nichts
+           offen - wird nicht ganz übernommen: Dass die Uhr hier
+           vorgeht, heißt nicht, dass Drive nichts zu sagen hätte.
+           Dann bleibt es bei der Vereinigung, die nichts wegwirft. */
+        if (fern && lokal && !vermerk.offen
+            && zeit(fern.geaendert) > zeit(lokal.geaendert)) {
+          z = { objekt: fern, quelle: 'fern (ganz übernommen)', konflikte: [] };
+        }
+
         if (vermerk.offen && lokal) {
           /* Lokale Änderungen haben Drive nie erreicht. Die
              Zusammenführung bleibt, aber lokal gibt bei Gleichstand
@@ -408,16 +440,38 @@ function erzeugeSync(optionen) {
    * Jede Änderung geht hier durch. Lokal wird sofort geschrieben,
    * Drive gebündelt.
    */
-  function aenderung(daten) {
+  /**
+   * `o.zeitBehalten`: Buchhaltung, die die Uhr nicht vorstellt.
+   *
+   * Der Belegabgleich trägt Drive-Kennungen in den Datensatz ein.
+   * Das ist eine Änderung an der Datei, aber keine am Inhalt - und
+   * bisher setzte sie trotzdem `geaendert` auf jetzt.
+   *
+   * Die Folge war, dass ein Telefon nach jedem Start neuer aussah
+   * als alle anderen. Am 26.12.2026 hieß es deshalb um 18:44
+   * "lokal führend", obwohl eine Stunde zuvor in der Webfassung
+   * gearbeitet worden war. Ein Gerät, das nur nachträgt, darf
+   * nicht gewinnen.
+   *
+   * Und ein Platzhalter bleibt einer: Wer nur Kennungen nachträgt,
+   * hat noch keinen Haushalt angelegt.
+   */
+  function aenderung(daten, o) {
     if (!daten) {
       return Promise.resolve({ erfolg: false, fehler: 'Keine Daten übergeben.' });
     }
 
-    daten.geaendert = new Date(jetzt()).toISOString();
+    var technisch = !!(o && o.zeitBehalten);
 
-    /* Hier war ein Mensch am Werk: Ab jetzt ist es ein Datenstand
-       und kein Platzhalter mehr. */
-    platzhalter = false;
+    if (!technisch) {
+      daten.geaendert = new Date(jetzt()).toISOString();
+      /* Hier war ein Mensch am Werk: Ab jetzt ist es ein Datenstand
+         und kein Platzhalter mehr. */
+      platzhalter = false;
+    } else if (!daten.geaendert) {
+      /* Ohne jeden Zeitstempel wäre der Stand nirgends einzuordnen. */
+      daten.geaendert = new Date(jetzt()).toISOString();
+    }
 
     /* Der lokale Schreibvorgang ist hiermit angestoßen. Auf sein
        Ergebnis wird erst unten gewartet – die Drive-Planung darf
