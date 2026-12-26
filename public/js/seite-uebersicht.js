@@ -973,6 +973,26 @@
 
   /* Das Menue wird einmal gebaut und bleibt. Es haengt am Dokument,
      nicht an der Huelle – sonst waere es nach jedem Neuzeichnen weg. */
+  /**
+   * Was die Zurück-Taste hier zumachen kann.
+   *
+   * Nur das Menüblatt - andere Dialoge gibt es auf der Übersicht
+   * nicht. Gibt true, wenn etwas zugegangen ist; dann bleibt
+   * Android stehen, statt eine Seite zurückzugehen.
+   */
+  function zurueckAnmelden() {
+    if (!window.Zurueck) return;
+    var z = window.Zurueck.erzeuge({});
+    z.anmelden(function () {
+      if (menue && menue.istOffen && menue.istOffen()) {
+        menue.schliessen();
+        return true;
+      }
+      return false;
+    });
+    z.registriereGlobal();
+  }
+
   function menueBauen() {
     menue = window.Menue.erzeuge({
       app: window.App,
@@ -1028,6 +1048,7 @@
       return window.App.einstellungLesen('sprache', vorgabe).then(function (code) {
         I.setze(code);
         menueBauen();
+        zurueckAnmelden();
         zeichnen();
         driveHorcher();
         return driveErstfrage();
