@@ -299,6 +299,11 @@
         var erst = Promise.resolve();
         if (!geladen.gefunden && zustand.bestand) {
           zustand.ersteinrichtung = true;
+          /* Und dem Abgleich sagen, dass das hier ein Platzhalter
+             ist. Sonst schickt ihn der nächste Wechsel in den
+             Hintergrund nach Drive - und der kommt sofort, denn
+             die Kontoauswahl ist eine eigene Activity. */
+          if (zustand.sync.platzhalterSetzen) zustand.sync.platzhalterSetzen(true);
           erst = zustand.speicher.sichern(NAME, zustand.bestand);
         }
 
@@ -434,15 +439,39 @@
    * Abgleich nicht entscheiden, welcher von zwei Ständen desselben
    * Haushalts der neuere ist.
    */
-  function speichern() {
+  function schreibeStand() {
     if (!zustand.sync || !zustand.bestand) return Promise.resolve({ erfolg: false });
-    /* Ab jetzt hält die Oberfläche etwas, das ein Mensch gemacht
-       hat. Der Hintergrundabgleich liest das und wird vorsichtig. */
-    zustand.geaendertSeitStart = true;
     if (zustand.objekt) zustand.objekt.geaendert = new Date().toISOString();
     var fertig = zustand.sync.aenderung(zustand.bestand);
     erinnerungenPflegen();
     return fertig;
+  }
+
+  /** Ein Mensch hat etwas geändert. */
+  function speichern() {
+    /* Ab jetzt hält die Oberfläche etwas, das jemand gemacht hat.
+       Der Hintergrundabgleich liest das und wird vorsichtig. */
+    zustand.geaendertSeitStart = true;
+    return schreibeStand();
+  }
+
+  /**
+   * Buchhaltung, keine Änderung.
+   *
+   * Der Belegabgleich schreibt Drive-Kennungen in den Datensatz.
+   * Das hat kein Mensch getan, und es darf den Hintergrundabgleich
+   * nicht vorsichtig machen: Täte es das, verteidigte er einen
+   * Stand, den niemand angefasst hat, gegen den aus Drive.
+   *
+   * Eine eigene Funktion und kein Parameter an `speichern`. Der
+   * erste Versuch war `speichern(technisch)` - und fiel sofort über
+   * die beiden `.then(speichern)` weiter unten, die den Wert des
+   * Vorgängers durchreichen. Ein Schalter, den ein vergessenes
+   * `.then` umlegen kann, ist keiner; der Testlauf hat es in der
+   * ersten Runde gezeigt.
+   */
+  function speichernTechnisch() {
+    return schreibeStand();
   }
 
   /* Die zuletzt übergebene Liste. Ein Vergleich spart der App das
@@ -895,7 +924,7 @@
     }).then(function (e) {
       /* Die Drive-Kennungen stehen jetzt im Datensatz. Sie gehören
          gespeichert, sonst sucht das nächste Gerät von vorn. */
-      if (e.standGeaendert) return speichern().then(function () { return e; });
+      if (e.standGeaendert) return speichernTechnisch().then(function () { return e; });
       return e;
     });
   }
