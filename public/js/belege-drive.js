@@ -115,6 +115,27 @@ function plan(dokumente, lokaleIds, fern) {
  * hochzuladen und am dritten aufzugeben, hieße, die ersten beiden
  * ohne Not noch einmal zu machen.
  */
+/**
+ * Ein Ende für jede Übertragung.
+ *
+ * Hier gehen die großen Dateien durch - ein Handbuch mit acht
+ * Megabyte, auf Android zusätzlich über die Brücke. Genau dort
+ * bleibt am ehesten etwas hängen, und bis zum 26.12.2026 ohne
+ * jedes Limit: Der Belegabgleich lief dann ewig weiter, und der
+ * Ladebalken stand oben, ohne dass jemand sagen konnte, woran.
+ *
+ * Großzügig bemessen - eine Minute. Es soll nicht abbrechen, was
+ * nur langsam ist; es soll enden, was nie zurückkommt.
+ */
+var LIMIT_DATEI_MS = 60000;
+
+function mitLimit(versprechen, was, werkzeug) {
+  var Z = (werkzeug && werkzeug.zeitlimit)
+    || (typeof window !== 'undefined' ? window.Zeitlimit : null);
+  if (!Z || !Z.um) return Promise.resolve(versprechen);
+  return Z.um(versprechen, LIMIT_DATEI_MS, was, werkzeug || {});
+}
+
 function abgleichen(o) {
   var belege = o.belege;
   var drive = o.drive;
@@ -150,7 +171,8 @@ function abgleichen(o) {
      Abgleich, sobald es wieder Dokumente gibt. */
   var nichtsLoeschen = dokumente.length === 0;
 
-  return Promise.all([belege.liste(), drive.belegListe()])
+  return Promise.all([belege.liste(),
+    mitLimit(drive.belegListe(), 'Die Belegliste', o)])
     .then(function (beides) {
       var lokaleIds = (beides[0] || []).map(function (e) { return e.id; });
       var p = plan(dokumente, lokaleIds, beides[1] || []);
@@ -164,10 +186,10 @@ function abgleichen(o) {
             /* Zwischen Liste und Zugriff kann die Datei verschwinden –
                etwa weil ein anderer Tab aufgeräumt hat. */
             if (!eintrag || !eintrag.inhalt) return;
-            return drive.belegSichern(d.id, eintrag.inhalt, {
+            return mitLimit(drive.belegSichern(d.id, eintrag.inhalt, {
               dateiname: d.dateiname || eintrag.dateiname || d.id,
               mime: d.mime || eintrag.mime
-            }).then(function (driveId) {
+            }), 'Das Sichern', o).then(function (driveId) {
               ergebnis.hochgeladen++;
               if (driveId && d.driveFileId !== driveId) {
                 d.driveFileId = driveId;
@@ -180,7 +202,8 @@ function abgleichen(o) {
 
       p.runter.forEach(function (x) {
         schritte.push(function () {
-          return drive.belegHolen(x.driveId).then(function (inhalt) {
+          return mitLimit(drive.belegHolen(x.driveId), 'Der Beleg', o)
+            .then(function (inhalt) {
             if (!inhalt) return;
             return belege.ablegen(x.dokument.id, inhalt, {
               dateiname: x.dokument.dateiname,
@@ -206,7 +229,8 @@ function abgleichen(o) {
       } else {
         p.weg.forEach(function (driveId) {
           schritte.push(function () {
-            return drive.belegEntfernen(driveId).then(function () {
+            return mitLimit(drive.belegEntfernen(driveId), 'Das Entfernen', o)
+              .then(function () {
               ergebnis.entfernt++;
             });
           });
@@ -270,7 +294,7 @@ function nachladen(o) {
   if (!st || !st.angemeldet) return nein('nichtAngemeldet');
   if (!dok.driveFileId) return nein('keineKennung');
 
-  return Promise.resolve(drive.belegHolen(dok.driveFileId))
+  return mitLimit(Promise.resolve(drive.belegHolen(dok.driveFileId)), 'Der Beleg', o)
     .then(function (inhalt) {
       if (!inhalt) return nein('nichtInDrive');
       return belege.ablegen(dok.id, inhalt, {

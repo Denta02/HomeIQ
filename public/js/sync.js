@@ -234,7 +234,7 @@ function erzeugeSync(optionen) {
        Ein Fehler beim lokalen Speichern ist etwas anderes und wird
        deshalb ausdrücklich außerhalb dieses Fangnetzes behandelt. */
     return Promise.resolve()
-      .then(function () { return drive.laden(); })
+      .then(function () { return mitLimit(drive.laden(), LIMIT_LESEN_MS, 'Drive'); })
       .then(
         function (fern) { return { fern: fern, fehler: null }; },
         function (e) { return { fern: null, fehler: e }; }
@@ -572,7 +572,7 @@ function erzeugeSync(optionen) {
     var stand = offenerStand;
 
     return Promise.resolve()
-      .then(function () { return drive.sichern(stand); })
+      .then(function () { return mitLimit(drive.sichern(stand), LIMIT_SCHREIBEN_MS, 'Drive'); })
       .then(function () {
         laeuft = false;
         lage.versuch = 0;
@@ -739,7 +739,7 @@ function erzeugeSync(optionen) {
 
     return Promise.all([
       speicher.laden(name, null),
-      Promise.resolve().then(function () { return drive.laden(); })
+      Promise.resolve().then(function () { return mitLimit(drive.laden(), LIMIT_LESEN_MS, 'Drive'); })
         .then(function (f) { return { wert: f, fehler: null }; },
               function (e) { return { wert: null, fehler: e }; })
     ]).then(function (beides) {
@@ -1047,6 +1047,33 @@ function erzeugeSync(optionen) {
    * nichts". Das Erste verlangt Vorsicht, das Zweite erlaubt
    * Überschreiben. Diese Unterscheidung hat gefehlt.
    */
+  /**
+   * Jeder Weg nach Drive bekommt ein Ende.
+   *
+   * Bis zum 26.12.2026 hatte keiner eines. Antwortete Drive nicht -
+   * oder, in der App, die Brücke nach Java -, blieb das Versprechen
+   * offen: Der Abgleich lief ewig, der Ladebalken stand oben, und
+   * niemand konnte sagen, ob gerade gearbeitet wird oder etwas
+   * hängt. VehicleIQ begrenzt seine empfindlichste Stelle seit
+   * Langem auf drei Sekunden.
+   *
+   * Ein überschrittenes Limit ist ein gewöhnlicher Fehler: Er wird
+   * gemeldet, der offene Stand bleibt stehen und wird beim nächsten
+   * Mal nachgeholt. Nichts geht verloren.
+   *
+   * Das Lesen darf länger brauchen als das Schreiben: Beim Lesen
+   * kommt eine ganze Datei herüber, beim Schreiben ist die Antwort
+   * nur eine Bestätigung.
+   */
+  var LIMIT_LESEN_MS = Number.isInteger(o.limitLesenMs) ? o.limitLesenMs : 25000;
+  var LIMIT_SCHREIBEN_MS = Number.isInteger(o.limitSchreibenMs) ? o.limitSchreibenMs : 20000;
+
+  function mitLimit(versprechen, ms, was) {
+    var Z = o.zeitlimit || (typeof window !== 'undefined' ? window.Zeitlimit : null);
+    if (!Z || !Z.um) return Promise.resolve(versprechen);
+    return Z.um(versprechen, ms, was, { setTimeout: setze, clearTimeout: loesche });
+  }
+
   function brauchbarerFern(x) {
     if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
     /* `objekte` ist Schema 2, `geraete` war Schema 1 – ein alter
