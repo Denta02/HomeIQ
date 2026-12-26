@@ -3725,6 +3725,31 @@
     offen.focus();
   });
 
+  /**
+   * Was die Zurück-Taste hier zumachen kann, von oben nach unten.
+   *
+   * Erst das Menüblatt, dann ein offenes Belegformular. Wer gerade
+   * eine Rechnung hinzufügt und Zurück drückt, meint dieses
+   * Formular und nicht die Übersicht - dort wäre die halb
+   * ausgefüllte Eingabe weg.
+   */
+  function zurueckAnmelden() {
+    if (!window.Zurueck) return;
+    var z = window.Zurueck.erzeuge({});
+    z.anmelden(function () {
+      if (belegFormular) { belegFormular = null; belegMeldung = null; zeichnen(); return true; }
+      return false;
+    });
+    z.anmelden(function () {
+      if (menue && menue.istOffen && menue.istOffen()) {
+        menue.schliessen();
+        return true;
+      }
+      return false;
+    });
+    z.registriereGlobal();
+  }
+
   function menueBauen() {
     menue = window.Menue.erzeuge({
       app: window.App,
@@ -3801,6 +3826,7 @@
       ansicht = (beides[0] === 'einfach') ? 'einfach' : 'alles';
       I.setze(beides[1]);
       menueBauen();
+      zurueckAnmelden();
       zeichnen();
     });
   }
