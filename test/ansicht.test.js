@@ -63,6 +63,21 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
 
 (async()=>{
   const lager=beispieleEinlegen({});
+
+  /* Ohne gespeicherte Einstellung ist die einfache Ansicht die
+     Vorgabe. Wer eine Akte oeffnet, will meist eines von drei
+     Dingen wissen: wo gekauft, bis wann geschuetzt, wo die
+     Rechnung liegt. */
+  {
+    const v=bau(lager);
+    await new Promise(r=>setTimeout(r,60));
+    const ohneEinstellung=v.mach('huelle').innerHTML;
+    p('Vorgabe ist einfach', /Wartung<\/span>/.test(ohneEinstellung), false);
+    p('Vorgabe zeigt den Umschalter nach Alles',
+      /data-ansicht="alles"/.test(ohneEinstellung), true);
+  }
+
+  await bau(lager).win.App.einstellungSetzen('ansicht','alles');
   const a=bau(lager);
   await new Promise(r=>setTimeout(r,60));
   const voll=a.mach('huelle').innerHTML;
@@ -83,9 +98,25 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   p('einfach: Stoerungen weg', /Störungen und Reparaturen/.test(einfach), false);
   p('einfach: Brennstoff weg', /Brennstoff<\/span>/.test(einfach), false);
   p('einfach: Gekauft da', /Gekauft/.test(einfach), true);
-  /* Der Abschnitt heißt jetzt "Dokumente" und zeigt alle Arten,
-     nicht mehr nur Kauf- und Reparaturbelege. */
-  p('einfach: Dokumente da', /Dokumente<\/h2>/.test(einfach), true);
+  /* Die drei Bloecke stehen jetzt als Reiter nebeneinander, nicht
+     mehr als Ueberschriften untereinander. */
+  p('einfach: Reiter Gekauft', /data-einfachreiter="kauf"/.test(einfach), true);
+  p('einfach: Reiter Dokumente', /data-einfachreiter="dokumente"/.test(einfach), true);
+  p('einfach: Reiter fuer den Anspruch',
+    /data-einfachreiter="schutz"/.test(einfach), true);
+  p('einfach: der Anspruch heisst beim Namen',
+    />Gewährleistung aus dem Kauf<\/button>/.test(einfach), true);
+  p('einfach: Gekauft ist offen',
+    /data-reiterteil="kauf"(?! hidden)/.test(einfach), true);
+  p('einfach: die anderen sind verborgen',
+    /data-reiterteil="dokumente" hidden/.test(einfach), true);
+  /* Verborgen heisst da, nur unsichtbar: Die Textsuche des
+     Browsers soll eine Rechnungsnummer hinter einem anderen
+     Reiter finden. */
+  p('einfach: verborgener Inhalt steht trotzdem im Dokument',
+    /class="marke typenschild"/.test(einfach), true);
+  p('einfach: keine doppelte Ueberschrift mehr',
+    /Dokumente<\/h2>/.test(einfach), false);
   p('einfach: alle Arten sichtbar', /class="marke typenschild"/.test(einfach), true);
   p('einfach: Geraetename da', /Laptop Dell XPS 15/.test(einfach), true);
   p('einfach: Verkaeufer da', /Media Markt/.test(einfach), true);

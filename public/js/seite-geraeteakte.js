@@ -2416,7 +2416,17 @@
   var bearbeiteAufgabe = null;     // id oder 'neu'
   var bearbeiteGeraet = null;      // id oder 'neu'
   var geraetMeldung = null;
-  var ansicht = 'alles';   // 'einfach' oder 'alles'
+  /* Vorgabe ist die einfache Ansicht. Wer eine Akte öffnet, will
+     meist eines von drei Dingen: wo gekauft, bis wann geschützt,
+     wo die Rechnung liegt. Fristen, Wartung und Störungen sind
+     seltener und eine Umschaltung entfernt. */
+  var ansicht = 'einfach';   // 'einfach' oder 'alles'
+
+  /* Welcher Reiter in der einfachen Ansicht offen ist. Nicht
+     gespeichert: Die Wahl gehört zum Hinsehen, nicht zu den
+     Einstellungen, und beim nächsten Öffnen beginnt man wieder
+     oben. */
+  var einfachReiter = 'kauf';   // 'kauf' | 'schutz' | 'dokumente'
   var inlineFeld = null;   // welches Feld gerade direkt bearbeitet wird
   var inlineMeldung = null;
   var abgleichFrage = null;   // Rückfrage beim Wiedereinschalten
@@ -3095,26 +3105,89 @@
           : '<p class="tipphinweis">Auf einen Wert tippen, um ihn zu ändern.</p>') +
         '</div>' +
 
-      '<section><h2>Gekauft</h2>' +
-        '<ul class="liste">' +
-          '<li><span><span class="titel">' +
-            direkt('verkaeufer', geraet.kauf.verkaeufer) + '</span><br>' +
-            '<span class="zusatz">am ' +
-            direkt('kaufdatum', F.istGueltigesDatum(geraet.kauf.datum)
-              ? deDatum(geraet.kauf.datum) : '') + '</span></span>' +
-            '<span class="wert">' +
-            direkt('preis', geraet.kauf.preisCent
-              ? (geraet.kauf.preisCent / 100).toFixed(2).replace('.', ',') + ' €' : '') +
-            '</span></li>' +
-        '</ul>' +
-      '</section>' +
-
-      schutz +
-
-      '<section><h2>Dokumente</h2>' + belegListe + '</section>' +
+      einfachReiterTeil(schutz, belegListe) +
 
       '<p class="umschalthinweis">Fristen, Wartung und Störungen sind ausgeblendet. ' +
       'Über <b>Alles</b> oben werden sie wieder sichtbar.</p>';
+  }
+
+  /**
+   * Die drei Blöcke der einfachen Ansicht als Reiter.
+   *
+   * Untereinander waren es drei Überschriften mit wenig darunter -
+   * der Bildschirm war lang und wirkte voller, als er war. Als
+   * Reiter steht alles auf einer Höhe, und man sieht auf einen
+   * Blick, was es überhaupt gibt.
+   *
+   * Der Anspruch bekommt seinen eigenen Namen als Beschriftung
+   * ("Gewährleistung aus dem Kauf", "Herstellergarantie"), denn das
+   * ist die Auskunft, die man sucht. Gibt es keinen, fehlt der
+   * Reiter - ein leerer Reiter wäre eine Einladung zum Danebengreifen.
+   *
+   * Nicht gespeichert: Beim nächsten Öffnen beginnt man wieder bei
+   * "Gekauft". Das ist der Block, der immer da ist.
+   */
+  function einfachReiterTeil(schutz, belegListe) {
+    var kauf =
+      '<ul class="liste">' +
+        '<li><span><span class="titel">' +
+          direkt('verkaeufer', geraet.kauf.verkaeufer) + '</span><br>' +
+          '<span class="zusatz">am ' +
+          direkt('kaufdatum', F.istGueltigesDatum(geraet.kauf.datum)
+            ? deDatum(geraet.kauf.datum) : '') + '</span></span>' +
+          '<span class="wert">' +
+          direkt('preis', geraet.kauf.preisCent
+            ? (geraet.kauf.preisCent / 100).toFixed(2).replace('.', ',') + ' €' : '') +
+          '</span></li>' +
+      '</ul>';
+
+    /* `schutz` kommt als fertiger Abschnitt samt eigener
+       Überschrift. Hier wird die Überschrift zur Reiterbeschriftung
+       - stünde sie zusätzlich im Inhalt, stünde sie doppelt da. */
+    var schutzName = '';
+    var schutzInhalt = '';
+    if (schutz) {
+      var m = /<h2>([^<]*)<\/h2>/.exec(schutz);
+      schutzName = m ? m[1] : 'Schutz';
+      schutzInhalt = schutz.replace(/^<section><h2>[^<]*<\/h2>/, '')
+                           .replace(/<\/section>$/, '');
+    }
+
+    var teile = [{ schl: 'kauf', name: 'Gekauft', inhalt: kauf }];
+    if (schutz) teile.push({ schl: 'schutz', name: schutzName, inhalt: schutzInhalt });
+    teile.push({ schl: 'dokumente', name: 'Dokumente', inhalt: belegListe });
+
+    /* Stand der Reiter auf etwas, das es nicht mehr gibt - der
+       Anspruch wurde gelöscht, während er offen war -, dann wieder
+       auf den ersten. */
+    var da = teile.some(function (t) { return t.schl === einfachReiter; });
+    if (!da) einfachReiter = 'kauf';
+
+    var koepfe = teile.map(function (t) {
+      return '<button type="button" class="reiter' +
+        (t.schl === einfachReiter ? ' aktiv' : '') +
+        '" data-einfachreiter="' + t.schl + '"' +
+        (t.schl === einfachReiter ? ' aria-current="true"' : '') +
+        '>' + esc(t.name) + '</button>';
+    }).join('');
+
+    /* Alle drei stehen im Dokument, verborgen wird nur.
+       -------------------------------------------------------
+       Nur den offenen zu zeichnen wäre weniger HTML und wäre
+       falsch: Die Textsuche des Browsers findet dann nichts, was
+       hinter einem anderen Reiter liegt, und wer nach seiner
+       Rechnungsnummer sucht, bekommt "nicht gefunden" auf einer
+       Seite, auf der sie steht. Verborgenes bleibt auffindbar,
+       Nichtgezeichnetes nicht. */
+    var inhalte = teile.map(function (t) {
+      return '<div class="reiterinhalt" data-reiterteil="' + t.schl + '"' +
+        (t.schl === einfachReiter ? '' : ' hidden') + '>' + t.inhalt + '</div>';
+    }).join('');
+
+    return '<section class="reiterblock">' +
+      '<div class="reiterzeile" role="tablist">' + koepfe + '</div>' +
+      inhalte +
+      '</section>';
   }
 
   function lagezeile() {
@@ -3658,6 +3731,14 @@
       return;
     }
 
+    var reiter = e.target.closest('[data-einfachreiter]');
+    if (reiter) {
+      einfachReiter = reiter.getAttribute('data-einfachreiter');
+      inlineFeld = null;
+      zeichnen();
+      return;
+    }
+
     var umschalt = e.target.closest('[data-ansicht]');
     if (umschalt) {
       alleSchliessen(null);
@@ -3865,11 +3946,11 @@
     }, function () { kiDa = false; kiLogin = false; });
 
     return Promise.all([
-      window.App.einstellungLesen('ansicht', 'alles'),
+      window.App.einstellungLesen('ansicht', 'einfach'),
       window.App.einstellungLesen('sprache', vorgabe),
       koennen
     ]).then(function (beides) {
-      ansicht = (beides[0] === 'einfach') ? 'einfach' : 'alles';
+      ansicht = (beides[0] === 'alles') ? 'alles' : 'einfach';
       I.setze(beides[1]);
       menueBauen();
       zurueckAnmelden();
