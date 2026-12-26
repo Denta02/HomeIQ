@@ -72,7 +72,7 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
     const v=bau(lager);
     await new Promise(r=>setTimeout(r,60));
     const ohneEinstellung=v.mach('huelle').innerHTML;
-    p('Vorgabe ist einfach', /Wartung<\/span>/.test(ohneEinstellung), false);
+    p('Vorgabe ist einfach', /data-reiter="wartung"/.test(ohneEinstellung), false);
     p('Vorgabe zeigt den Umschalter nach Alles',
       /data-ansicht="alles"/.test(ohneEinstellung), true);
   }
@@ -81,7 +81,9 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   const a=bau(lager);
   await new Promise(r=>setTimeout(r,60));
   const voll=a.mach('huelle').innerHTML;
-  p('volle Ansicht: Wartung da', /Wartung<\/span>/.test(voll), true);
+  /* Die Abschnitte sind jetzt Reiter, kein <details> mit span im
+     summary mehr. */
+  p('volle Ansicht: Wartung da', /data-reiter="wartung"/.test(voll), true);
   p('volle Ansicht: Ansprueche da', /Gewährleistung und Garantie/.test(voll), true);
   p('volle Ansicht: Stoerungen da', /Störungen und Reparaturen/.test(voll), true);
   p('Umschalter da', /data-ansicht="einfach"/.test(voll), true);
@@ -93,17 +95,17 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   const b=bau(lager);
   await new Promise(r=>setTimeout(r,60));
   const einfach=b.mach('huelle').innerHTML;
-  p('einfach: Wartung weg', /Wartung<\/span>/.test(einfach), false);
+  p('einfach: Wartung weg', /data-reiter="wartung"/.test(einfach), false);
   p('einfach: Ansprueche weg', /Gewährleistung und Garantie/.test(einfach), false);
   p('einfach: Stoerungen weg', /Störungen und Reparaturen/.test(einfach), false);
   p('einfach: Brennstoff weg', /Brennstoff<\/span>/.test(einfach), false);
   p('einfach: Gekauft da', /Gekauft/.test(einfach), true);
   /* Die drei Bloecke stehen jetzt als Reiter nebeneinander, nicht
      mehr als Ueberschriften untereinander. */
-  p('einfach: Reiter Gekauft', /data-einfachreiter="kauf"/.test(einfach), true);
-  p('einfach: Reiter Dokumente', /data-einfachreiter="dokumente"/.test(einfach), true);
+  p('einfach: Reiter Gekauft', /data-reiter="kauf"/.test(einfach), true);
+  p('einfach: Reiter Dokumente', /data-reiter="dokumente"/.test(einfach), true);
   p('einfach: Reiter fuer den Anspruch',
-    /data-einfachreiter="schutz"/.test(einfach), true);
+    /data-reiter="schutz"/.test(einfach), true);
   p('einfach: der Anspruch heisst beim Namen',
     />Gewährleistung aus dem Kauf<\/button>/.test(einfach), true);
   p('einfach: Gekauft ist offen',
@@ -185,7 +187,21 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   p('voll: auch die zweite leere',
     /data-direkt="nummer:express_servicecode"/.test(voll), true);
 
-  p('voll: Kaesten zum Nachtragen', /class="nachtrag"/.test(voll), true);
+  /* Die Kaesten "Angaben vom Foto ergaenzen" standen oben am
+     Schild und sahen dort aus wie eine zweite Art, einen Beleg
+     anzuhaengen. Sie sind nicht weg - sie stehen jetzt im Reiter
+     Dokumente. Der Unterschied zum Anhaengen: Hier wird die Datei
+     gelesen und fuellt Felder. */
+  p('voll: Scan-Kaesten noch da', /class="nachtrag"/.test(voll), true);
+  p('und zwar im Reiter Dokumente',
+    voll.indexOf('class="nachtrag"') >
+      voll.indexOf('data-reiterteil="dokumente"'), true);
+  p('nicht mehr oben am Schild',
+    voll.indexOf('class="nachtrag"') > voll.indexOf('class="paare"'), true);
+  p('voll: Bild wie in einfach', /data-bild-neu/.test(voll), true);
+  p('voll: Reiter fuer Dokumente', /data-reiter="dokumente"/.test(voll), true);
+  p('voll: Ansprueche offen, Rest verborgen',
+    /data-reiterteil="dokumente" hidden/.test(voll), true);
   p('voll: Schild fotografieren', /Schild fotografieren/.test(voll), true);
   p('voll: Rechnung scannen', /Rechnung scannen/.test(voll), true);
   p('voll: Dateifeld fuer das Schild', /id="ge_schilddatei"/.test(voll), true);

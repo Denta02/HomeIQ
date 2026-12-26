@@ -667,6 +667,19 @@
   .reiterblock .reiterinhalt > :first-child { margin-top: 0; }
   .reiterblock .reiterinhalt > :last-child { margin-bottom: 0; }
   .reiterblock .reiterinhalt[hidden] { display: none; }
+
+  /* Das Abzeichen im Reiter - "3 offen", "2 fällig".
+     Es beantwortete früher im aufgeklappten Kopf die Frage, ob
+     sich das Aufklappen lohnt; jetzt beantwortet es sie, bevor
+     man hinklickt. */
+  .reiter .rabzeichen {
+    margin-left: 7px; font-family: var(--mono);
+    font-size: 11px; color: var(--stumm);
+    font-variant-numeric: tabular-nums;
+  }
+  .reiter.aktiv .rabzeichen { color: var(--text); }
+  /* Was dringend ist, muss man sehen, ohne den Reiter zu öffnen. */
+  .reiter.dringend .rabzeichen { color: var(--rot); }
   /* ---------- Kennzahl ---------- */
 
   .kennzahl {
