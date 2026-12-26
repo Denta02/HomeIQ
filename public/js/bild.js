@@ -104,10 +104,63 @@ function verkleinern(datei, o) {
   return new Promise(function (fertig) {
     var adresse = fenster.URL.createObjectURL(datei);
     var bild = new fenster.Image();
+    var raus = false;
 
-    function aufgeben() {
+    /* Genau einmal antworten. Mit Zeitlimit und Notlösung gibt es
+       jetzt drei Wege hier heraus, und zwei davon können sich
+       kreuzen. */
+    function fertigEinmal(w) {
+      if (raus) return;
+      raus = true;
       try { fenster.URL.revokeObjectURL(adresse); } catch (e) { /* egal */ }
-      fertig(unveraendert);
+      fertig(w);
+    }
+
+    function aufgeben() { fertigEinmal(unveraendert); }
+
+    /**
+     * Leinwand → Blob, mit zwei Netzen.
+     *
+     * `toBlob` liefert in manchen Android-WebViews nichts: Der
+     * Rückruf kommt null zurück - oder gar nicht. Das Zweite ist
+     * das Schlimmere, denn dann bleibt dieses Versprechen für
+     * immer offen, und oben steht ewig "wird gespeichert".
+     * VehicleIQ hat an derselben Stelle denselben Kommentar; dort
+     * ist es aufgefallen, hier war es nur noch nicht dran.
+     *
+     * Also: erst `toBlob`, bei leerem Ergebnis `toDataURL`, und
+     * falls nach zweieinhalb Sekunden niemand geantwortet hat,
+     * ebenfalls `toDataURL`. Kommt auch dabei nichts heraus,
+     * bleibt das Original - verkleinert ist schön, aber kein
+     * Beleg ist schlimm.
+     */
+    function alsBlob(leinwand, fn) {
+      var beantwortet = false;
+      function melde(b) { if (!beantwortet) { beantwortet = true; fn(b || null); } }
+
+      function ueberDatenUrl() {
+        if (beantwortet) return;
+        try {
+          var url = leinwand.toDataURL('image/jpeg', guete);
+          var komma = url.indexOf(',');
+          var typ = url.slice(5, url.indexOf(';'));
+          var roh = fenster.atob(url.slice(komma + 1));
+          var bytes = new fenster.Uint8Array(roh.length);
+          for (var i = 0; i < roh.length; i++) bytes[i] = roh.charCodeAt(i);
+          melde(bytes.length ? new fenster.Blob([bytes], { type: typ }) : null);
+        } catch (e) {
+          melde(null);
+        }
+      }
+
+      try {
+        leinwand.toBlob(function (b) {
+          if (b && b.size > 0) melde(b); else ueberDatenUrl();
+        }, 'image/jpeg', guete);
+      } catch (e) {
+        ueberDatenUrl();
+      }
+      if (fenster.setTimeout) fenster.setTimeout(ueberDatenUrl, 2500);
     }
 
     /* Ein Format, das der Browser nicht entschlüsseln kann – HEIC
@@ -132,14 +185,13 @@ function verkleinern(datei, o) {
         stift.fillRect(0, 0, ziel.breite, ziel.hoehe);
         stift.drawImage(bild, 0, 0, ziel.breite, ziel.hoehe);
 
-        leinwand.toBlob(function (klein) {
-          try { fenster.URL.revokeObjectURL(adresse); } catch (e) { /* egal */ }
-          if (!klein || !lohnt(datei.size, klein.size)) { fertig(unveraendert); return; }
+        alsBlob(leinwand, function (klein) {
+          if (!klein || !lohnt(datei.size, klein.size)) { aufgeben(); return; }
 
           var name = String(datei.name || 'bild')
             .replace(/\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif)$/i, '') + '.jpg';
 
-          fertig({
+          fertigEinmal({
             datei: klein,
             name: name,
             mime: 'image/jpeg',
@@ -147,7 +199,7 @@ function verkleinern(datei, o) {
             verkleinert: true,
             vorher: datei.size
           });
-        }, 'image/jpeg', guete);
+        });
       } catch (e) {
         aufgeben();
       }

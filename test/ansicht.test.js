@@ -238,6 +238,50 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
     waehle([{id:'x',art:'gewaehrleistung_kauf',bezug:'geraet',aktiv:true,
       gegenueber:{rolle:'verkaeufer',name:'X'},beginn:'',dauerMonate:12,verlaengerungen:[]}],'2026-06-01'), null);
 
-  console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
+    /* ---- Gerätebild ---- */
+  {
+    /* Ohne Bild gibt es nur den Knopf - und keinen leeren Rahmen,
+       der aussieht, als waere etwas kaputt. */
+    p('Knopf zum Aufnehmen', /data-bild-neu/.test(einfach), true);
+    p('ohne Bild kein img', /class="geraetebildchen"|data-bild="/.test(einfach), false);
+    p('ohne Bild kein Entfernen', /data-bild-weg/.test(einfach), false);
+    /* Ohne capture: Sonst oeffnet Android sofort die Kamera und
+       die Galerie ist weg - wie bei VehicleIQ bleibt beides. */
+    p('Dateifeld nimmt Bilder', /id="ge_bilddatei"[^>]*accept="image\/\*"/.test(einfach), true);
+    p('und erzwingt die Kamera nicht',
+      /id="ge_bilddatei"[^>]*capture=/.test(einfach), false);
+  }
+
+  {
+    /* Mit Bild: das img steht da, aber ohne Adresse - die wird
+       nach dem Zeichnen nachgereicht, damit die Seite nicht auf
+       die Datenbank wartet. */
+    const lager2 = beispieleEinlegen({});
+    const roh = JSON.parse(lager2['homeiq:objekt']);
+    /* Die Beispieldaten liegen im alten Schema 1: ein Haushalt,
+       Geraete direkt daneben. Die Migration macht daraus beim
+       Laden Schema 2. */
+    const g0 = (roh.objekte ? roh.objekte[0].geraete : roh.geraete)[0];
+    g0.bildId = 'dok_bild_1';
+    g0.dokumente = (g0.dokumente || []).concat([{ id: 'dok_bild_1', titel: 'Gerätebild',
+      typ: 'bild', dateiname: 'b.jpg', mime: 'image/jpeg', groesseBytes: 1000,
+      driveFileId: null, ocrText: '', bezug: { art: 'geraet', id: g0.id }, erstellt: '' }]);
+    lager2['homeiq:objekt'] = JSON.stringify(roh);
+
+    const c = bau(lager2);
+    await new Promise(r => setTimeout(r, 60));
+    const mitBild = c.mach('huelle').innerHTML;
+    p('Bild im Kopf', /data-bild="dok_bild_1"/.test(mitBild), true);
+    p('noch ohne Adresse', /data-bild="dok_bild_1"[^>]*src=/.test(mitBild), false);
+    p('und verborgen, bis es da ist', /data-bild="dok_bild_1"[^>]*hidden/.test(mitBild), true);
+    p('Knopf heisst jetzt ersetzen', />Bild ersetzen</.test(mitBild), true);
+    p('und es laesst sich entfernen', /data-bild-weg/.test(mitBild), true);
+    /* Oben im Kopf und unten in der Liste waere dieselbe Sache
+       zweimal, mit zwei Wegen, sie zu loeschen. */
+    p('nicht noch einmal in den Dokumenten',
+      /marke bild/.test(mitBild), false);
+  }
+
+console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
   process.exit(fehler?1:0);
 })();

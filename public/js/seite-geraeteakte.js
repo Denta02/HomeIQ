@@ -186,7 +186,8 @@
     kaufbeleg: 'Kauf',
     reparaturrechnung: 'Reparatur',
     uebergabeprotokoll: 'Abnahme',
-    typenschild: 'Typenschild'
+    typenschild: 'Typenschild',
+    bild: 'Bild'
   };
 
   var ROLLENSATZ = {
@@ -233,6 +234,7 @@
       standort: '', notiz: '',
       identitaet: { hersteller: '', modell: '', nummern: [], eprelId: null, typenschildFotoId: null },
       kauf: { datum: '', vertragsDatum: '', verkaeufer: '', preisCent: 0, belegDokumentId: null },
+      bildId: null,
       ansprueche: [], stoerungen: [], aufgaben: [], dokumente: [],
       handbuch: { url: '', quelle: '', dokumentId: null }
     };
@@ -1132,6 +1134,160 @@
        beim Löschen verschwindet. Hier verschwindet nichts – hier
        bleibt etwas, und zwar in Drive. */
     return '<p class="loeschwarnung">' + esc(T('loeschen.drive.' + grund)) + '</p>';
+  }
+
+  /** Die Bildverwaltung dieser Seite. Eine für alle Zeichnungen. */
+  var bilder = null;
+  function bildStelle() {
+    if (!bilder && window.Geraetebild) {
+      bilder = window.Geraetebild.erzeuge({
+        belege: window.App.zustand.belege,
+        dokument: document
+      });
+    }
+    return bilder;
+  }
+
+  /**
+   * Das Bild des Geräts, über allem anderen in der Akte.
+   *
+   * Es steht im Kopf und nicht unten bei den Dokumenten: Ein Foto
+   * beantwortet die Frage "bin ich hier richtig?" schneller als
+   * jeder Name, und diese Frage stellt sich zuerst.
+   *
+   * Gezeichnet wird ohne Adresse - die kommt in `nachZeichnen`
+   * nachgereicht. Auf die Datenbank zu warten, bevor etwas
+   * dasteht, wäre genau der Fehler, den wir beim Start schon
+   * einmal gemacht haben.
+   */
+  function bildBlock() {
+    var hat = !!geraet.bildId;
+    /* Ohne `capture`: VehicleIQ macht es genauso, und das ist
+       richtig. `capture="environment"` öffnet auf Android sofort
+       die Kamera und nimmt damit die Galerie weg - wer das Foto
+       vom Hersteller oder ein altes Bild nehmen will, kommt nicht
+       mehr daran. Der gewöhnliche Dateidialog bietet die Kamera
+       als eine Möglichkeit unter mehreren an.
+
+       Beim Typenschild ist es umgekehrt richtig: Dort steht man
+       vor dem Gerät und fotografiert, deshalb bleibt es dort. */
+    var datei = '<input type="file" id="ge_bilddatei" class="versteckt" ' +
+      'accept="image/*">';
+
+    if (bildLauf) {
+      return '<div class="geraetebild laeuft">' + datei +
+        '<p class="scanlage">Bild wird gespeichert …</p></div>';
+    }
+
+    return '<div class="geraetebild' + (hat ? ' hat' : '') + '">' + datei +
+      (hat
+        ? '<img data-bild="' + esc(geraet.bildId) + '" alt="' +
+            esc(geraet.name || 'Gerät') + '" hidden>'
+        : '') +
+      '<div class="bildknoepfe">' +
+        '<button type="button" class="knopf zart" data-bild-neu="1">' +
+          (hat ? 'Bild ersetzen' : 'Bild aufnehmen') + '</button>' +
+        (hat ? ' <button type="button" class="knopf zart" data-bild-weg="1">entfernen</button>'
+             : '') +
+      '</div>' +
+      (bildMeldung
+        ? '<p class="meldung ' + esc(bildMeldung.art) + '">' + esc(bildMeldung.text) + '</p>'
+        : '') +
+      '</div>';
+  }
+
+  /**
+   * Ein aufgenommenes Bild übernehmen.
+   *
+   * Verkleinert wie ein Beleg - ein Foto vom Telefon hat leicht
+   * vier Megabyte, und das Vierfache davon wandert sonst bei jedem
+   * Abgleich durch die Leitung. Abgelegt wird es als Dokument vom
+   * Typ `bild`; damit trägt der Belegabgleich es ohne eine weitere
+   * Zeile nach Drive, das Löschen des Geräts nimmt es mit, und die
+   * Sicherung packt es in die ZIP.
+   */
+  function bildAufnehmen(datei) {
+    if (!datei) return;
+    var belege = window.App.zustand.belege;
+    if (!belege) {
+      bildMeldung = { art: 'fehler', text: 'Der Speicher steht nicht zur Verfügung.' };
+      zeichnen(); return;
+    }
+    if (window.Bild && !window.Bild.istBild(datei.type)) {
+      bildMeldung = { art: 'fehler', text: 'Das ist kein Bild.' };
+      zeichnen(); return;
+    }
+
+    var altId = geraet.bildId;
+    bildLauf = true;
+    bildMeldung = null;
+    zeichnen();
+
+    var lb2 = lb();
+    var m2 = lb2 ? lb2.an('bild') : null;
+    function fertig() { if (lb2 && m2) { lb2.aus(m2); m2 = null; } }
+
+    var kleiner = window.Bild
+      ? window.Bild.verkleinern(datei, { maxKante: 1280 })
+      : Promise.resolve({ datei: datei, name: datei.name, mime: datei.type,
+                          groesse: datei.size, verkleinert: false });
+
+    kleiner.then(function (fassung) {
+      var id = 'dok_' + Date.now();
+      return belege.ablegen(id, fassung.datei || datei, {
+        dateiname: fassung.name, mime: fassung.mime, groesseBytes: fassung.groesse
+      }).then(function (r) {
+        if (!r.erfolg) throw new Error(r.fehler || 'Bild nicht gespeichert.');
+
+        var d = window.Geraetebild.dokument(id, datei, fassung);
+        d.bezug = { art: 'geraet', id: geraet.id };
+        d.erstellt = stichtagStand;
+
+        /* Das alte Bild geht, sobald das neue steht - nicht vorher.
+           Scheitert das Speichern, soll das bisherige noch da sein. */
+        geraet.dokumente = (geraet.dokumente || [])
+          .filter(function (x) { return x.id !== altId; })
+          .concat([d]);
+        geraet.bildId = id;
+
+        bildLauf = false;
+        bildMeldung = { art: 'erfolg', text: 'Bild übernommen.' +
+          (fassung.verkleinert && window.Bild
+            ? ' Verkleinert: ' + window.Bild.ersparnisText(fassung) + '.' : '') };
+        return Promise.resolve(sichern()).then(function () {
+          if (altId) altesBildWeg(altId);
+        });
+      });
+    }).catch(function (f) {
+      bildLauf = false;
+      bildMeldung = { art: 'fehler', text: 'Bild nicht übernommen: ' + (f && f.message) };
+      zeichnen();
+    }).then(fertig, fertig);
+  }
+
+  /** Blob und Adresse des ersetzten Bildes wegräumen. */
+  function altesBildWeg(id) {
+    var st = bildStelle();
+    if (st) st.vergessen(id);
+    var belege = window.App.zustand.belege;
+    if (belege && belege.entfernen) {
+      Promise.resolve(belege.entfernen(id)).catch(function () { /* egal */ });
+    }
+    /* In Drive räumt der Belegabgleich auf: Die Datei steht nicht
+       mehr in `dokumente` und gilt dort als verwaist. */
+    if (window.App.belegeAufraeumen) {
+      Promise.resolve(window.App.belegeAufraeumen()).catch(function () { /* egal */ });
+    }
+  }
+
+  function bildEntfernen() {
+    var alt = geraet.bildId;
+    if (!alt) return;
+    geraet.dokumente = (geraet.dokumente || [])
+      .filter(function (x) { return x.id !== alt; });
+    geraet.bildId = null;
+    bildMeldung = null;
+    Promise.resolve(sichern()).then(function () { altesBildWeg(alt); });
   }
 
   function schildKopf() {
@@ -2088,7 +2244,11 @@
     /* Passt die Suche auf das Gerät selbst, etwa auf eine Nummer vom
        Typenschild, bleiben alle Dokumente sichtbar. */
     var geraetTrifft = trifft(suchfelder(), suche);
+    /* Das Gerätebild steht oben im Kopf. Hier noch einmal als
+       Zeile "Bild - Gerätebild" wäre dieselbe Sache zweimal, mit
+       zwei Wegen, sie zu löschen. */
     var treffer = geraet.dokumente.filter(function (d) {
+      if (d.typ === 'bild' && d.id === geraet.bildId) return false;
       return geraetTrifft || trifft([d.titel, d.typ, d.ocrText], suche);
     });
     if (!treffer.length) {
@@ -2431,6 +2591,8 @@
   var inlineMeldung = null;
   var abgleichFrage = null;   // Rückfrage beim Wiedereinschalten
   var abgleichMeldung = null;
+  var bildLauf = false;       // ein Bild wird gerade gespeichert
+  var bildMeldung = null;
   var belegFormular = null;   // null, 'rechnung' oder 'handbuch'
   var hbSuche = null;         // null, {laeuft}, {funde}, {leer} oder {fehler}
   var belegMeldung = null;
@@ -3093,6 +3255,7 @@
 
     return '<div class="schildScan">' +
         schildKopf() +
+        bildBlock() +
         '<p class="ort">' + direkt('standort', geraet.standort) + '</p>' +
         '<dl class="paare">' +
           zeile('Hersteller', i.hersteller, 'hersteller') +
@@ -3400,6 +3563,24 @@
   function nachZeichnen(huelle) {
     /* Das Dateifeld fuer den Rechnungsscan. Es wird bei jedem
        Neuaufbau ersetzt, also hier und nicht einmalig verdrahtet. */
+    var bildfeld = huelle.querySelector('#ge_bilddatei');
+    if (bildfeld) {
+      bildfeld.addEventListener('change', function () {
+        var d = this.files && this.files[0];
+        /* Zurücksetzen, damit dasselbe Bild noch einmal gewählt
+           werden kann - sonst feuert change beim zweiten Mal nicht. */
+        this.value = '';
+        bildAufnehmen(d);
+      });
+    }
+
+    /* Die Bilder kommen nach. Die Seite steht da, die Adressen
+       werden aus der Datenbank geholt und eingesetzt - auf sie zu
+       warten, bevor etwas sichtbar ist, wäre derselbe Fehler wie
+       beim Start. */
+    var bst = bildStelle();
+    if (bst) bst.einsetzen(huelle);
+
     var schildfeld = huelle.querySelector('#ge_schilddatei');
     if (schildfeld) {
       schildfeld.addEventListener('change', function () {
@@ -3730,6 +3911,13 @@
       if (feld) { feld.focus(); if (feld.select) feld.select(); }
       return;
     }
+
+    if (e.target.closest('[data-bild-neu]')) {
+      var bfeld = document.getElementById('ge_bilddatei');
+      if (bfeld) bfeld.click();
+      return;
+    }
+    if (e.target.closest('[data-bild-weg]')) { bildEntfernen(); return; }
 
     var reiter = e.target.closest('[data-einfachreiter]');
     if (reiter) {

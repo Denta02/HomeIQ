@@ -81,10 +81,26 @@ function fenster(o) {
           fillRect: () => {}, drawImage: () => {}, fillStyle: ''
         }),
         toBlob: (zurueck) => {
+          /* Manche Android-WebViews rufen nie zurueck. Genau das
+             ist der Fall, der frueher ein Versprechen fuer immer
+             offen liess. */
+          if (o.toBlobSchweigt) return;
           setTimeout(() => zurueck(o.ergebnis === null ? null
             : { size: o.ergebnis !== undefined ? o.ergebnis : 300000, type: 'image/jpeg' }), 0);
+        },
+        toDataURL: () => {
+          if (o.keinDatenUrl) throw new Error('toDataURL nicht moeglich');
+          /* "ABCD" als Base64, reicht fuer die Laenge. */
+          return 'data:image/jpeg;base64,QUJDRA==';
         }
       })
+    },
+    setTimeout: (fn, ms) => setTimeout(fn, o.schnell ? 0 : ms),
+    atob: (t) => Buffer.from(t, 'base64').toString('binary'),
+    Uint8Array: Uint8Array,
+    Blob: function (teile, opt) {
+      this.size = (teile[0] && teile[0].length) || 0;
+      this.type = (opt && opt.type) || '';
     }
   };
 }
@@ -141,9 +157,39 @@ const foto = { name: 'IMG_0421.HEIC', type: 'image/jpeg', size: 6500000 };
 }
 
 {
-  /* toBlob liefert nichts. */
-  const e = await B.verkleinern(foto, { fenster: fenster({ ergebnis: null }) });
-  p('ohne Ergebnis: Original', e.verkleinert, false);
+  {
+    /* toBlob antwortet mit null - dann uebernimmt toDataURL.
+       Auf manchen Android-WebViews ist das der Normalfall. */
+    const r = await B.verkleinern(foto, { fenster: fenster({ ergebnis: null }) });
+    p('ueber toDataURL verkleinert', r.verkleinert, true);
+    p('und es ist ein Bild', r.mime, 'image/jpeg');
+  }
+
+  {
+    /* Der schlimmere Fall: toBlob ruft nie zurueck. Frueher blieb
+       das Versprechen fuer immer offen, und in der Oberflaeche
+       stand ewig "wird gespeichert". */
+    const r = await B.verkleinern(foto,
+      { fenster: fenster({ toBlobSchweigt: true, schnell: true }) });
+    p('das Zeitlimit greift', r.verkleinert, true);
+  }
+
+  {
+    /* Und wenn auch toDataURL nicht kann, bleibt das Original.
+       Verkleinert ist schoen, kein Beleg ist schlimm. */
+    const r = await B.verkleinern(foto,
+      { fenster: fenster({ toBlobSchweigt: true, keinDatenUrl: true, schnell: true }) });
+    p('Original bleibt', r.verkleinert, false);
+    p('und die Datei ist noch da', r.datei, foto);
+  }
+
+  /* Beide Wege koennen nicht: erst dann bleibt das Original.
+     Hiess frueher "ohne Ergebnis: Original" und prueft seither den
+     Fall, der wirklich keiner mehr ist - toBlob allein genuegt
+     nicht, dafuer gibt es jetzt toDataURL. */
+  const e = await B.verkleinern(foto,
+    { fenster: fenster({ ergebnis: null, keinDatenUrl: true }) });
+  p('wenn beide Wege versagen: Original', e.verkleinert, false);
 }
 
 {
