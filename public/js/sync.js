@@ -90,6 +90,7 @@ function erzeugeSync(optionen) {
     offenSeit: null,
     letzterFehler: null,
     letzterErfolg: null,
+    letzteQuelle: null,
     /* Es fehlt die Anmeldung – kein Fehler, aber auch keine
        Einstellung. Ohne eigenes Merkmal sieht das aus wie
        "abgeschaltet", und niemand erfährt, dass ein Klick genügt. */
@@ -324,6 +325,24 @@ function erzeugeSync(optionen) {
 
         lage.drive = vermerk.offen ? 'wartet' : 'aktuell';
         lage.offenSeit = vermerk.offen ? vermerk.seit : null;
+
+        /* Ein gelungener Abgleich ist ein gelungener Abgleich, auch
+           wenn dabei nichts hochzuladen war.
+           -------------------------------------------------------
+           `letzterErfolg` wurde bisher nur in `schreiben()` gesetzt.
+           Ein Gerät, das immer nur liest, stand deshalb für immer
+           auf "Noch nicht abgeglichen" - obwohl es jedes Mal
+           sauber mit Drive gesprochen hatte. Am 26.12.2026 hat
+           dieser Satz eine Stunde Fehlersuche an der falschen
+           Stelle gekostet: Er sagte, es sei nie etwas gelaufen, und
+           gemeint war, es sei nie etwas geschrieben worden.
+
+           `letzteQuelle` hält fest, was dabei herauskam - damit die
+           Oberfläche nicht nur "wann", sondern auch "was" sagen
+           kann. */
+        lage.letzterErfolg = new Date(jetzt()).toISOString();
+        lage.letzteQuelle = z.quelle || null;
+        lage.letzterFehler = null;
         melden();
 
         /* Zwischen dem Lesen am Anfang und diesem Schreiben liegt

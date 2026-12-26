@@ -1065,6 +1065,30 @@ function bau(opts){
   p('normaler Stand geht hoch', dr.schreibVersuche > 0, true);
 }
 
+/* ─── Ein Lesen ist auch ein Abgleich ────────────────────────── */
+
+{
+  /* Der 26.12.2026, 18:30, als Test.
+     Das Telefon liest beim Start aus Drive und hat nichts
+     hochzuladen. Danach stand im Drive-Fenster "Noch nicht
+     abgeglichen" - bei eingeschaltetem Schalter und angemeldetem
+     Konto. Der Satz hat eine Stunde Suche an der falschen Stelle
+     gekostet: Er sagte, es sei nie etwas gelaufen, und gemeint war,
+     es sei nie etwas geschrieben worden. */
+  const dr = driveAttrappe({ stand: {
+    schemaVersion: 2, geaendert: '2026-12-26T17:19:30.884Z',
+    objekte: [{ id: 'o1', name: 'Brückenstr. 3', geraete: [{ id: 'g1' }] }]
+  } });
+  const { sy } = bau({ drive: dr });
+  await sy.beimStart({ schemaVersion: 2, geaendert: '2026-12-26T10:00:00.000Z',
+    objekte: [{ id: 'o1', name: 'Brückenstr. 3', geraete: [{ id: 'g1' }] }] });
+
+  const z = sy.zustand();
+  p('gelesen zaehlt als Abgleich', !!z.letzterErfolg, true);
+  p('nichts hochgeladen', dr.schreibVersuche, 0);
+  p('und es steht dran, was dabei herauskam', !!z.letzteQuelle, true);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();
