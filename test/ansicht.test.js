@@ -245,8 +245,11 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
     p('Knopf zum Aufnehmen', /data-bild-neu/.test(einfach), true);
     p('ohne Bild kein img', /class="geraetebildchen"|data-bild="/.test(einfach), false);
     p('ohne Bild kein Entfernen', /data-bild-weg/.test(einfach), false);
-    p('Dateifeld mit Kamera',
-      /id="ge_bilddatei"[^>]*capture="environment"/.test(einfach), true);
+    /* Ohne capture: Sonst oeffnet Android sofort die Kamera und
+       die Galerie ist weg - wie bei VehicleIQ bleibt beides. */
+    p('Dateifeld nimmt Bilder', /id="ge_bilddatei"[^>]*accept="image\/\*"/.test(einfach), true);
+    p('und erzwingt die Kamera nicht',
+      /id="ge_bilddatei"[^>]*capture=/.test(einfach), false);
   }
 
   {
