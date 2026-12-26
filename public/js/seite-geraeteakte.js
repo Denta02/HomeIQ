@@ -1398,13 +1398,13 @@
 
     return '<div class="schildScan">' +
       schildKopf() +
+      bildBlock() +
       '<p class="ort">' + direkt('standort', geraet.standort) + '</p>' +
       '<dl class="paare">' + zeilen + '</dl>' +
       (inlineMeldung
         ? '<p class="meldung ' + esc(inlineMeldung.art) + '">' + esc(inlineMeldung.text) + '</p>'
         : '<p class="tipphinweis">Auf einen Wert tippen, um ihn zu ändern.</p>') +
       (hinweise ? '<ul class="schildhinweise">' + hinweise + '</ul>' : '') +
-      nachtragKaesten() +
       '</div>';
   }
 
@@ -1415,6 +1415,14 @@
    * von Hand erfasst hat und später das Schild oder die Rechnung
    * findet, soll die Lücken nicht abtippen müssen. Gelesene Werte
    * ersetzen, was dasteht; darunter steht, was sie ersetzt haben.
+   *
+   * Sie standen bis zum 26.12.2026 oben am Schild und sahen dort
+   * aus wie eine zweite Art, einen Beleg anzuhängen - das kann
+   * man unter Dokumente ja auch. Der Unterschied ist aber ein
+   * anderer: Unter Dokumente wird eine Datei *angehängt*, hier
+   * wird sie *gelesen* und füllt Felder. Darum stehen sie jetzt
+   * im Reiter Dokumente, wo man sie sucht, und nicht mehr
+   * daneben.
    */
   function nachtragKaesten() {
     if (!kiDa) return '';
@@ -1717,12 +1725,15 @@
   /* Meldungen je Aufgabe, überleben nur bis zum nächsten Vorgang. */
   var meldungen = {};
 
-  /* Welche Blöcke offen sind. Überlebt das Neuzeichnen, sonst würde
-     die Seite bei jeder Eingabe wieder zuklappen. */
-  var offeneBloecke = {
-    ansprueche: true, wartung: true, brennstoff: true,
-    stoerungen: false, dokumente: false
-  };
+  /* Welcher Reiter in der vollen Ansicht offen ist. Überlebt das
+     Neuzeichnen, sonst spränge die Seite bei jeder Eingabe zurück
+     auf den ersten.
+
+     Vorher waren es aufklappbare Blöcke, mehrere gleichzeitig
+     offen. Nebeneinander ist es dasselbe wie in der einfachen
+     Ansicht: Man sieht auf einen Blick, was es gibt, und der
+     Bildschirm wird nicht länger als das Fenster. */
+  var vollReiter = 'ansprueche';
 
   /**
    * Ein aufklappbarer Abschnitt. Das Abzeichen in der Kopfzeile soll
@@ -1747,12 +1758,16 @@
       '</p>';
   }
 
-  function block(schluessel, titel, abzeichen, inhalt, dringend) {
-    return '<details class="block' + (dringend ? ' dringend' : '') + '" data-block="' +
-      esc(schluessel) + '"' + (offeneBloecke[schluessel] ? ' open' : '') + '>' +
-      '<summary><span class="btitel">' + esc(titel) + '</span>' +
-      (abzeichen ? '<span class="babzeichen">' + esc(abzeichen) + '</span>' : '') +
-      '</summary><div class="binhalt">' + inhalt + '</div></details>';
+  /**
+   * Ein Abschnitt der vollen Ansicht, als Reiterteil.
+   *
+   * Das Abzeichen beantwortete früher die Frage, ob sich das
+   * Aufklappen lohnt. Jetzt steht es im Reiter selbst und
+   * beantwortet dieselbe Frage, bevor man hinklickt.
+   */
+  function teil(schluessel, titel, abzeichen, inhalt, dringend) {
+    return { schl: schluessel, name: titel, abzeichen: abzeichen || '',
+      dringend: !!dringend, inhalt: inhalt };
   }
 
   function findeAufgabe(id) {
@@ -2253,8 +2268,12 @@
         feldWahl('bl_typ', 'Art', meiner === 'handbuch' ? 'handbuch' : 'kaufbeleg', DOKUMENTARTEN) +
         feldDatum('bl_datum', 'Datum', stichtagStand) +
       '</div>' +
-      '<p class="zusatz">Die Datei bleibt vorerst auf diesem Gerät. ' +
-      'Die Übertragung nach Drive gibt es noch nicht.</p>' +
+      /* Stand aus einer Zeit, in der es den Belegabgleich noch
+         nicht gab. Inzwischen geht die Datei nach Drive, sobald
+         der Abgleich an ist - das Gegenteil dessen, was hier
+         stand. */
+      '<p class="zusatz">Die Datei liegt auf diesem Gerät und geht ' +
+      'nach Drive, sobald der Abgleich eingeschaltet ist.</p>' +
       '<button type="button" class="knopf" data-beleg-speichern="1">Aufnehmen</button> ' +
       '<button type="button" class="knopf zart" data-beleg-abbrechen="1">Abbrechen</button>' +
       '</div>';
@@ -3314,6 +3333,44 @@
    * Nicht gespeichert: Beim nächsten Öffnen beginnt man wieder bei
    * "Gekauft". Das ist der Block, der immer da ist.
    */
+  /**
+   * Reiter, für beide Ansichten dieselbe Darstellung.
+   *
+   * `teile`: [{ schl, name, abzeichen, dringend, inhalt }]
+   * `offen`: der Schlüssel des offenen Reiters
+   * `art`:   'einfach' oder 'voll' - steht im Griff, damit ein
+   *          Klick weiß, welcher der beiden Stände gemeint ist.
+   *
+   * Alle Inhalte stehen im Dokument, verborgen wird nur. Nur den
+   * offenen zu zeichnen wäre weniger HTML und wäre falsch: Die
+   * Textsuche des Browsers fände dann nichts, was hinter einem
+   * anderen Reiter liegt.
+   */
+  function reiterBlockHtml(teile, offen, art) {
+    var da = teile.some(function (t) { return t.schl === offen; });
+    var jetztOffen = da ? offen : (teile[0] && teile[0].schl);
+
+    var koepfe = teile.map(function (t) {
+      return '<button type="button" class="reiter' +
+        (t.schl === jetztOffen ? ' aktiv' : '') +
+        (t.dringend ? ' dringend' : '') +
+        '" data-reiter="' + esc(t.schl) + '" data-reiterart="' + art + '"' +
+        (t.schl === jetztOffen ? ' aria-current="true"' : '') + '>' +
+        esc(t.name) +
+        (t.abzeichen ? '<span class="rabzeichen">' + esc(t.abzeichen) + '</span>' : '') +
+        '</button>';
+    }).join('');
+
+    var inhalte = teile.map(function (t) {
+      return '<div class="reiterinhalt" data-reiterteil="' + esc(t.schl) + '"' +
+        (t.schl === jetztOffen ? '' : ' hidden') + '>' + t.inhalt + '</div>';
+    }).join('');
+
+    return '<section class="reiterblock">' +
+      '<div class="reiterzeile" role="tablist">' + koepfe + '</div>' +
+      inhalte + '</section>';
+  }
+
   function einfachReiterTeil(schutz, belegListe) {
     var kauf =
       '<ul class="liste">' +
@@ -3344,37 +3401,7 @@
     if (schutz) teile.push({ schl: 'schutz', name: schutzName, inhalt: schutzInhalt });
     teile.push({ schl: 'dokumente', name: 'Dokumente', inhalt: belegListe });
 
-    /* Stand der Reiter auf etwas, das es nicht mehr gibt - der
-       Anspruch wurde gelöscht, während er offen war -, dann wieder
-       auf den ersten. */
-    var da = teile.some(function (t) { return t.schl === einfachReiter; });
-    if (!da) einfachReiter = 'kauf';
-
-    var koepfe = teile.map(function (t) {
-      return '<button type="button" class="reiter' +
-        (t.schl === einfachReiter ? ' aktiv' : '') +
-        '" data-einfachreiter="' + t.schl + '"' +
-        (t.schl === einfachReiter ? ' aria-current="true"' : '') +
-        '>' + esc(t.name) + '</button>';
-    }).join('');
-
-    /* Alle drei stehen im Dokument, verborgen wird nur.
-       -------------------------------------------------------
-       Nur den offenen zu zeichnen wäre weniger HTML und wäre
-       falsch: Die Textsuche des Browsers findet dann nichts, was
-       hinter einem anderen Reiter liegt, und wer nach seiner
-       Rechnungsnummer sucht, bekommt "nicht gefunden" auf einer
-       Seite, auf der sie steht. Verborgenes bleibt auffindbar,
-       Nichtgezeichnetes nicht. */
-    var inhalte = teile.map(function (t) {
-      return '<div class="reiterinhalt" data-reiterteil="' + t.schl + '"' +
-        (t.schl === einfachReiter ? '' : ' hidden') + '>' + t.inhalt + '</div>';
-    }).join('');
-
-    return '<section class="reiterblock">' +
-      '<div class="reiterzeile" role="tablist">' + koepfe + '</div>' +
-      inhalte +
-      '</section>';
+    return reiterBlockHtml(teile, einfachReiter, 'einfach');
   }
 
   function lagezeile() {
@@ -3543,7 +3570,8 @@
       (bearbeiteGeraet
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
-      block('ansprueche', 'Gewährleistung und Garantie',
+      reiterBlockHtml([
+      teil('ansprueche', 'Gewährleistung und Garantie',
         zaehlwerk.anspruchText,
         stichtagZeile() +
         (aktive.length > 1
@@ -3557,23 +3585,24 @@
           : '') +
         (bearbeiteAnspruch ? '' :
           '<button type="button" class="knopf zart" data-an-neu="1">Anspruch hinzufügen</button>'),
-        zaehlwerk.anspruchDringend) +
+        zaehlwerk.anspruchDringend),
 
-      block('wartung', 'Wartung', zaehlwerk.wartungText,
-        wartung(stichtag) + vorlagenListe(), zaehlwerk.wartungDringend) +
-
-      (geraet.lieferungen
-        ? block('brennstoff', 'Brennstoff', zaehlwerk.brennstoffText,
+      teil('wartung', 'Wartung', zaehlwerk.wartungText,
+        wartung(stichtag) + vorlagenListe(), zaehlwerk.wartungDringend)
+      ].concat(geraet.lieferungen
+        ? [teil('brennstoff', 'Brennstoff', zaehlwerk.brennstoffText,
             '<p class="unterzeile">Aus den Lieferungen ergibt sich der Verbrauch – belastbar nur, wenn bis zur gewohnten Höhe befüllt wurde.</p>' +
-            lieferungen(), false)
-        : '') +
+            lieferungen(), false)]
+        : []).concat([
 
-      block('stoerungen', 'Störungen und Reparaturen', zaehlwerk.stoerungText,
+      teil('stoerungen', 'Störungen und Reparaturen', zaehlwerk.stoerungText,
         '<p class="unterzeile">Zwei Angaben entscheiden, was rechtlich folgt: wer repariert hat und ob du bezahlt hast.</p>' +
         stoerungsAblauf() +
-        '<h3 class="ablaufkopf">Verlauf</h3>' + historie(), false) +
+        '<h3 class="ablaufkopf">Verlauf</h3>' + historie(), false),
 
-      block('dokumente', 'Dokumente', zaehlwerk.dokumentText, dokumente(), false) +
+      teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
+        dokumente() + nachtragKaesten(), false)
+      ]), vollReiter, 'voll') +
 
       fussnote();
 
@@ -3623,17 +3652,6 @@
         this.value = '';
         scanStarten(d);
       });
-    }
-
-    /* Auf- und Zuklappen merken, ohne neu zu zeichnen. */
-    var bloecke = huelle.querySelectorAll('details.block');
-    for (var bi = 0; bi < bloecke.length; bi++) {
-      (function (el) {
-        el.addEventListener('toggle', function () {
-          var k = el.getAttribute('data-block');
-          if (k) offeneBloecke[k] = el.open;
-        });
-      })(bloecke[bi]);
     }
 
     /* Das Eingabefeld beim direkten Bearbeiten: Enter speichert,
@@ -3943,9 +3961,13 @@
     }
     if (e.target.closest('[data-bild-weg]')) { bildEntfernen(); return; }
 
-    var reiter = e.target.closest('[data-einfachreiter]');
+    var reiter = e.target.closest('[data-reiter]');
     if (reiter) {
-      einfachReiter = reiter.getAttribute('data-einfachreiter');
+      if (reiter.getAttribute('data-reiterart') === 'voll') {
+        vollReiter = reiter.getAttribute('data-reiter');
+      } else {
+        einfachReiter = reiter.getAttribute('data-reiter');
+      }
       inlineFeld = null;
       zeichnen();
       return;
