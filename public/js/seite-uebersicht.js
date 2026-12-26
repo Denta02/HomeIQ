@@ -859,6 +859,11 @@
       eingerichtet: !!window.App.zustand.driveArt,
       konto: konto,
       zuletzt: z.letzterErfolg ? zeitText(z.letzterErfolg) : null,
+      /* Nicht nur wann, sondern was. "Zuletzt abgeglichen: 18:30"
+         sagt nicht, ob dabei etwas aus Drive kam oder ob dieses
+         Gerät führte - und genau das ist die Frage, wenn eine
+         Änderung vom anderen Gerät fehlt. */
+      quelle: z.letzteQuelle || null,
       /* Der Grund wurde bisher mitgeschrieben und nie gezeigt.
          "Drive fehlgeschlagen" allein ist keine Auskunft: Der
          Mensch kann nicht unterscheiden, ob das Netz weg war, die

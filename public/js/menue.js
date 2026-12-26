@@ -165,6 +165,7 @@ function driveBlattHtml(st, t) {
       '</div>' +
       '<p class="drive-zuletzt">' + esc(s.zuletzt
         ? t('drive.zuletzt', { zeit: s.zuletzt })
+          + (s.quelle ? ' (' + s.quelle + ')' : '')
         : t('drive.nochNie')) + '</p>' +
       (s.konto ? '<p class="drive-zuletzt leise">' +
         esc(t('menue.angemeldetAls', { konto: s.konto })) + '</p>' : '') +
