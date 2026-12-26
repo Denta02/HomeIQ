@@ -134,6 +134,41 @@
   }
   details.mehr > summary::-webkit-details-marker { display: none; }
 
+  /* "Anstehend" beginnt zugeklappt.
+     ---------------------------------------------------------
+     Die Überschrift wird zum Griff und sieht aus wie die anderen
+     Abschnittsköpfe - nur mit einer Zahl daneben und einem
+     Pfeil, damit man sieht, dass sich etwas dahinter verbirgt.
+     Die Zahl ist der Grund, warum Zuklappen hier geht: Sie sagt,
+     ob sich das Aufklappen lohnt. */
+  details.anstehend > summary {
+    display: flex; align-items: center; gap: 10px;
+    margin: 0 2px 12px; padding: 6px 0;
+    cursor: pointer; list-style: none;
+  }
+  details.anstehend > summary::-webkit-details-marker { display: none; }
+  details.anstehend .atitel {
+    font-family: var(--mono); font-size: 11.5px;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--stumm);
+  }
+  details.anstehend .azahl {
+    font-family: var(--mono); font-size: 11.5px; color: var(--stumm);
+    border: 1px solid var(--linie); border-radius: 999px;
+    padding: 1px 8px;
+  }
+  /* Der Pfeil dreht sich beim Aufklappen. Ohne ihn sieht der Kopf
+     aus wie eine gewöhnliche Überschrift, und niemand tippt
+     darauf. */
+  details.anstehend > summary::after {
+    content: "▾"; color: var(--stumm); font-size: 12px;
+    transition: transform 150ms ease;
+  }
+  details.anstehend[open] > summary::after { transform: rotate(180deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    details.anstehend > summary::after { transition: none; }
+  }
+
   .anfang {
     background: var(--karte); border: 1px solid var(--linie);
     border-radius: 16px; padding: 34px 24px; text-align: center;

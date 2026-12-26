@@ -91,6 +91,20 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   p('nicht sofort scharf', /id="alleJa"/.test(voll), false);
   p('alter Knopf verschwunden', /id="leeren"/.test(voll), false);
 
+  /* "Anstehend" - also alles, was weder offen noch dringend ist -
+     beginnt zugeklappt. Beim Oeffnen der App soll der Bildschirm
+     frei sein fuer das, was zaehlt; die Zahl im Kopf sagt, ob
+     sich das Aufklappen lohnt. */
+  if (/id="anstehend"/.test(voll)) {
+    p('Anstehend ist ein Dropdown', /<details class="anstehend"/.test(voll), true);
+    p('und zu', /id="anstehend" open/.test(voll), false);
+    p('mit Zahl im Kopf', /class="azahl"/.test(voll), true);
+  } else {
+    /* Gibt es etwas Offenes, steht es offen da - dafuer ist es
+       offen. Dann gibt es kein Dropdown, und das ist richtig. */
+    p('Offenes steht offen da', /uebersicht.agenda|class="agenda"/.test(voll), true);
+  }
+
   p('kein Löschen je Karte', /data-loeschen="/.test(voll), false);
 
 
