@@ -594,6 +594,28 @@
   }
   .reiter.aktiv { background: var(--schild-tief); border-color: var(--schild-tief); color: var(--text); }
   .reiter:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+  /* Reiter der einfachen Ansicht: Gekauft, der Anspruch,
+     Dokumente. Untereinander waren das drei Überschriften mit
+     wenig darunter - der Bildschirm war lang und wirkte voller,
+     als er war. Nebeneinander sieht man auf einen Blick, was es
+     gibt.
+
+     Die Zeile darf umbrechen: Ein Anspruch kann
+     "Gewährleistung aus dem Kauf" heißen, und das passt auf einem
+     schmalen Telefon neben zwei weiteren nicht in eine Zeile.
+     Abschneiden wäre schlimmer - dann stünde dort "Gewährl…" und
+     niemand wüsste, welcher Schutz gemeint ist. */
+  .reiterblock { margin-top: 22px; }
+  .reiterzeile { display: flex; flex-wrap: wrap; gap: 2px; }
+  .reiterblock .reiterinhalt {
+    border: 1px solid var(--schild-tief);
+    background: var(--schild-tief);
+    padding: 14px 16px;
+  }
+  .reiterblock .reiterinhalt > :first-child { margin-top: 0; }
+  .reiterblock .reiterinhalt > :last-child { margin-bottom: 0; }
+  .reiterblock .reiterinhalt[hidden] { display: none; }
   /* ---------- Kennzahl ---------- */
 
   .kennzahl {
