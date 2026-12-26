@@ -558,3 +558,41 @@ textarea { resize: vertical; }
   display: block; margin-top: 6px;
   color: var(--rot); font-style: normal; font-size: 12.5px;
 }
+
+/* ── Ladebalken ───────────────────────────────────────────────
+   Ein Streifen am oberen Rand, solange etwas läuft, das dauern
+   kann: der Abgleich mit Drive, ein Beleg auf dem Weg von dort,
+   eine KI-Anfrage, der Wechsel in ein Gerät.
+
+   Über allem, aber ohne Gewicht: 3 Pixel, keine Fläche, kein
+   Schatten, nichts, was den Blick vom Inhalt zieht. Wer nicht
+   wartet, soll ihn nicht bemerken; wer wartet, soll ihn sofort
+   finden. `pointer-events: none`, weil er über dem Kopf liegt und
+   niemandem einen Klick wegnehmen darf. */
+.ladebalken {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+  background: linear-gradient(90deg,
+    transparent 0%, var(--akzent) 45%, var(--akzent-s) 55%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+}
+.ladebalken.an { opacity: 1; animation: ladebalken-lauf 1.1s linear infinite; }
+
+@keyframes ladebalken-lauf {
+  from { background-position: -40% 0; }
+  to   { background-position: 140% 0; }
+}
+
+/* Ohne Bewegung bleibt ein ruhiger Streifen stehen. Er sagt
+   dasselbe - hier läuft etwas -, nur ohne Wanderung. Ihn ganz
+   wegzulassen wäre falsch: Wer Animationen abschaltet, will keine
+   Bewegung, nicht weniger Auskunft. */
+@media (prefers-reduced-motion: reduce) {
+  .ladebalken.an { animation: none; background: var(--akzent); opacity: 0.85; }
+}

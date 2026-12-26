@@ -351,12 +351,31 @@
     return isNaN(t) ? 0 : t;
   }
 
+  /**
+   * Der Ladebalken, wenn es ihn auf dieser Seite gibt.
+   *
+   * Über das Fenster und nicht als Abhängigkeit: `app.js` ist die
+   * Startschicht und soll ohne Oberfläche laufen können - die
+   * Tests reichen ihr ein Fenster ohne Balken herein, und das muss
+   * gehen.
+   */
+  function ladebalken() {
+    return (typeof window !== 'undefined' && window.Laden)
+      ? window.Laden.gemeinsam() : null;
+  }
+
   function imHintergrundAbgleichen(vorgabe) {
     /* Der Schalter steht, solange hier etwas läuft – unabhängig
        davon, ob es ein Drive gibt. Auch ohne eines wird gelesen,
        geprüft und womöglich geschrieben, und wer in dieser Zeit am
        Zustand dreht, soll es wissen können. */
     zustand.abgleichLaeuft = true;
+
+    /* Und sichtbar: Bis heute war ein Abgleich, der hängt, von
+       einem, bei dem nichts Neues war, nicht zu unterscheiden -
+       für niemanden, uns eingeschlossen. */
+    var lb = ladebalken();
+    var marke = lb ? lb.an('abgleich') : null;
 
     return anmeldungNachholen()
       .then(function () { return zustand.sync.beimStart(vorgabe); })
@@ -446,7 +465,10 @@
          wenn auch die Übernahme entschieden ist. Wer ihn früher
          umlegt, lädt andere ein, auf einen Zustand zu bauen, der
          sich gleich noch ändert. */
-      .then(function () { zustand.abgleichLaeuft = false; });
+      .then(function () {
+        zustand.abgleichLaeuft = false;
+        if (lb && marke) lb.aus(marke);
+      });
   }
 
   /**
@@ -938,6 +960,10 @@
       return Promise.resolve(leer);
     }
 
+    var lb = ladebalken();
+    var marke = lb ? lb.an('belege') : null;
+    function fertig(w) { if (lb && marke) lb.aus(marke); return w; }
+
     return window.BelegeDrive.abgleichen({
       belege: zustand.belege,
       drive: zustand.drive,
@@ -947,7 +973,7 @@
          gespeichert, sonst sucht das nächste Gerät von vorn. */
       if (e.standGeaendert) return speichernTechnisch().then(function () { return e; });
       return e;
-    });
+    }).then(fertig, function (f) { fertig(); throw f; });
   }
 
   window.App = {
