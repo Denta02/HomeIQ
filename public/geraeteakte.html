@@ -606,6 +606,22 @@
      schmalen Telefon neben zwei weiteren nicht in eine Zeile.
      Abschneiden wäre schlimmer - dann stünde dort "Gewährl…" und
      niemand wüsste, welcher Schutz gemeint ist. */
+  /* Das Gerätebild im Kopf der Akte.
+     ---------------------------------------------------------
+     Es steht vor allen Feldern, weil es die Frage "bin ich hier
+     richtig?" schneller beantwortet als jeder Name. Die Höhe ist
+     begrenzt: Ein Hochformat vom Telefon füllte sonst den ganzen
+     Bildschirm, und die Daten, derentwegen man die Akte öffnet,
+     stünden darunter außer Sicht. */
+  .geraetebild { margin: 14px 0 4px; }
+  .geraetebild img {
+    display: block; max-width: 100%; max-height: 220px;
+    border-radius: 12px; border: 1px solid var(--linie);
+    background: var(--erhoben);
+  }
+  .geraetebild .bildknoepfe { margin-top: 8px; }
+  .geraetebild.laeuft .scanlage { color: var(--stumm); font-size: 13.5px; }
+
   .reiterblock { margin-top: 22px; }
   .reiterzeile { display: flex; flex-wrap: wrap; gap: 2px; }
   .reiterblock .reiterinhalt {
@@ -881,6 +897,7 @@
 <script src="js/menue.js"></script>
 <script src="js/zurueck.js"></script>
 <script src="js/laden.js"></script>
+<script src="js/geraetebild.js"></script>
 <script src="js/seite-geraeteakte.js"></script>
 </body>
 </html>

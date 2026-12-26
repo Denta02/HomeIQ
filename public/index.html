@@ -75,6 +75,22 @@
     transition: border-color 150ms ease, background 150ms ease;
   }
   .geraete a:hover { border-color: var(--linie-h); background: var(--erhoben); }
+
+  /* Das Bild des Geräts, links oben in der Karte.
+     ---------------------------------------------------------
+     Wer fünf Geräte hat, erkennt die Heizung am Bild, bevor er
+     den Namen gelesen hat. Es schwimmt nach links, damit Name,
+     Raum und Fristbalken daneben weiterlaufen und die Karte nicht
+     höher wird als ohne Bild.
+
+     Geräte ohne Bild bekommen keinen Platzhalter: Eine Reihe
+     grauer Kästen sähe aus, als fehlte überall etwas. */
+  .geraete .geraetebildchen {
+    float: left; width: 54px; height: 54px; margin: 0 14px 6px 0;
+    object-fit: cover; border-radius: 10px;
+    background: var(--erhoben); border: 1px solid var(--linie);
+  }
+  .geraete a::after { content: ""; display: block; clear: both; }
   .geraete .zeile1 {
     display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   }
@@ -192,6 +208,7 @@
 <script src="js/menue.js"></script>
 <script src="js/zurueck.js"></script>
 <script src="js/laden.js"></script>
+<script src="js/geraetebild.js"></script>
 <script src="js/seite-uebersicht.js"></script>
 </body>
 </html>
