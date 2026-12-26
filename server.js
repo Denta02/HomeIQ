@@ -142,12 +142,53 @@ function mitSchutz(kopf) {
   return alle;
 }
 
-function antwortJson(antwort, status, daten) {
+/**
+ * Der Ursprung, unter dem die eigene Android-App läuft.
+ *
+ * In der App kommt die Oberfläche nicht vom Server, sondern aus der
+ * APK: Der WebViewAssetLoader liefert sie unter dieser festen
+ * Adresse aus. Für den Browser ist das eine fremde Seite, also
+ * schickt er bei jeder Anfrage an den Server einen Origin-Kopf mit
+ * und verlangt vorher eine Freigabe. Ohne beides erreicht die App
+ * den KI-Endpunkt nicht - sie sieht nur "nicht verfügbar".
+ *
+ * Diese eine Adresse freizugeben ist kein Loch: Sie beweist nichts
+ * (jede App mit einem AssetLoader könnte sie verwenden), aber sie
+ * verschafft auch nichts. Wer durch diese Tür kommt, steht vor
+ * denselben Prüfungen wie alle anderen - Anmeldepflicht, erlaubte
+ * Konten, die Client-ID im Token und das Tageslimit. Der
+ * Origin-Kopf ist eine Bequemlichkeitsbremse gegen fremde
+ * Webseiten, kein Schloss.
+ */
+const APP_URSPRUNG = 'https://appassets.androidplatform.net';
+
+/**
+ * Darf diese Anfrage über die Grenze?
+ *
+ * Nur die eigene App, und nur für die API. Für Dateien gibt es
+ * keinen Grund: Die App hat sie in der APK.
+ */
+function freigabeKopf(anfrage) {
+  const ursprung = ((anfrage && anfrage.headers) || {}).origin;
+  if (ursprung !== APP_URSPRUNG) return null;
+  return {
+    'Access-Control-Allow-Origin': APP_URSPRUNG,
+    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, x-id-token',
+    'Access-Control-Max-Age': '86400',
+    /* Die Antwort hängt vom Origin ab. Ohne diese Zeile legt ein
+       Zwischenspeicher die Freigabe für alle ab - oder, schlimmer,
+       das Fehlen einer Freigabe. */
+    'Vary': 'Origin'
+  };
+}
+
+function antwortJson(antwort, status, daten, anfrage) {
   const text = JSON.stringify(daten);
-  antwort.writeHead(status, mitSchutz({
+  antwort.writeHead(status, mitSchutz(Object.assign({
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(text)
-  }));
+  }, freigabeKopf(anfrage) || {})));
   antwort.end(text);
 }
 
@@ -159,26 +200,34 @@ function antwortJson(antwort, status, daten) {
  * Cloud Run prüft hiermit, ob der Dienst lebt. Muss ohne jede
  * Abhängigkeit antworten – auch wenn Firestore gerade klemmt.
  */
-function gesundheit(antwort) {
+function gesundheit(antwort, anfrage) {
   antwortJson(antwort, 200, {
     dienst: 'homeiq',
     stand: 'läuft',
     zeit: new Date().toISOString()
-  });
+  }, anfrage);
 }
 
 /**
  * Sagt dem Browser, was der Server kann. Die Oberfläche richtet sich
  * danach, statt Endpunkte zu raten, die es nicht gibt.
+ *
+ * Die Seite fragt das beim Start und
+ * entscheidet daran, ob sie die KI-Knöpfe überhaupt zeigt.
+ *
+ * `anfrage` wird durchgereicht, damit die Antwort die Freigabe für
+ * die App tragen kann: Ohne sie verwirft der Browser dort die
+ * Antwort, die Seite sieht nichts und zeigt keine Knöpfe - die KI
+ * wirkt dann abgeschaltet, obwohl sie läuft.
  */
-function faehigkeiten(antwort) {
+function faehigkeiten(antwort, anfrage) {
   const k = ki.zustand();
   antwortJson(antwort, 200, {
     ki: k.an,
     kiZwecke: k.zwecke,
     kiLogin: k.login,
     version: process.env.K_REVISION || 'lokal'
-  });
+  }, anfrage);
 }
 
 const ENDPUNKTE = {
@@ -267,11 +316,26 @@ const server = http.createServer((anfrage, antwort) => {
     return;
   }
 
+  /* Die Vorabfrage des Browsers. Sie kommt vor jedem POST mit
+     eigenem Kopf, trägt selbst keine Daten und will nur wissen, ob
+     sie darf. Beantwortet wird sie nur für die API und nur für die
+     eigene App; alles andere bekommt die übliche Abfuhr. */
+  if (anfrage.method === 'OPTIONS') {
+    const frei = pfad.startsWith('/api/') ? freigabeKopf(anfrage) : null;
+    if (frei) {
+      antwort.writeHead(204, mitSchutz(Object.assign({ 'Content-Length': '0' }, frei)));
+    } else {
+      antwort.writeHead(405, mitSchutz({ 'Content-Type': 'text/plain; charset=utf-8' }));
+    }
+    antwort.end();
+    return;
+  }
+
   const endpunkt = ENDPUNKTE[pfad];
   if (endpunkt) { endpunkt(antwort, anfrage); return; }
 
   if (pfad.startsWith('/api/')) {
-    antwortJson(antwort, 404, { fehler: 'Unbekannter Endpunkt: ' + pfad });
+    antwortJson(antwort, 404, { fehler: 'Unbekannter Endpunkt: ' + pfad }, anfrage);
     return;
   }
 

@@ -109,6 +109,57 @@ function hole(port, pfad) {
   const kaputt = await hole(port, '/%ZZ');
   p('ungültige Adresse', kaputt.status, 400);
 
+  /* ---- Die Vorabfrage des Browsers aus der App ---- */
+
+  const APP = 'https://appassets.androidplatform.net';
+
+  function anfragen(port, pfad, methode, kopf) {
+    return new Promise((aufloesen, ablehnen) => {
+      const r = http.request({ host: '127.0.0.1', port, path: pfad,
+        method: methode, headers: kopf || {} }, (a) => {
+        let text = '';
+        a.on('data', (s) => { text += s; });
+        a.on('end', () => aufloesen({ status: a.statusCode, kopf: a.headers, text }));
+      });
+      r.on('error', ablehnen);
+      r.end();
+    });
+  }
+
+  {
+    /* Vor jedem POST mit eigenem Kopf fragt der Browser erst, ob er
+       darf. Bleibt diese Frage unbeantwortet, kommt die eigentliche
+       Anfrage nie los - und in der App fehlt die KI, ohne dass
+       irgendwo ein Fehler steht. */
+    const v = await anfragen(port, '/api/ki', 'OPTIONS', { origin: APP });
+    p('Vorabfrage beantwortet', v.status, 204);
+    p('mit Freigabe fuer die App', v.kopf['access-control-allow-origin'], APP);
+    p('und dem eigenen Kopf darin',
+      /x-id-token/i.test(v.kopf['access-control-allow-headers'] || ''), true);
+    p('haengt am Ursprung', v.kopf.vary, 'Origin');
+  }
+
+  {
+    /* Eine fremde Seite bekommt keine. */
+    const v = await anfragen(port, '/api/ki', 'OPTIONS',
+      { origin: 'https://boese.example' });
+    p('fremde Vorabfrage abgewiesen', v.status, 405);
+    p('ohne Freigabe', v.kopf['access-control-allow-origin'], undefined);
+  }
+
+  {
+    /* Und fuer Dateien gar nicht: Die App hat sie in der APK. */
+    const v = await anfragen(port, '/index.html', 'OPTIONS', { origin: APP });
+    p('Dateien brauchen keine Freigabe', v.status, 405);
+  }
+
+  {
+    /* Die Faehigkeiten holt die App beim Start - ohne Freigabe sieht
+       sie dort nichts und schaltet die KI-Knoepfe gar nicht erst an. */
+    const f = await anfragen(port, '/api/faehigkeiten', 'GET', { origin: APP });
+    p('Faehigkeiten mit Freigabe', f.kopf['access-control-allow-origin'], APP);
+  }
+
   await new Promise((r) => server.close(r));
   /* ---------- Schutzkopfzeilen ---------- */
 

@@ -6,7 +6,7 @@
      App im Android-WebView ohne Server lädt und dort keine
      Kopfzeile ankommt. frame-ancestors fehlt: das wirkt nur
      als Kopfzeile, dafür sorgt der Server. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; connect-src 'self' https://oauth2.googleapis.com https://www.googleapis.com https://accounts.google.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; connect-src 'self' https://homeiq-258276716536.europe-west1.run.app https://oauth2.googleapis.com https://www.googleapis.com https://accounts.google.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HomeIQ</title>
 <link rel="stylesheet" href="css/homeiq.css">
@@ -170,6 +170,7 @@
      drive-web.js liest window.google bei jedem Zugriff frisch. -->
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script src="js/client-id.js"></script>
+<script src="js/server-adresse.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/fristen.js"></script>
 <script src="js/hersteller.js"></script>

@@ -69,12 +69,14 @@ dateien.forEach(datei => {
    läuft nur im Browser; die Tests reichen ihr ein Fenster herein.
    Die Liste ist mit Absicht kurz – jedes weitere Modul darauf wäre
    eines, das sich nicht einzeln prüfen lässt. */
-const NUR_BROWSER = ['app.js', 'client-id.js',
+const NUR_BROWSER = ['app.js', 'client-id.js', 'server-adresse.js',
   'seite-uebersicht.js', 'seite-geraeteakte.js', 'seite-recht.js'];
 /* Die seite-*.js sind der Code je Seite – ausgelagert, damit die
    Seiten ohne 'unsafe-inline' auskommen. Sie laufen nur im Browser;
    die Tests reichen ihnen ein Fenster herein. */
-p('Liste der Nur-Browser-Dateien bleibt überschaubar', NUR_BROWSER.length, 5);
+/* server-adresse.js steht dabei: Es ist dieselbe Art Datei wie
+   client-id.js - eine Zeile Einstellung fürs Fenster, kein Modul. */
+p('Liste der Nur-Browser-Dateien bleibt überschaubar', NUR_BROWSER.length, 6);
 
 dateien.filter(d => NUR_BROWSER.indexOf(d) === -1).forEach(datei => {
   let geladen = null;

@@ -408,5 +408,19 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('Serverlage benannt', /Dort liegt nichts/.test(seite), true);
 }
 
+
+/* ---- Der eigene Server in der Sicherheitsrichtlinie ---- */
+/* In der App kommt die Oberflaeche aus der APK, nicht vom Server:
+   'self' ist dort appassets.androidplatform.net. Ohne diesen
+   Eintrag blockiert die Richtlinie jede Anfrage an den eigenen
+   Server - die KI-Funktionen fehlen dann in der App, ohne dass
+   irgendwo ein Fehler steht. Nur die beiden Seiten, die fragen. */
+['index.html', 'geraeteakte.html'].forEach((name) => {
+  const inhalt = fs.readFileSync(
+    path.join(__dirname, '..', 'public', name), 'utf8');
+  p(name + ': der eigene Server darf angefragt werden',
+    /connect-src[^;]*homeiq-258276716536\.europe-west1\.run\.app/.test(inhalt), true);
+});
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
