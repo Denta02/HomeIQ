@@ -1206,6 +1206,25 @@
    * Zeile nach Drive, das Löschen des Geräts nimmt es mit, und die
    * Sicherung packt es in die ZIP.
    */
+  /**
+   * Bringt ein frisch angelegtes Dokument gleich nach Drive.
+   *
+   * Bisher wartete jedes Foto auf den naechsten Knopfdruck in der
+   * Uebersicht - und bis dahin lag es auf genau einem Geraet. Wer
+   * ein Geraet anlegte und das Handbuch abfotografierte, sah die
+   * Seiten auf dem zweiten Geraet zwar in der Liste (die Daten
+   * gehen von selbst), bekam beim Antippen aber "Die Datei zu
+   * diesem Beleg ist nicht auffindbar".
+   *
+   * Scheitert es, bleibt es still: Der Beleg liegt lokal, und der
+   * naechste Abgleich nimmt ihn mit. Eine rote Meldung waere hier
+   * falsch - gespeichert ist er ja.
+   */
+  function sofortHinauf(dokument) {
+    if (!window.App.belegHochladen || !dokument) return Promise.resolve(null);
+    return window.App.belegHochladen(dokument).catch(function () { return null; });
+  }
+
   function bildAufnehmen(datei) {
     if (!datei) return;
     var belege = window.App.zustand.belege;
@@ -1280,6 +1299,7 @@
             ? ' Verkleinert: ' + window.Bild.ersparnisText(fassung) + '.' : '') };
         return Promise.resolve(sichern()).then(function () {
           if (altId) altesBildWeg(altId);
+          return sofortHinauf(d);
         });
       });
     }).catch(function (f) {
@@ -2105,7 +2125,7 @@
         zeichnen(); return;
       }
 
-      geraet.dokumente = (geraet.dokumente || []).concat([{
+      var eintrag = {
         id: id,
         titel: String(titel).trim() || datei.name,
         typ: typ,
@@ -2116,7 +2136,8 @@
         ocrText: '',
         bezug: { art: 'geraet', id: geraet.id },
         erstellt: datum || stichtagStand
-      }]);
+      };
+      geraet.dokumente = (geraet.dokumente || []).concat([eintrag]);
 
       belegFormular = null;
       /* Dass verkleinert wurde, gehört gesagt: Der Mensch hat eine
@@ -2126,7 +2147,9 @@
         : '';
       belegMeldung = { art: r.warnung ? 'hinweis' : 'erfolg',
         text: (r.warnung ? r.warnung + ' ' : '') + 'Beleg aufgenommen.' + kleiner };
-      return Promise.resolve(sichern()).then(aufFertig, aufFertig);
+      return Promise.resolve(sichern())
+        .then(function () { return sofortHinauf(eintrag); })
+        .then(aufFertig, aufFertig);
       });
     }).catch(function (f) {
       /* Ein Fehler hier blieb bisher unsichtbar: Er landete in

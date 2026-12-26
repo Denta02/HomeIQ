@@ -305,6 +305,121 @@ function standMit(dokumente) {
   p('nichts anzufordern', r.grund, 'nichtsAnzufordern');
 }
 
+/* ---------- nachladen ohne Kennung ----------
+   Der Fall vom 26.12.2026: Am Telefon ging das Handbuch auf, im
+   Browser nicht - die Dateien lagen in Drive, nur kannte dieser
+   Rechner ihre Kennungen noch nicht. */
+{
+  const sp = speicher([]);
+  const dok = { id: 'a', dateiname: 'a.jpg' };
+  const dr = {
+    status: () => ({ angemeldet: true }),
+    belegSuchen: (id) => Promise.resolve(id === 'a' ? 'dr-a' : null),
+    belegHolen: (driveId) => Promise.resolve('inhalt von ' + driveId)
+  };
+  const r = await BD.nachladen({ belege: sp, drive: dr, dokument: dok });
+  p('ohne Kennung trotzdem geholt', r.erfolg, true);
+  p('Kennung gesucht und gefunden', dok.driveFileId, 'dr-a');
+  p('Inhalt ist da', r.eintrag.inhalt, 'inhalt von dr-a');
+}
+
+{
+  /* Ohne Suchfunktion tut es die Liste: Die Zuordnung steht an der
+     Datei, nicht im Namen. */
+  const sp = speicher([]);
+  const dok = { id: 'b' };
+  const dr = {
+    status: () => ({ angemeldet: true }),
+    belegListe: () => Promise.resolve([
+      { driveId: 'dr-x', beleg: 'x' }, { driveId: 'dr-b', beleg: 'b' }
+    ]),
+    belegHolen: (driveId) => Promise.resolve('inhalt von ' + driveId)
+  };
+  const r = await BD.nachladen({ belege: sp, drive: dr, dokument: dok });
+  p('über die Liste gefunden', r.erfolg, true);
+  p('die richtige Datei', dok.driveFileId, 'dr-b');
+}
+
+{
+  /* Wirklich nirgends: Dann stimmt die Meldung auch. */
+  const dr = {
+    status: () => ({ angemeldet: true }),
+    belegSuchen: () => Promise.resolve(null),
+    belegHolen: () => Promise.resolve('darf nie laufen')
+  };
+  const r = await BD.nachladen({ belege: speicher([]), drive: dr,
+    dokument: { id: 'weg' } });
+  p('nichts gefunden bleibt nichts gefunden', r.grund, 'keineKennung');
+}
+
+/* ---------- hochladen: ein Beleg sofort nach Drive ---------- */
+{
+  const sp = speicher([{ id: 'n1', inhalt: 'bytes', mime: 'image/jpeg' }]);
+  const dr = driveAttrappe([]);
+  dr.status = () => ({ angemeldet: true });
+  const dok = { id: 'n1', dateiname: 'seite1.jpg', mime: 'image/jpeg' };
+
+  const r = await BD.hochladen({ belege: sp, drive: dr, dokument: dok });
+  p('hochgeladen', r.erfolg, true);
+  p('genau eine Datei', dr._tat.hoch.length, 1);
+  p('Kennung im Datensatz', dok.driveFileId, 'dr-n1');
+  p('der Stand hat sich geändert', r.standGeaendert, true);
+  p('nichts gelöscht', dr._tat.weg.length, 0);
+}
+
+{
+  /* Was schon oben liegt, wird nicht zweimal gesendet - sonst
+     stünde in Drive eine zweite Fassung desselben Fotos. */
+  const sp = speicher([{ id: 'n2', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([]);
+  dr.status = () => ({ angemeldet: true });
+  const dok = { id: 'n2', driveFileId: 'dr-alt' };
+
+  const r = await BD.hochladen({ belege: sp, drive: dr, dokument: dok });
+  p('gilt als erledigt', r.erfolg, true);
+  p('mit Grund', r.grund, 'schonDort');
+  p('nichts gesendet', dr._tat.hoch.length, 0);
+  p('Stand unverändert', r.standGeaendert, false);
+}
+
+{
+  /* Nicht angemeldet: kein Fehler, nur nichts zu tun. Das Foto
+     liegt lokal und geht beim nächsten Abgleich mit. */
+  const dr = driveAttrappe([]);
+  dr.status = () => ({ angemeldet: false });
+  const r = await BD.hochladen({ belege: speicher([{ id: 'n3', inhalt: 'x' }]),
+    drive: dr, dokument: { id: 'n3' } });
+  p('nicht angemeldet benannt', r.grund, 'nichtAngemeldet');
+  p('und nichts gesendet', dr._tat.hoch.length, 0);
+}
+
+{
+  /* Die Datei ist lokal nicht (mehr) da. */
+  const dr = driveAttrappe([]);
+  dr.status = () => ({ angemeldet: true });
+  const r = await BD.hochladen({ belege: speicher([]), drive: dr,
+    dokument: { id: 'fehlt' } });
+  p('nicht lokal benannt', r.grund, 'nichtLokal');
+}
+
+{
+  /* Geht das Senden schief, bleibt es eine Meldung, keine Ausnahme:
+     Der Beleg ist lokal gespeichert, der Abgleich holt ihn nach. */
+  const dr = driveAttrappe([], 'n4');
+  dr.status = () => ({ angemeldet: true });
+  const dok = { id: 'n4' };
+  const r = await BD.hochladen({ belege: speicher([{ id: 'n4', inhalt: 'x' }]),
+    drive: dr, dokument: dok });
+  p('Fehler gemeldet', r.grund, 'fehler');
+  p('mit Text', /schief/.test(r.fehler), true);
+  p('keine falsche Kennung im Datensatz', dok.driveFileId, undefined);
+}
+
+{
+  const r = await BD.hochladen({});
+  p('ohne alles: ein Grund', r.grund, 'nichtsZuSenden');
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();

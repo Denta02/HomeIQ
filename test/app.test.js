@@ -612,6 +612,63 @@ function fenster(lager) {
     p('mit Geraeten laeuft er', gefragt, 1);
   }
 
+  /* ---------- Ein neuer Beleg geht sofort hinauf ---------- */
+
+  {
+    /* Bis zum 26.12.2026 wartete jedes Foto auf einen Knopfdruck
+       in der Uebersicht. Bis dahin lag es auf genau einem Geraet:
+       Auf dem zweiten standen die Seiten in der Liste - die Daten
+       gehen von selbst - und beim Antippen kam "Die Datei zu
+       diesem Beleg ist nicht auffindbar". */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+
+    const hoch = [];
+    z.driveArt = 'android';
+    z.drive = {
+      status: () => ({ angemeldet: true }),
+      belegListe: () => Promise.resolve([]),
+      belegSichern: (id) => { hoch.push(id); return Promise.resolve('dr-' + id); }
+    };
+    await z.belege.ablegen('dok_1', 'bytes', { dateiname: 's1.jpg', mime: 'image/jpeg' });
+
+    const dok = { id: 'dok_1', dateiname: 's1.jpg', mime: 'image/jpeg' };
+    const r = await w.App.belegHochladen(dok);
+    p('sofort hochgeladen', r.erfolg, true);
+    p('genau diese eine Datei', hoch.join(','), 'dok_1');
+    p('Kennung gemerkt', dok.driveFileId, 'dr-dok_1');
+
+    /* Nichts gelistet und nichts geloescht: Aufraeumen heisst
+       entscheiden, was niemand mehr braucht, und das kann mitten
+       im Anlegen eines Geraets niemand beurteilen. */
+    p('kein zweites Senden', (await w.App.belegHochladen(dok)).grund, 'schonDort');
+    p('und wirklich nur einmal gesendet', hoch.length, 1);
+  }
+
+  {
+    /* Ohne Anmeldung oder auf einem beschaedigten Stand bleibt es
+       still - der Beleg liegt lokal, der Abgleich nimmt ihn mit. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+    let gefragt = 0;
+    z.driveArt = 'android';
+    z.drive = {
+      status: () => ({ angemeldet: false }),
+      belegListe: () => Promise.resolve([]),
+      belegSichern: () => { gefragt++; return Promise.resolve('x'); }
+    };
+    const a = await w.App.belegHochladen({ id: 'dok_9' });
+    p('nicht angemeldet: nichts gesendet', gefragt, 0);
+    p('und kein Fehler geworfen', a.erfolg, false);
+
+    z.drive.status = () => ({ angemeldet: true });
+    z.defekt = true;
+    await w.App.belegHochladen({ id: 'dok_9' });
+    p('beschaedigter Stand auch nicht', gefragt, 0);
+  }
+
   /* ---------- Lokal zuerst, Drive hinterher ---------- */
 
   {
