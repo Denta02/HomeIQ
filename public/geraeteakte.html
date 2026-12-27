@@ -159,24 +159,63 @@
   }
   .schild .ort { color: var(--leise); font-size: 13.5px; margin-bottom: 14px; }
 
-  .paare { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-  .paar { border-top: 1px solid var(--linie); padding: 7px 0 6px; min-width: 0; }
-  .paar.weit { grid-column: 1 / -1; }
-  .paar dt {
-    font-family: var(--schmal);
-    font-size: 12px;
-    color: var(--stumm);
-    letter-spacing: 0.04em;
+  /* Stammdaten als Tabelle - Vorbild VehicleIQ.
+     ----------------------------------------------------------
+     Vorher standen Beschriftung und Wert übereinander, zwei
+     Spalten nebeneinander: Das Auge musste bei jedem Wert neu
+     suchen, wo die zugehörige Beschriftung steht, und bei langen
+     Werten rutschten die Zeilen gegeneinander. Jetzt eine feste
+     Spalte links, der Wert rechts - eine Linie pro Zeile, und
+     man liest von oben nach unten.
+
+     Geändert wird weiterhin durch Tippen auf den Wert; ein
+     eigener Bearbeiten-Modus wäre ein zweiter Weg zum selben
+     Ziel. */
+  .paare {
+    display: grid; grid-template-columns: 136px 1fr;
+    border: 1px solid var(--linie);
+    border-radius: 10px;
+    overflow: hidden;
     margin: 0;
   }
-  .paar dd {
+  /* Die Paare selbst sind nur Klammern: dt und dd sollen
+     unmittelbar im Raster liegen, sonst gibt es keine
+     durchgehenden Spalten. */
+  .paar { display: contents; }
+  .paar dt {
+    display: flex; align-items: center;
+    background: var(--grund);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--linie);
     font-family: var(--schmal);
-    font-size: 16px;
+    /* VehicleIQ setzt hier 10px. HomeIQ geht nicht unter 11px -
+       die Hausregel steht in gestaltung.test.js und gilt auch
+       für übernommene Vorbilder. */
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--stumm);
+    margin: 0;
+  }
+  /* Block, nicht Flex: In der Handbuch-Zeile stehen mehrere
+     Verweise nebeneinander ("beim Hersteller · ändern ·
+     hinzufügen"). Als Flex-Behälter wurde jeder davon zu einer
+     eigenen Spalte und auf drei Zeichen Breite zusammengequetscht.
+     Die Beschriftung links bleibt mittig - sie ist immer kurz. */
+  .paar dd {
+    display: block;
+    background: var(--karte);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--linie);
+    font-family: var(--schmal);
+    font-size: 14.5px;
     font-weight: 500;
     margin: 0;
     color: var(--text);
     overflow-wrap: anywhere;
+    min-width: 0;
   }
+  /* Die letzte Zeile braucht keine Linie nach unten. */
+  .paar:last-child dt, .paar:last-child dd { border-bottom: none; }
   .paar dd.leer { color: var(--stumm); font-weight: 400; font-style: italic; }
 
   .schildhinweise { list-style: none; margin: 14px 0 0; padding: 0; }
@@ -525,17 +564,6 @@
   .wahlliste .knopf { margin-top: 7px; }
   .lage .knopf { margin-left: 8px; }
 
-  .ansichtwahl { display: flex; gap: 0; margin: 10px 0 0; }
-  .reiter.klein {
-    font-size: 12.5px; padding: 6px 14px;
-    border: 1px solid var(--linie); border-right: none;
-  }
-  .ansichtwahl .reiter.klein:last-child { border-right: 1px solid var(--linie); }
-  .ansichtwahl .reiter.klein.aktiv {
-    background: var(--akzent); border-color: var(--akzent); color: var(--text);
-  }
-  .ansichtwahl + .schild { margin-top: 10px; }
-
   .schutzblock {
     padding: 14px 16px;
     border-left: 5px solid var(--gut);
@@ -575,12 +603,6 @@
   .tipphinweis {
     margin: 14px 0 0; font-size: 12px;
     color: var(--stumm);
-  }
-
-  .umschalthinweis {
-    margin-top: 24px; padding: 11px 13px;
-    background: var(--erhoben); border-left: 4px solid var(--akzent);
-    font-size: 13px; color: var(--tinte);
   }
 
   .zurueck { margin: 14px 0 0; font-family: var(--schmal); font-size: 13px; }
@@ -657,16 +679,148 @@
   .geraetebild .bildknoepfe { margin-top: 8px; }
   .geraetebild.laeuft .scanlage { color: var(--stumm); font-size: 13.5px; }
 
-  .reiterblock { margin-top: 22px; }
-  .reiterzeile { display: flex; flex-wrap: wrap; gap: 2px; }
-  .reiterblock .reiterinhalt {
+  /* ---------- Funktionsleiste ----------
+     Vorbild VehicleIQ. Reiter in einer Zeile wurden mit jedem
+     Abschnitt enger - fünf Wörter nebeneinander passen auf
+     keinem Telefon, und abgeschnittene Beschriftungen zwingen
+     zum Raten. Unten ist Platz, die Leiste steht immer am
+     selben Fleck, und der Daumen kommt hin, ohne dass die Hand
+     wandert. */
+  .feld {
     border: 1px solid var(--schild-tief);
     background: var(--schild-tief);
     padding: 14px 16px;
+    margin-top: 22px;
   }
-  .reiterblock .reiterinhalt > :first-child { margin-top: 0; }
-  .reiterblock .reiterinhalt > :last-child { margin-bottom: 0; }
-  .reiterblock .reiterinhalt[hidden] { display: none; }
+  .feld > :first-child { margin-top: 0; }
+  .feld > :last-child { margin-bottom: 0; }
+  .feld[hidden] { display: none; }
+
+  .feldkopf {
+    font-family: var(--schmal);
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.13em; text-transform: uppercase;
+    color: var(--stumm);
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 12px;
+  }
+  .feldkopf::before {
+    content: ''; width: 3px; height: 13px; border-radius: 2px;
+    background: var(--akzent); flex: 0 0 auto;
+  }
+
+  .funktionsleiste {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 300;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(15, 20, 25, 0), rgba(15, 20, 25, 0.94) 34%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .leisteninnen {
+    max-width: 520px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    background: var(--karte);
+    border: 1px solid var(--linie);
+    border-radius: 16px;
+    padding: 5px;
+    box-shadow: 0 -6px 28px -12px #000;
+  }
+  .leistenknopf {
+    position: relative;
+    background: none; border: none; cursor: pointer;
+    font-family: var(--schmal);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 7px 2px 6px; border-radius: 12px;
+    color: var(--stumm);
+    font-size: 11px; font-weight: 600;
+    min-width: 0;
+  }
+  .leistenknopf svg { width: 20px; height: 20px; flex: 0 0 auto; }
+  .leistenknopf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 100%; }
+  .leistenknopf.an { color: var(--akzent); background: var(--akzent-t); }
+  .leistenknopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+  /* Die Zahl am Feld - "3 offen", "2 fällig". Sie beantwortet,
+     ob sich das Hinsehen lohnt, bevor man hinklickt. In der
+     Leiste ist dafür kein Platz für Worte: ein Punkt genügt,
+     und was dringend ist, wird rot. */
+  .leistenknopf .lzahl {
+    position: absolute; top: 4px; right: calc(50% - 18px);
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--stumm);
+    overflow: hidden; text-indent: -999px;
+  }
+  .leistenknopf.dringend .lzahl { background: var(--rot); }
+  .leistenknopf.an .lzahl { background: var(--akzent); }
+  .leistenknopf.an.dringend .lzahl { background: var(--rot); }
+
+  /* Platz für die Leiste, sonst verdeckt sie das Ende der
+     Seite - und das Ende ist oft genau der Knopf, den man
+     sucht. Am Inhalt, nicht am Body: Am Body entsteht daraus ein
+     Streifen unter der Seite statt Luft über dem Wischbalken.
+     Die Regel steht in gestaltung.test.js. Eine eigene Klasse,
+     weil .huelle schon in homeiq.css steht und zwei Regeln auf
+     denselben Knoten irgendwann auseinanderlaufen. */
+  /* Android zeichnet unten drei Tasten (oder einen Wischbalken).
+     Seit Android 15 liegt der WebView bei targetSdk 35 randlos
+     darunter, das heisst: Die Leiste saesse genau auf den Tasten
+     und waere nicht zu treffen. Die Polsterung oben nimmt den
+     gemeldeten Abstand auf (env(safe-area-inset-bottom), wofuer
+     viewport-fit=cover gesetzt ist); dieser Platzhalter muss ihn
+     mitrechnen, sonst verschwindet das Ende der Seite hinter der
+     Leiste. Zeichnet der WebView nicht randlos, ist der Wert 0 -
+     dann endet er ohnehin ueber den Tasten. */
+  .leistenluft { height: calc(96px + env(safe-area-inset-bottom, 0px)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .funktionsleiste { backdrop-filter: none; -webkit-backdrop-filter: none;
+      background: var(--grund); }
+  }
+
+  /* ---------- Veredelung ----------
+     Bewegung antwortet hier auf einen Griff und zeigt, was sich
+     geändert hat. Von selbst bewegt sich nichts: Ein Bildschirm,
+     der beim Ankommen hereinwischt, hält nur auf. Wer Bewegung
+     abgeschaltet hat, bekommt alles ohne - die Regel dafür steht
+     in homeiq.css und gilt für alles hier. */
+
+  /* Der Druck auf ein Feld der Leiste. Ein Knopf, der nachgibt,
+     sagt "angekommen", bevor die Seite neu steht. */
+  .leistenknopf { transition: color .18s ease, background-color .18s ease; }
+  .leistenknopf:active { transform: scale(.93); }
+  .leistenknopf svg { transition: transform .2s cubic-bezier(.2,.8,.3,1); }
+  .leistenknopf.an svg { transform: translateY(-1px) scale(1.08); }
+
+  /* Nur der eben gewählte Abschnitt bewegt sich: So sieht man,
+     was sich geändert hat. Beim Öffnen der Seite steht alles
+     sofort - eine Seite, die hereinwischt, hält nur auf. */
+  .feld.gewechselt { animation: feldAn .22s ease-out; }
+  @keyframes feldAn {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* Ein Wert, auf den man tippen kann, soll das zeigen, bevor man
+     tippt - auf dem Telefon beim Drücken, am Rechner beim
+     Darüberfahren. */
+  .paar dd:hover { background: var(--erhoben); }
+  .paar dd:active { background: var(--akzent-t); }
+
+  /* Der leere Abschnitt: eine Linie, kein Bild. Sie füllt den
+     Platz, ohne sich wichtiger zu nehmen als der Satz daneben. */
+  .leerstelle {
+    display: flex; flex-direction: column; align-items: center;
+    text-align: center; gap: 10px;
+    padding: 26px 18px;
+    border: 1px dashed var(--linie);
+    border-radius: 12px;
+    background: var(--karte);
+  }
+  .leerstelle svg { width: 44px; height: 44px; color: var(--linie-h); }
+  .leersatz { margin: 0; font-size: 15px; color: var(--text); }
+  .leerzusatz { margin: 0; font-size: 13.5px; color: var(--leise);
+    line-height: 1.5; max-width: 42ch; }
 
   /* Das Abzeichen im Reiter - "3 offen", "2 fällig".
      Es beantwortete früher im aufgeklappten Kopf die Frage, ob

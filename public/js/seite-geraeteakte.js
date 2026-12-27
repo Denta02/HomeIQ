@@ -1755,7 +1755,10 @@
      offen. Nebeneinander ist es dasselbe wie in der einfachen
      Ansicht: Man sieht auf einen Blick, was es gibt, und der
      Bildschirm wird nicht länger als das Fenster. */
+  /* Welches Feld der Funktionsleiste offen steht. */
   var vollReiter = 'ansprueche';
+  /* Ob gerade gewechselt wurde - entscheidet über die Bewegung. */
+  var feldGewechselt = false;
 
   /**
    * Ein aufklappbarer Abschnitt. Das Abzeichen in der Kopfzeile soll
@@ -1934,6 +1937,37 @@
     sichern();
   }
 
+  /**
+   * Ein leerer Abschnitt.
+   *
+   * "Kein Dokument enthält \u201e\u201c" stand bis heute an einem Gerät
+   * ohne Dateien - der Satz war für die Suche gedacht und lief ins
+   * Leere, wenn gar nicht gesucht wurde. Ein leerer Bildschirm ist
+   * aber keine Fehlermeldung, sondern eine Einladung: Er sagt, was
+   * hier hingehört und wie es hereinkommt.
+   *
+   * Die Zeichnung ist bewusst eine Linie ohne Fläche - sie soll
+   * den Platz füllen, ohne sich wichtiger zu nehmen als der Satz
+   * daneben.
+   */
+  function leerzustand(bild, satz, hinweis) {
+    return '<div class="leerstelle">' +
+      '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        (LEER_BILD[bild] || '') + '</svg>' +
+      '<p class="leersatz">' + satz + '</p>' +
+      (hinweis ? '<p class="leerzusatz">' + hinweis + '</p>' : '') +
+      '</div>';
+  }
+
+  var LEER_BILD = {
+    dokumente: '<path d="M14 6h12l8 8v28H14z"/><path d="M26 6v8h8"/>' +
+      '<path d="M19 24h14M19 31h9"/>',
+    wartung: '<circle cx="24" cy="24" r="13"/><path d="M24 16v8l6 4"/>',
+    brennstoff: '<path d="M24 8c5 7 9 11 9 17a9 9 0 0 1-18 0c0-2.6 1.1-5 3-7.3' +
+      '.5 1.9 1.6 3.2 3 3.7-.4-4.6.9-9.2 3-13.4z"/>'
+  };
+
   function wartung(stichtag) {
     var eintraege = geraet.aufgaben.map(function (auf) {
       if (bearbeiteAufgabe === auf.id) return aufgabeFormular(auf);
@@ -2030,8 +2064,11 @@
       ? '<p class="meldung ' + esc(aufgabeMeldung.art) + '">' + esc(aufgabeMeldung.text) + '</p>'
       : '';
 
-    return '<ul class="liste">' + eintraege +
-      (bearbeiteAufgabe === 'neu' ? aufgabeFormular(leereAufgabe()) : '') + '</ul>' +
+    return (eintraege || bearbeiteAufgabe === 'neu'
+      ? '<ul class="liste">' + eintraege +
+        (bearbeiteAufgabe === 'neu' ? aufgabeFormular(leereAufgabe()) : '') + '</ul>'
+      : leerzustand('wartung', 'Für dieses Gerät steht nichts an.',
+          'Filter wechseln, entkalken, warten lassen – was wiederkehrt, gehört hierher.')) +
       meldung +
       (bearbeiteAufgabe ? '' :
         '<button type="button" class="knopf zart" data-au-neu="1">Eigene Aufgabe anlegen</button>');
@@ -2354,8 +2391,15 @@
       return geraetTrifft || trifft([d.titel, d.typ, d.ocrText], suche);
     });
     if (!treffer.length) {
-      return '<p class="leerhinweis">Kein Dokument enthält „' + esc(suche) + '“. ' +
-             'Gesucht wird auch im erkannten Text der Belege.</p>' + belegFormularHtml('rechnung');
+      /* Zwei verschiedene Lagen, bisher mit demselben Satz: Eine
+         Suche ohne Treffer ist etwas anderes als ein Gerät ohne
+         Dateien. */
+      return (suche
+        ? '<p class="leerhinweis">Kein Dokument enthält „' + esc(suche) + '“. ' +
+          'Gesucht wird auch im erkannten Text der Belege.</p>'
+        : leerzustand('dokumente', 'Noch keine Rechnung, kein Handbuch, keine Garantiekarte.',
+            'Mit dem Plus kommt die erste Datei herein – fotografiert oder aus dem Speicher.')) +
+        belegFormularHtml('rechnung');
     }
     return '<ul class="liste">' + treffer.map(function (d) {
       var hatDatei = !!(d.dateiname || d.mime);
@@ -2791,13 +2835,11 @@
      meist eines von drei Dingen: wo gekauft, bis wann geschützt,
      wo die Rechnung liegt. Fristen, Wartung und Störungen sind
      seltener und eine Umschaltung entfernt. */
-  var ansicht = 'einfach';   // 'einfach' oder 'alles'
 
   /* Welcher Reiter in der einfachen Ansicht offen ist. Nicht
      gespeichert: Die Wahl gehört zum Hinsehen, nicht zu den
      Einstellungen, und beim nächsten Öffnen beginnt man wieder
      oben. */
-  var einfachReiter = 'kauf';   // 'kauf' | 'schutz' | 'dokumente'
   var inlineFeld = null;   // welches Feld gerade direkt bearbeitet wird
   var inlineMeldung = null;
   var abgleichFrage = null;   // Rückfrage beim Wiedereinschalten
@@ -3354,15 +3396,6 @@
     zeichnen();
   }
 
-  function ansichtWahl() {
-    return '<div class="ansichtwahl">' +
-      '<button type="button" class="reiter klein' + (ansicht === 'einfach' ? ' aktiv' : '') +
-        '" data-ansicht="einfach">Einfach</button>' +
-      '<button type="button" class="reiter klein' + (ansicht === 'alles' ? ' aktiv' : '') +
-        '" data-ansicht="alles">Alles</button>' +
-      '</div>';
-  }
-
   /**
    * Einfache Ansicht: Gerät, wo gekauft, Rechnungen. Sonst nichts.
    * Fristen, Wartung und Störungen bleiben bewusst draußen – wer sie
@@ -3416,75 +3449,6 @@
       (belegFormular === 'handbuch' ? belegFormularHtml('handbuch') : '');
   }
 
-  function einfacheAnsicht() {
-    var i = geraet.identitaet || {};
-    var nummern = nummernAusGeraet(geraet).filter(function (n) { return n && n.wert; });
-
-    var zeile = function (label, wert, schluessel) {
-      return '<div class="paar"><dt>' + esc(label) + '</dt>' +
-        '<dd>' + direkt(schluessel, wert) + '</dd></div>';
-    };
-
-    /* Der wichtigste Anspruch für die einfache Ansicht: der, der das
-       ganze Gerät abdeckt und am längsten läuft. Gibt es nur
-       Bauteilansprüche, wird der längste davon gezeigt und als solcher
-       benannt – sonst hält man ihn für eine Gerätegarantie. */
-    var bester = (function () {
-      var kandidaten = [];
-      (geraet.ansprueche || []).forEach(function (a) {
-        if (a.aktiv === false) return;
-        try {
-          kandidaten.push({ a: a, auskunft: F.anspruchsAuskunft(a, stichtagStand, 30) });
-        } catch (e) { /* unvollständige Ansprüche bleiben draußen */ }
-      });
-      if (!kandidaten.length) return null;
-
-      var ganzes = kandidaten.filter(function (k) { return k.a.bezug !== 'bauteil'; });
-      var pool = ganzes.length ? ganzes : kandidaten;
-      return pool.reduce(function (x, y) { return y.auskunft.ende > x.auskunft.ende ? y : x; });
-    })();
-
-    var schutz = bester
-      ? '<section><h2>' + esc(ARTTEXT[bester.a.art] || 'Anspruch') + '</h2>' +
-          '<div class="schutzblock ' + esc(bester.auskunft.status) + '">' +
-            '<div class="gross">bis ' + deDatum(bester.auskunft.ende) + '</div>' +
-            '<div class="zusatz">' + esc(restText(bester.auskunft.status, bester.auskunft.restTage)) +
-            ' · ' + esc(bester.auskunft.ansprechpartner) +
-            (bester.auskunft.ansprechpartnerName ? ': ' + esc(bester.auskunft.ansprechpartnerName) : '') +
-            '</div>' +
-            (bester.a.bezug === 'bauteil'
-              ? '<div class="zusatz">Gilt nur für ' + esc(bester.a.bauteil || 'ein Bauteil') +
-                ', nicht für das ganze Gerät.</div>'
-              : '') +
-          '</div></section>'
-      : '';
-
-    /* Dieselbe Liste wie in der vollen Ansicht: alle Dokumente,
-       mit Öffnen und Löschen. Zwei verschiedene Listen für dieselben
-       Daten wären eine Quelle für Abweichungen. */
-    var belegListe = dokumente('');
-
-    return '<div class="schildScan">' +
-        schildKopf() +
-        bildBlock() +
-        '<p class="ort">' + direkt('standort', geraet.standort) + '</p>' +
-        '<dl class="paare">' +
-          zeile('Hersteller', i.hersteller, 'hersteller') +
-          zeile('Modell', i.modell, 'modell') +
-          zeile('Serien- oder Typennummer', nummern.length ? nummern[0].wert : '', 'nummer') +
-          '<div class="paar weit"><dt>Handbuch</dt><dd>' + handbuchZelle() + '</dd></div>' +
-        '</dl>' +
-        (inlineMeldung
-          ? '<p class="meldung ' + esc(inlineMeldung.art) + '">' + esc(inlineMeldung.text) + '</p>'
-          : '<p class="tipphinweis">Auf einen Wert tippen, um ihn zu ändern.</p>') +
-        '</div>' +
-
-      einfachReiterTeil(schutz, belegListe) +
-
-      '<p class="umschalthinweis">Fristen, Wartung und Störungen sind ausgeblendet. ' +
-      'Über <b>Alles</b> oben werden sie wieder sichtbar.</p>';
-  }
-
   /**
    * Die drei Blöcke der einfachen Ansicht als Reiter.
    *
@@ -3514,62 +3478,85 @@
    * Textsuche des Browsers fände dann nichts, was hinter einem
    * anderen Reiter liegt.
    */
-  function reiterBlockHtml(teile, offen, art) {
-    var da = teile.some(function (t) { return t.schl === offen; });
-    var jetztOffen = da ? offen : (teile[0] && teile[0].schl);
+  /**
+   * Die Sinnbilder der Funktionsleiste.
+   *
+   * Eine Leiste lebt von Formen, nicht von Wörtern: Bei neun
+   * Zeichen Platz liest niemand "Störungen und Reparaturen". Die
+   * Umrisse sind bewusst schlicht gehalten - ein Schild, ein
+   * Schlüssel, ein Warndreieck, ein Blatt, eine Flamme.
+   */
+  var LEISTEN_BILD = {
+    ansprueche: '<path d="M12 3l7 3v5c0 4.4-3 8.3-7 10-4-1.7-7-5.6-7-10V6z"/>',
+    wartung: '<path d="M14.7 6.3a4 4 0 1 0 5 5L15 16l-3.5-3.5z"/>' +
+      '<path d="M11.5 12.5L5 19l-1-1 6.5-6.5"/>',
+    stoerungen: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17.5v.5"/>',
+    dokumente: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>' +
+      '<path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+    brennstoff: '<path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-1.4.6-2.7 1.6-4 .3 1 .9 1.7 1.7 2 ' +
+      '-.2-2.5.5-5 1.7-7z"/>'
+  };
 
-    var koepfe = teile.map(function (t) {
-      return '<button type="button" class="reiter' +
-        (t.schl === jetztOffen ? ' aktiv' : '') +
-        (t.dringend ? ' dringend' : '') +
-        '" data-reiter="' + esc(t.schl) + '" data-reiterart="' + art + '"' +
-        (t.schl === jetztOffen ? ' aria-current="true"' : '') + '>' +
-        esc(t.name) +
-        (t.abzeichen ? '<span class="rabzeichen">' + esc(t.abzeichen) + '</span>' : '') +
+  /* Was in der Leiste steht - kurz genug für neun Zeichen. Die
+     ausführliche Bezeichnung bleibt als Überschrift im Inhalt. */
+  var LEISTEN_WORT = {
+    ansprueche: 'Schutz', wartung: 'Wartung', stoerungen: 'Störungen',
+    dokumente: 'Dokumente', brennstoff: 'Brennstoff'
+  };
+
+  /**
+   * Die Funktionsleiste am unteren Rand - wie bei VehicleIQ.
+   *
+   * Reiter in einer Zeile wurden mit jedem Abschnitt enger; fünf
+   * Wörter nebeneinander passen auf keinem Telefon. Unten ist
+   * Platz, die Leiste steht immer am selben Fleck, und der Daumen
+   * kommt hin, ohne dass die Hand wandert.
+   *
+   * Alle fünf Abschnitte stehen im Dokument, vier davon
+   * verborgen. Das kostet beim Zeichnen, hält aber die Textsuche
+   * des Browsers am Leben: Eine Rechnungsnummer hinter einem
+   * anderen Feld soll sich finden lassen, ohne dass man vorher
+   * weiß, wo sie steht.
+   */
+  function leisteHtml(teile, offen) {
+    var da = teile.some(function (t) { return t.schl === offen; });
+    var jetzt = da ? offen : (teile[0] && teile[0].schl);
+
+    var knoepfe = teile.map(function (t) {
+      return '<button type="button" class="leistenknopf' +
+        (t.schl === jetzt ? ' an' : '') + (t.dringend ? ' dringend' : '') +
+        '" data-feld="' + esc(t.schl) + '"' +
+        (t.schl === jetzt ? ' aria-current="page"' : '') + '>' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          (LEISTEN_BILD[t.schl] || '') + '</svg>' +
+        '<span>' + esc(LEISTEN_WORT[t.schl] || t.name) + '</span>' +
+        /* Ein Punkt nur, wenn etwas drängt. Ein grauer Punkt an
+           jedem Feld wäre Lärm: Er stünde immer da und sagte
+           nie etwas. Was in ihm steckt, steht als Text im Feld
+           selbst. */
+        (t.dringend ? '<span class="lzahl" aria-hidden="true"></span>' : '') +
         '</button>';
     }).join('');
 
+    /* Die Bewegung gehört an den Wechsel, nicht ans Ankommen.
+       Eine Seite, die beim Öffnen hereinwischt, hält nur auf -
+       und beim ersten Blick weiss niemand, was sich geändert
+       haben soll. Deshalb trägt der Abschnitt die Marke nur,
+       wenn der Mensch gerade ein anderes Feld gewählt hat. */
+    var frisch = feldGewechselt;
+    feldGewechselt = false;
+
     var inhalte = teile.map(function (t) {
-      return '<div class="reiterinhalt" data-reiterteil="' + esc(t.schl) + '"' +
-        (t.schl === jetztOffen ? '' : ' hidden') + '>' + t.inhalt + '</div>';
+      return '<section class="feld' + (frisch && t.schl === jetzt ? ' gewechselt' : '') +
+        '" data-feldteil="' + esc(t.schl) + '"' +
+        (t.schl === jetzt ? '' : ' hidden') + '>' +
+        '<h2 class="feldkopf">' + esc(t.name) + '</h2>' + t.inhalt + '</section>';
     }).join('');
 
-    return '<section class="reiterblock">' +
-      '<div class="reiterzeile" role="tablist">' + koepfe + '</div>' +
-      inhalte + '</section>';
-  }
-
-  function einfachReiterTeil(schutz, belegListe) {
-    var kauf =
-      '<ul class="liste">' +
-        '<li><span><span class="titel">' +
-          direkt('verkaeufer', geraet.kauf.verkaeufer) + '</span><br>' +
-          '<span class="zusatz">am ' +
-          direkt('kaufdatum', F.istGueltigesDatum(geraet.kauf.datum)
-            ? deDatum(geraet.kauf.datum) : '') + '</span></span>' +
-          '<span class="wert">' +
-          direkt('preis', geraet.kauf.preisCent
-            ? (geraet.kauf.preisCent / 100).toFixed(2).replace('.', ',') + ' €' : '') +
-          '</span></li>' +
-      '</ul>';
-
-    /* `schutz` kommt als fertiger Abschnitt samt eigener
-       Überschrift. Hier wird die Überschrift zur Reiterbeschriftung
-       - stünde sie zusätzlich im Inhalt, stünde sie doppelt da. */
-    var schutzName = '';
-    var schutzInhalt = '';
-    if (schutz) {
-      var m = /<h2>([^<]*)<\/h2>/.exec(schutz);
-      schutzName = m ? m[1] : 'Schutz';
-      schutzInhalt = schutz.replace(/^<section><h2>[^<]*<\/h2>/, '')
-                           .replace(/<\/section>$/, '');
-    }
-
-    var teile = [{ schl: 'kauf', name: 'Gekauft', inhalt: kauf }];
-    if (schutz) teile.push({ schl: 'schutz', name: schutzName, inhalt: schutzInhalt });
-    teile.push({ schl: 'dokumente', name: 'Dokumente', inhalt: belegListe });
-
-    return reiterBlockHtml(teile, einfachReiter, 'einfach');
+    return inhalte +
+      '<nav class="funktionsleiste" aria-label="Bereiche"><div class="leisteninnen">' +
+      knoepfe + '</div></nav>';
   }
 
   function lagezeile() {
@@ -3717,28 +3704,14 @@
       };
     })();
 
-    /* In der einfachen Ansicht endet die Seite nach den Rechnungen.
-       Kein Ausblenden per CSS, sondern gar nicht erst aufbauen. */
-    if (ansicht === 'einfach') {
-      /* Auch in der einfachen Ansicht muss das Geräteformular
-         erscheinen können – sonst führt "Alle Angaben bearbeiten"
-         ins Leere. */
-      zeichneHtml(zurueckZeile() + ansichtWahl() +
-        (bearbeiteGeraet
-          ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
-          : einfacheAnsicht()) +
-        fussnote());
-      return;
-    }
 
     var html =
       zurueckZeile() +
-      ansichtWahl() +
       lagezeile() +
       (bearbeiteGeraet
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
-      reiterBlockHtml([
+      leisteHtml([
       teil('ansprueche', 'Gewährleistung und Garantie',
         zaehlwerk.anspruchText,
         stichtagZeile() +
@@ -3756,12 +3729,8 @@
         zaehlwerk.anspruchDringend),
 
       teil('wartung', 'Wartung', zaehlwerk.wartungText,
-        wartung(stichtag) + vorlagenListe(), zaehlwerk.wartungDringend)
-      ].concat(geraet.lieferungen
-        ? [teil('brennstoff', 'Brennstoff', zaehlwerk.brennstoffText,
-            '<p class="unterzeile">Aus den Lieferungen ergibt sich der Verbrauch – belastbar nur, wenn bis zur gewohnten Höhe befüllt wurde.</p>' +
-            lieferungen(), false)]
-        : []).concat([
+        wartung(stichtag) + vorlagenListe(), zaehlwerk.wartungDringend),
+
 
       teil('stoerungen', 'Störungen und Reparaturen', zaehlwerk.stoerungText,
         '<p class="unterzeile">Zwei Angaben entscheiden, was rechtlich folgt: wer repariert hat und ob du bezahlt hast.</p>' +
@@ -3769,10 +3738,27 @@
         '<h3 class="ablaufkopf">Verlauf</h3>' + historie(), false),
 
       teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
-        dokumente() + nachtragKaesten(), false)
-      ]), vollReiter, 'voll') +
+        dokumente() + nachtragKaesten(), false),
 
-      fussnote();
+      /* Die Leiste hat immer fünf Felder, auch bei einem
+         Fernseher. Eine Leiste, die je nach Gerät die Plätze
+         tauscht, zwingt zum Lesen - und der Daumen soll treffen,
+         ohne hinzusehen. Ohne Lieferungen steht hier, wie welche
+         hereinkommen. */
+      teil('brennstoff', 'Brennstoff', zaehlwerk.brennstoffText,
+        geraet.lieferungen
+          ? '<p class="unterzeile">Aus den Lieferungen ergibt sich der Verbrauch – belastbar nur, wenn bis zur gewohnten Höhe befüllt wurde.</p>' +
+            lieferungen()
+          : leerzustand('brennstoff', 'Dieses Gerät verbraucht keinen Brennstoff.',
+              'Heizöl, Pellets oder Gas trägst du über <b>Alle Angaben bearbeiten</b> ' +
+              'ein; danach steht hier der Verbrauch.'), false)
+      ], vollReiter) +
+
+      fussnote() +
+      /* Luft unter allem: Die Leiste schwebt über der Seite und
+         verdeckte sonst das Ende - und das Ende ist oft genau
+         der Knopf, den man sucht. */
+      '<div class="leistenluft" aria-hidden="true"></div>';
 
     zeichneHtml(html);
 
@@ -4129,24 +4115,22 @@
     }
     if (e.target.closest('[data-bild-weg]')) { bildEntfernen(); return; }
 
-    var reiter = e.target.closest('[data-reiter]');
-    if (reiter) {
-      if (reiter.getAttribute('data-reiterart') === 'voll') {
-        vollReiter = reiter.getAttribute('data-reiter');
-      } else {
-        einfachReiter = reiter.getAttribute('data-reiter');
-      }
+    var feld = e.target.closest('[data-feld]');
+    if (feld) {
+      vollReiter = feld.getAttribute('data-feld');
+      feldGewechselt = true;
+      /* Gemerkt wird es, damit der Weg in ein Gerät und zurück
+         nicht jedes Mal beim Schutz landet. Nicht dauerhaft
+         gespeichert: Welches Feld gerade offen stand, ist kein
+         Wunsch, sondern ein Zwischenstand. */
+      try {
+        if (window.sessionStorage) window.sessionStorage.setItem('ge_feld', vollReiter);
+      } catch (x) { /* Browser ohne Sitzungsspeicher: dann eben nicht. */ }
       inlineFeld = null;
+      /* Nach oben, sonst steht man mitten im neuen Abschnitt. */
+      if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (x2) { } }
       zeichnen();
       return;
-    }
-
-    var umschalt = e.target.closest('[data-ansicht]');
-    if (umschalt) {
-      alleSchliessen(null);
-      ansicht = umschalt.getAttribute('data-ansicht');
-      window.App.einstellungSetzen('ansicht', ansicht);
-      zeichnen(); return;
     }
 
     if (e.target.closest('[data-ge-neu]')) {
@@ -4348,13 +4332,16 @@
       kiLogin = !!(f && f.kiLogin);
     }, function () { kiDa = false; kiLogin = false; });
 
+    try {
+      var gemerkt = window.sessionStorage && window.sessionStorage.getItem('ge_feld');
+      if (gemerkt) vollReiter = gemerkt;
+    } catch (x) { /* ohne Sitzungsspeicher bleibt es beim Schutz */ }
+
     return Promise.all([
-      window.App.einstellungLesen('ansicht', 'einfach'),
       window.App.einstellungLesen('sprache', vorgabe),
       koennen
     ]).then(function (beides) {
-      ansicht = (beides[0] === 'alles') ? 'alles' : 'einfach';
-      I.setze(beides[1]);
+      I.setze(beides[0]);
       menueBauen();
       zurueckAnmelden();
       wechselZeigen();
