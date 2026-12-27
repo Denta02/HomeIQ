@@ -1,7 +1,13 @@
 'use strict';
 
-/* Prüft, dass die einfache Ansicht wirklich weniger zeigt und
-   die Einstellung einen Neustart überlebt. */
+/* Prüft die Geräteakte: eine Ansicht, fünf Felder in der
+   Funktionsleiste am unteren Rand.
+
+   Bis zum 27.12.2026 gab es hier zwei Ansichten, "einfach" und
+   "alles", mit einem Umschalter und einer gespeicherten
+   Einstellung. Die Trennung ist weg: Die Leiste macht die
+   Abschnitte erreichbar, ohne dass dafür etwas ausgeblendet
+   werden muss. */
 const fs = require('fs');
 const P = require('path').join(__dirname, '..', 'public') + '/';
 /* Die App startet jetzt leer. Für diese Prüfungen wird der
@@ -64,89 +70,66 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
 (async()=>{
   const lager=beispieleEinlegen({});
 
-  /* Ohne gespeicherte Einstellung ist die einfache Ansicht die
-     Vorgabe. Wer eine Akte oeffnet, will meist eines von drei
-     Dingen wissen: wo gekauft, bis wann geschuetzt, wo die
-     Rechnung liegt. */
-  {
-    const v=bau(lager);
-    await new Promise(r=>setTimeout(r,60));
-    const ohneEinstellung=v.mach('huelle').innerHTML;
-    p('Vorgabe ist einfach', /data-reiter="wartung"/.test(ohneEinstellung), false);
-    p('Vorgabe zeigt den Umschalter nach Alles',
-      /data-ansicht="alles"/.test(ohneEinstellung), true);
-  }
-
-  await bau(lager).win.App.einstellungSetzen('ansicht','alles');
   const a=bau(lager);
   await new Promise(r=>setTimeout(r,60));
   const voll=a.mach('huelle').innerHTML;
-  /* Die Abschnitte sind jetzt Reiter, kein <details> mit span im
-     summary mehr. */
-  p('volle Ansicht: Wartung da', /data-reiter="wartung"/.test(voll), true);
-  p('volle Ansicht: Ansprueche da', /Gewährleistung und Garantie/.test(voll), true);
-  p('volle Ansicht: Stoerungen da', /Störungen und Reparaturen/.test(voll), true);
-  p('Umschalter da', /data-ansicht="einfach"/.test(voll), true);
 
-  // Einstellung setzen und neu starten
-  await a.win.App.einstellungSetzen('ansicht','einfach');
-  p('Einstellung gespeichert', Object.keys(lager).includes('homeiq:einstellungen'), true);
+  /* ---- Die Funktionsleiste ---- */
+  /* Reiter in einer Zeile wurden mit jedem Abschnitt enger; fünf
+     Wörter nebeneinander passen auf keinem Telefon. Unten ist
+     Platz, und der Daumen kommt hin. */
+  p('Leiste da', /class="funktionsleiste"/.test(voll), true);
+  p('fünf Felder', (voll.match(/data-feld="/g)||[]).length, 5);
+  ['ansprueche','wartung','stoerungen','dokumente','brennstoff'].forEach(f=>{
+    p('Feld '+f, new RegExp('data-feld="'+f+'"').test(voll), true);
+  });
+  p('jedes mit Sinnbild', (voll.match(/class="leistenknopf/g)||[]).length, 5);
+  /* Brennstoff steht auch an einem Laptop. Eine Leiste, die je
+     nach Gerät die Plätze tauscht, zwingt zum Lesen - der Daumen
+     soll treffen, ohne hinzusehen. */
+  p('Brennstoff auch ohne Lieferungen',
+    /Für dieses Gerät sind keine Lieferungen hinterlegt/.test(voll), true);
 
-  const b=bau(lager);
-  await new Promise(r=>setTimeout(r,60));
-  const einfach=b.mach('huelle').innerHTML;
-  p('einfach: Wartung weg', /data-reiter="wartung"/.test(einfach), false);
-  p('einfach: Ansprueche weg', /Gewährleistung und Garantie/.test(einfach), false);
-  p('einfach: Stoerungen weg', /Störungen und Reparaturen/.test(einfach), false);
-  p('einfach: Brennstoff weg', /Brennstoff<\/span>/.test(einfach), false);
-  p('einfach: Gekauft da', /Gekauft/.test(einfach), true);
-  /* Die drei Bloecke stehen jetzt als Reiter nebeneinander, nicht
-     mehr als Ueberschriften untereinander. */
-  p('einfach: Reiter Gekauft', /data-reiter="kauf"/.test(einfach), true);
-  p('einfach: Reiter Dokumente', /data-reiter="dokumente"/.test(einfach), true);
-  p('einfach: Reiter fuer den Anspruch',
-    /data-reiter="schutz"/.test(einfach), true);
-  p('einfach: der Anspruch heisst beim Namen',
-    />Gewährleistung aus dem Kauf<\/button>/.test(einfach), true);
-  p('einfach: Gekauft ist offen',
-    /data-reiterteil="kauf"(?! hidden)/.test(einfach), true);
-  p('einfach: die anderen sind verborgen',
-    /data-reiterteil="dokumente" hidden/.test(einfach), true);
+  p('Schutz steht offen', /data-feldteil="ansprueche"(?! hidden)/.test(voll), true);
+  p('die anderen verborgen', /data-feldteil="dokumente" hidden/.test(voll), true);
   /* Verborgen heisst da, nur unsichtbar: Die Textsuche des
-     Browsers soll eine Rechnungsnummer hinter einem anderen
-     Reiter finden. */
-  p('einfach: verborgener Inhalt steht trotzdem im Dokument',
-    /class="marke typenschild"/.test(einfach), true);
-  p('einfach: keine doppelte Ueberschrift mehr',
-    /Dokumente<\/h2>/.test(einfach), false);
-  p('einfach: alle Arten sichtbar', /class="marke typenschild"/.test(einfach), true);
-  p('einfach: Geraetename da', /Laptop Dell XPS 15/.test(einfach), true);
-  p('einfach: Verkaeufer da', /Media Markt/.test(einfach), true);
-  p('einfach: Umschalter bleibt', /data-ansicht="alles"/.test(einfach), true);
-  p('einfach ist deutlich kuerzer', einfach.length < voll.length / 3, true);
-  p('Hinweis auf Alles', /Über <b>Alles<\/b>/.test(einfach), true);
+     Browsers soll eine Rechnungsnummer hinter einem anderen Feld
+     finden. */
+  p('verborgener Inhalt steht trotzdem im Dokument',
+    /class="marke typenschild"/.test(voll), true);
+  p('der offene Abschnitt hat eine Überschrift',
+    /class="feldkopf">Gewährleistung und Garantie</.test(voll), true);
 
-  p('einfach: Gewaehrleistung da', /Gewährleistung aus dem Kauf/.test(einfach), true);
-  p('einfach: Enddatum da', /bis 15\.08\.2029/.test(einfach), true);
-  p('einfach: Ansprechpartner da', /Verkäufer/.test(einfach), true);
-  p('einfach: Restzeit da', /noch etwa/.test(einfach), true);
+  /* ---- Der Umschalter ist weg ---- */
+  p('kein Umschalter mehr', /data-ansicht=/.test(voll), false);
+  p('keine Ansichtswahl', /class="ansichtwahl"/.test(voll), false);
+  p('kein Hinweis auf Alles', /Über <b>Alles<\/b>/.test(voll), false);
+  p('keine alten Reiter', /data-reiter=/.test(voll), false);
 
-  p('einfach: Plus zum Hinzufuegen', /data-beleg-neu/.test(einfach), true);
-  p('voll: Plus bei den Dokumenten', /data-beleg-neu/.test(voll), true);
+  /* Was vorher nur in "alles" stand, steht jetzt immer da. */
+  p('Wartung da', /data-feld="wartung"/.test(voll), true);
+  p('Ansprueche da', /Gewährleistung und Garantie/.test(voll), true);
+  p('Stoerungen da', /Störungen und Reparaturen/.test(voll), true);
+  p('Geraetename da', /Laptop Dell XPS 15/.test(voll), true);
+  p('Verkaeufer da', /Media Markt/.test(voll), true);
+  /* Das Enddatum steht als Frist, nicht mehr als "bis ..." im
+     Fliesstext der einfachen Ansicht. */
+  p('Enddatum da', /class="datum">15\.08\.2029</.test(voll), true);
+  p('Restzeit da', /noch etwa/.test(voll), true);
+
+  p('Plus bei den Dokumenten', /data-beleg-neu/.test(voll), true);
   /* Die Demo-Dokumente sind nur Beschreibungen ohne hinterlegte Datei.
      Dann darf auch kein "öffnen" angeboten werden. */
   p('ohne Datei kein Oeffnen', /data-beleg-oeffnen/.test(voll), false);
   p('loeschen trotzdem moeglich', /data-loeschen-frage="beleg"/.test(voll), true);
 
-  p('einfach: Werte anklickbar', /data-direkt="name"/.test(einfach), true);
-  p('einfach: Hersteller anklickbar', /data-direkt="hersteller"/.test(einfach), true);
-  p('einfach: Preis anklickbar', /data-direkt="preis"/.test(einfach), true);
-  p('einfach: Hinweis zum Tippen', /Auf einen Wert tippen/.test(einfach), true);
-  /* Beide Ansichten bearbeiten jetzt gleich: ein Klick auf den Wert. */
-  p('voll: ebenfalls direkt bearbeitbar', /data-direkt="name"/.test(voll), true);
-  p('voll: Kategorie als Auswahl', /data-direkt="kategorie"/.test(voll), true);
-  p('voll: Nummern je Art', /data-direkt="nummer:/.test(voll), true);
-  p('voll: keine Knopfreihe mehr', /data-ge-bearbeiten=/.test(voll), false);
+  p('Werte anklickbar', /data-direkt="name"/.test(voll), true);
+  p('Hersteller anklickbar', /data-direkt="hersteller"/.test(voll), true);
+  p('Preis anklickbar', /data-direkt="preis"/.test(voll), true);
+  p('Hinweis zum Tippen', /Auf einen Wert tippen/.test(voll), true);
+  p('Kategorie als Auswahl', /data-direkt="kategorie"/.test(voll), true);
+  p('Nummern je Art', /data-direkt="nummer:/.test(voll), true);
+  p('keine Knopfreihe mehr', /data-ge-bearbeiten=/.test(voll), false);
 
   /* Nachträglich scannen: Wer ein Gerät von Hand erfasst hat und
      später Schild oder Rechnung findet, soll die Lücken nicht
@@ -157,13 +140,10 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
      Übersicht, nur schmaler und abgeschnitten, und schob bei vielen
      Geräten die Akte selbst aus dem Bild. Der Weg zurück bleibt. */
   p('voll: keine Geraeteleiste', /class="wahl"/.test(voll), false);
-  p('einfach: keine Geraeteleiste', /class="wahl"/.test(einfach), false);
   p('voll: kein toter Reiter-Griff', /data-geraet=/.test(voll), false);
   p('voll: Weg zurueck steht da', /class="zurueck"/.test(voll), true);
-  p('einfach: Weg zurueck steht da', /class="zurueck"/.test(einfach), true);
   p('zurueck fuehrt zur Uebersicht', /href="index\.html"/.test(voll), true);
-  /* Die Ansichtswahl benutzt dieselbe Knopfklasse und bleibt. */
-  p('Ansichtswahl unberuehrt', /class="ansichtwahl"/.test(voll), true);
+
 
   /* Das Suchfeld stand ganz oben, filterte nur den Block
      "Dokumente" und versprach im Platzhalter eine Suche über das
@@ -193,15 +173,13 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
      Dokumente. Der Unterschied zum Anhaengen: Hier wird die Datei
      gelesen und fuellt Felder. */
   p('voll: Scan-Kaesten noch da', /class="nachtrag"/.test(voll), true);
-  p('und zwar im Reiter Dokumente',
+  p('und zwar im Feld Dokumente',
     voll.indexOf('class="nachtrag"') >
-      voll.indexOf('data-reiterteil="dokumente"'), true);
+      voll.indexOf('data-feldteil="dokumente"'), true);
   p('nicht mehr oben am Schild',
     voll.indexOf('class="nachtrag"') > voll.indexOf('class="paare"'), true);
-  p('voll: Bild wie in einfach', /data-bild-neu/.test(voll), true);
-  p('voll: Reiter fuer Dokumente', /data-reiter="dokumente"/.test(voll), true);
-  p('voll: Ansprueche offen, Rest verborgen',
-    /data-reiterteil="dokumente" hidden/.test(voll), true);
+  p('voll: Feld fuer Dokumente', /data-feld="dokumente"/.test(voll), true);
+
   p('voll: Schild fotografieren', /Schild fotografieren/.test(voll), true);
   p('voll: Rechnung scannen', /Rechnung scannen/.test(voll), true);
   p('voll: Dateifeld fuer das Schild', /id="ge_schilddatei"/.test(voll), true);
@@ -209,16 +187,9 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   /* Und weiterhin kein zweiter Weg zum selben Ziel. */
   p('voll: immer noch keine Knopfreihe', /data-ge-bearbeiten=/.test(voll), false);
 
-  p('einfach: Beleg loeschbar', /data-loeschen-frage="beleg"/.test(einfach), true);
-  p('einfach: keine Knopfreihe mehr', /data-ge-bearbeiten=/.test(einfach), false);
-  p('einfach: Löschen in der Kopfzeile', /class="wegknopf"/.test(einfach), true);
   /* Handbuch steht als Zeile im Typenschild, in beiden Ansichten */
-  p('einfach: Handbuchzeile', />Handbuch<\/dt>/.test(einfach), true);
   p('voll: Handbuchzeile', />Handbuch<\/dt>/.test(voll), true);
-  p('einfach: Handbuch hochladbar', /data-beleg-neu="handbuch"/.test(einfach), true);
   p('voll: Handbuch hochladbar', /data-beleg-neu="handbuch"/.test(voll), true);
-  p('einfach: Rechnungen getrennt', /data-beleg-neu="rechnung"/.test(einfach), true);
-  p('einfach: Nummer klar benannt', /Serien- oder Typennummer/.test(einfach), true);
   p('kein Alles-löschen in der Akte', /data-zuruecksetzen/.test(voll), false);
   p('voll: Löschen in der Kopfzeile', /class="wegknopf"/.test(voll), true);
   p('voll: Kopfzeile vorhanden', /class="schildkopf"/.test(voll), true);
@@ -254,18 +225,18 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
     waehle([{id:'x',art:'gewaehrleistung_kauf',bezug:'geraet',aktiv:true,
       gegenueber:{rolle:'verkaeufer',name:'X'},beginn:'',dauerMonate:12,verlaengerungen:[]}],'2026-06-01'), null);
 
-    /* ---- Gerätebild ---- */
+  /* ---- Gerätebild ---- */
   {
     /* Ohne Bild gibt es nur den Knopf - und keinen leeren Rahmen,
        der aussieht, als waere etwas kaputt. */
-    p('Knopf zum Aufnehmen', /data-bild-neu/.test(einfach), true);
-    p('ohne Bild kein img', /class="geraetebildchen"|data-bild="/.test(einfach), false);
-    p('ohne Bild kein Entfernen', /data-bild-weg/.test(einfach), false);
+    p('Knopf zum Aufnehmen', /data-bild-neu/.test(voll), true);
+    p('ohne Bild kein img', /data-bild="/.test(voll), false);
+    p('ohne Bild kein Entfernen', /data-bild-weg/.test(voll), false);
     /* Ohne capture: Sonst oeffnet Android sofort die Kamera und
        die Galerie ist weg - wie bei VehicleIQ bleibt beides. */
-    p('Dateifeld nimmt Bilder', /id="ge_bilddatei"[^>]*accept="image\/\*"/.test(einfach), true);
+    p('Dateifeld nimmt Bilder', /id="ge_bilddatei"[^>]*accept="image\/\*"/.test(voll), true);
     p('und erzwingt die Kamera nicht',
-      /id="ge_bilddatei"[^>]*capture=/.test(einfach), false);
+      /id="ge_bilddatei"[^>]*capture=/.test(voll), false);
   }
 
   {

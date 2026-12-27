@@ -25,14 +25,17 @@ function seitenSkript(seite) {
   return fs.readFileSync(P + 'js/' + nach[seite], 'utf8');
 }
 
-function bau(modus, anpassen) {
+/* Bis zum 27.12.2026 nahm diese Funktion als erstes Argument die
+   Ansicht ("einfach" oder "alles") und jede Pruefung lief zweimal.
+   Es gibt nur noch eine Ansicht. */
+function bau(anpassen) {
   const objekt = JSON.parse(JSON.stringify(B.OBJEKT));
   objekt.schemaVersion = 1;
   if (anpassen) anpassen(objekt);
 
   const lager = {
     'homeiq:objekt': JSON.stringify(objekt),
-    'homeiq:einstellungen': JSON.stringify({ ansicht: modus, schemaVersion: 1 })
+    'homeiq:einstellungen': JSON.stringify({ schemaVersion: 1 })
   };
   const knoten = [], statisch = ['huelle', 'ladefehler'], horcher = {};
 
@@ -126,71 +129,71 @@ const warte = () => new Promise(r => setTimeout(r, 40));
 
 (async () => {
 
-for (const modus of ['einfach', 'alles']) {
+{
 
   /* Plus bei den Dokumenten */
   {
-    const u = bau(modus);
+    const u = bau();
     await warte();
-    p(modus + ': Plus für Belege da', /data-beleg-neu="rechnung"/.test(u.html()), true);
+    p('Plus für Belege da', /data-beleg-neu="rechnung"/.test(u.html()), true);
     u.klick('data-beleg-neu', 'rechnung');
     await warte();
-    p(modus + ': Belegformular erscheint', /id="bl_datei"/.test(u.html()), true);
-    p(modus + ': Art vorbelegt', /value="kaufbeleg" selected/.test(u.html()), true);
+    p('Belegformular erscheint', /id="bl_datei"/.test(u.html()), true);
+    p('Art vorbelegt', /value="kaufbeleg" selected/.test(u.html()), true);
 
     u.klick('data-beleg-abbrechen', '1');
     await warte();
-    p(modus + ': Abbrechen schließt', /id="bl_datei"/.test(u.html()), false);
+    p('Abbrechen schließt', /id="bl_datei"/.test(u.html()), false);
   }
 
   /* Plus beim Handbuch */
   {
-    const u = bau(modus);
+    const u = bau();
     await warte();
-    p(modus + ': Plus fürs Handbuch da', /data-beleg-neu="handbuch"/.test(u.html()), true);
+    p('Plus fürs Handbuch da', /data-beleg-neu="handbuch"/.test(u.html()), true);
     u.klick('data-beleg-neu', 'handbuch');
     await warte();
-    p(modus + ': Handbuchformular erscheint', /id="bl_datei"/.test(u.html()), true);
-    p(modus + ': Art Handbuch vorbelegt', /value="handbuch" selected/.test(u.html()), true);
+    p('Handbuchformular erscheint', /id="bl_datei"/.test(u.html()), true);
+    p('Art Handbuch vorbelegt', /value="handbuch" selected/.test(u.html()), true);
   }
 
   /* Dokumente mit Datei lassen sich öffnen und löschen */
   {
-    const u = bau(modus, o => {
+    const u = bau(o => {
       o.geraete[0].dokumente.push({ id: 'dok_pdf', titel: 'Anleitung', typ: 'handbuch',
         dateiname: 'x.pdf', mime: 'application/pdf', erstellt: '2026-08-20', ocrText: '' });
     });
     await warte();
-    p(modus + ': Datei öffnen angeboten', /data-beleg-oeffnen="dok_pdf"/.test(u.html()), true);
-    p(modus + ': Löschen angeboten', /data-loeschen-frage="beleg"/.test(u.html()), true);
+    p('Datei öffnen angeboten', /data-beleg-oeffnen="dok_pdf"/.test(u.html()), true);
+    p('Löschen angeboten', /data-loeschen-frage="beleg"/.test(u.html()), true);
 
     u.klick('data-loeschen-frage', 'beleg', { 'data-id': 'dok_pdf' });
     await warte();
-    p(modus + ': erst Rückfrage', /data-loeschen-ja/.test(u.html()), true);
+    p('erst Rückfrage', /data-loeschen-ja/.test(u.html()), true);
   }
 
-  /* Ansicht umschalten */
+  /* Felder der Funktionsleiste wechseln */
   {
-    const u = bau(modus);
+    const u = bau();
     await warte();
-    const anderer = modus === 'einfach' ? 'alles' : 'einfach';
-    u.klick('data-ansicht', anderer);
+    p('Schutz steht offen', /data-feldteil="ansprueche"(?! hidden)/.test(u.html()), true);
+    u.klick('data-feld', 'wartung');
     await warte();
-    p(modus + ': Umschalten wirkt',
-      new RegExp('data-ansicht="' + anderer + '"[^>]*>').test(u.html()), true);
-    p(modus + ': Wahl gemerkt',
-      JSON.parse(u.lager['homeiq:einstellungen']).ansicht, anderer);
+    p('Wechsel wirkt', /data-feldteil="wartung"(?! hidden)/.test(u.html()), true);
+    p('und der Schutz ist zu', /data-feldteil="ansprueche" hidden/.test(u.html()), true);
+    p('die Leiste zeigt es an',
+      /data-feld="wartung"[^>]*aria-current/.test(u.html()), true);
   }
 
   /* Gerät löschen fragt nach, statt sofort zu löschen */
   {
-    const u = bau(modus);
+    const u = bau();
     await warte();
     const ersteId = B.OBJEKT.geraete[0].id;
     u.klick('data-loeschen-frage', 'geraet', { 'data-id': ersteId });
     await warte();
-    p(modus + ': Löschen fragt nach', /data-loeschen-ja/.test(u.html()), true);
-    p(modus + ': Gerät noch da', JSON.parse(u.lager['homeiq:objekt']).geraete.length, 2);
+    p('Löschen fragt nach', /data-loeschen-ja/.test(u.html()), true);
+    p('Gerät noch da', JSON.parse(u.lager['homeiq:objekt']).geraete.length, 2);
   }
 }
 
@@ -207,7 +210,7 @@ for (const modus of ['einfach', 'alles']) {
 {
   /* Ein Gerät mit Kaufdatum, aber ohne Anspruch: genau die Lage
      nach einem von Hand nachgetragenen Datum. */
-  const u = bau('alles', o => {
+  const u = bau(o => {
     const g = o.geraete[0];
     g.ansprueche = [];
     g.kauf.datum = '2026-02-19';
@@ -237,7 +240,7 @@ for (const modus of ['einfach', 'alles']) {
 
 {
   /* Ohne Kaufdatum entsteht nichts – und sobald es da ist, schon. */
-  const u = bau('alles', o => {
+  const u = bau(o => {
     const g = o.geraete[0];
     g.ansprueche = [];
     g.kauf.datum = '';
@@ -258,7 +261,7 @@ for (const modus of ['einfach', 'alles']) {
 {
   /* Wer schon einen hat, bekommt keinen zweiten – auch nicht beim
      ersten Speichern eines Geräts aus der Zeit vor dem Riegel. */
-  const u = bau('alles', o => { delete o.geraete[0].kauf.anspruchAngelegt; });
+  const u = bau(o => { delete o.geraete[0].kauf.anspruchAngelegt; });
   await warte();
   const vorher = u.geraete()[0].ansprueche.length;
   u.eintragen('standort', 'Flur');
@@ -270,7 +273,7 @@ for (const modus of ['einfach', 'alles']) {
 {
   /* Bewusst gelöscht heißt gelöscht: Der Riegel verhindert, dass er
      beim nächsten Speichern ungefragt zurückkommt. */
-  const u = bau('alles', o => {
+  const u = bau(o => {
     const g = o.geraete[0];
     g.ansprueche = [];
     g.kauf.datum = '2026-02-19';
@@ -293,7 +296,7 @@ for (const modus of ['einfach', 'alles']) {
  * das man längst gefüllt hatte.
  */
 {
-  const u = bau('alles');
+  const u = bau();
   await warte();
   u.klick('data-an-neu', '1');
   await warte();
@@ -315,7 +318,7 @@ for (const modus of ['einfach', 'alles']) {
 
 {
   /* Ein Fehlschlag darf das Getippte nicht wegwerfen. */
-  const u = bau('alles');
+  const u = bau();
   await warte();
   u.klick('data-an-neu', '1');
   await warte();
@@ -345,7 +348,7 @@ for (const modus of ['einfach', 'alles']) {
 {
   /* Fehlt der Name wirklich, nennt die Meldung ihn – und nicht die
      Auswahl, die darüber steht. */
-  const u = bau('alles', o => {
+  const u = bau(o => {
     o.geraete[0].identitaet.hersteller = '';
     o.geraete[0].kauf.verkaeufer = '';
   });
@@ -366,7 +369,7 @@ for (const modus of ['einfach', 'alles']) {
 {
   /* Abbrechen und neu öffnen fängt sauber an, nicht mit dem
      Entwurf von vorhin. */
-  const u = bau('alles');
+  const u = bau();
   await warte();
   u.klick('data-an-neu', '1');
   await warte();
