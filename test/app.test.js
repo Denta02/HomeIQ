@@ -646,6 +646,61 @@ function fenster(lager) {
     p('und wirklich nur einmal gesendet', hoch.length, 1);
   }
 
+  /* ---------- Ein Bild, das nur in Drive liegt ---------- */
+
+  {
+    /* Das Geraetebild entsteht auf dem Telefon. Im Browser lag es
+       nie im Belegspeicher - und blieb unsichtbar, obwohl die
+       Datei in Drive liegt. Belege kannten diesen Weg seit je;
+       ein Bild ist nichts anderes als ein Dokument der Art
+       "bild". */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+
+    let geholt = [];
+    z.driveArt = 'android';
+    z.drive = {
+      status: () => ({ angemeldet: true }),
+      belegListe: () => Promise.resolve([{ driveId: 'dr-bild', beleg: 'dok_b' }]),
+      belegHolen: (driveId) => { geholt.push(driveId); return Promise.resolve('BILDBYTES'); }
+    };
+    z.objekt.geraete = [{ id: 'g1', name: 'TV', bildId: 'dok_b', dokumente: [
+      { id: 'dok_b', typ: 'bild', dateiname: 'b.jpg', mime: 'image/jpeg' }
+    ] }];
+
+    const inhalt = await w.App.belegBesorgen('dok_b');
+    p('Bild aus Drive geholt', inhalt, 'BILDBYTES');
+    p('ueber die richtige Datei', geholt.join(','), 'dr-bild');
+
+    /* Jetzt liegt es lokal - der zweite Blick geht nicht mehr
+       nach Drive. */
+    const nochmal = await w.App.belegBesorgen('dok_b');
+    p('beim zweiten Mal lokal', nochmal, 'BILDBYTES');
+    p('und kein zweiter Weg nach Drive', geholt.length, 1);
+  }
+
+  {
+    /* Ohne Anmeldung kein Weg nach Drive - und keine Ausnahme. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+    let gefragt = 0;
+    z.driveArt = 'android';
+    z.drive = {
+      status: () => ({ angemeldet: false }),
+      belegListe: () => { gefragt++; return Promise.resolve([]); },
+      belegHolen: () => { gefragt++; return Promise.resolve('x'); }
+    };
+    z.objekt.geraete = [{ id: 'g1', dokumente: [{ id: 'dok_c', typ: 'bild' }] }];
+    p('nicht angemeldet: nichts', await w.App.belegBesorgen('dok_c'), null);
+    p('und nichts gefragt', gefragt, 0);
+
+    /* Eine Kennung, die in keinem Datensatz steht, gibt es nicht. */
+    z.drive.status = () => ({ angemeldet: true });
+    p('unbekannte Kennung: nichts', await w.App.belegBesorgen('gibtsnicht'), null);
+  }
+
   {
     /* Ohne Anmeldung oder auf einem beschaedigten Stand bleibt es
        still - der Beleg liegt lokal, der Abgleich nimmt ihn mit. */

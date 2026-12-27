@@ -970,6 +970,48 @@
     });
   }
 
+  /**
+   * Holt die Datei zu einer Dokumentkennung - notfalls aus Drive.
+   *
+   * Gedacht für das Gerätebild: Die Liste und die Akte zeigen es
+   * aus dem Belegspeicher, und was dort nicht liegt, blieb bisher
+   * unsichtbar. Auf dem zweiten Gerät war das der Normalfall -
+   * das Foto entsteht auf dem Telefon, der Browser kennt nur den
+   * Datensatz. Ein Beleg kennt diesen Weg seit je; ein Bild ist
+   * nichts anderes als ein Dokument mit der Art "bild".
+   *
+   * Gibt den Inhalt zurück oder null. Wirft nie: Ein Bild, das
+   * nicht kommt, ist kein Grund, eine Liste nicht zu zeichnen.
+   */
+  function belegBesorgen(id) {
+    if (!id || !zustand.belege) return Promise.resolve(null);
+
+    return Promise.resolve(zustand.belege.holen(id)).then(function (e) {
+      if (e && e.inhalt) return e.inhalt;
+      if (!window.BelegeDrive || !zustand.drive || !plattform().belege) return null;
+
+      var st = zustand.drive.status && zustand.drive.status();
+      if (!st || !st.angemeldet) return null;
+
+      var dok = window.BelegeDrive.dokumenteAus(zustand.bestand || {})
+        .filter(function (d) { return d.id === id; })[0];
+      if (!dok) return null;
+
+      return window.BelegeDrive.nachladen({
+        belege: zustand.belege, drive: zustand.drive, dokument: dok
+      }).then(function (r) {
+        if (!r || !r.erfolg || !r.eintrag) return null;
+        /* Beim Holen kann eine Drive-Kennung dazugekommen sein.
+           Die gehört in den gespeicherten Stand, sonst sucht das
+           nächste Mal wieder von vorn. */
+        if (dok.driveFileId && r.eintrag) {
+          Promise.resolve(speichernTechnisch()).catch(function () { });
+        }
+        return r.eintrag.inhalt || null;
+      });
+    }).catch(function () { return null; });
+  }
+
   function belegeAbgleichen() {
     var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [],
       fehler: [], nichtGeloescht: 0 };
@@ -1020,6 +1062,7 @@
     serverUrl: serverUrl,
     belegeAbgleichen: belegeAbgleichen,
     belegHochladen: belegHochladen,
+    belegBesorgen: belegBesorgen,
     belegeAufraeumen: belegeAufraeumen,
     erinnerungenPflegen: erinnerungenPflegen,
     loeschHindernis: loeschHindernis,

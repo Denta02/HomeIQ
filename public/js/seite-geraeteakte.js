@@ -1142,7 +1142,9 @@
     if (!bilder && window.Geraetebild) {
       bilder = window.Geraetebild.erzeuge({
         belege: window.App.zustand.belege,
-        dokument: document
+        dokument: document,
+        /* Fehlt die Datei hier, liegt sie vielleicht in Drive. */
+        nachliefern: window.App.belegBesorgen
       });
     }
     return bilder;

@@ -146,6 +146,78 @@ function wurzelMit(liste) {
     p('auch ohne Datei brauchbar', ohne.mime, 'image/jpeg');
   }
 
+  /* ---------- Nachliefern aus Drive ----------
+     Ein Geraetebild entsteht auf dem Telefon. Im Browser lag es
+     deshalb nie im Belegspeicher - und blieb unsichtbar, obwohl
+     die Datei in Drive liegt. */
+  {
+    const u = urlKlasse();
+    let gefragt = [];
+    const g = G.erzeuge({
+      belege: speicher({}), URL: u,
+      nachliefern: (id) => { gefragt.push(id); return Promise.resolve('AUS DRIVE'); }
+    });
+    p('aus Drive nachgeliefert', (await g.adresse('b9')).slice(0, 5), 'blob:');
+    p('genau danach gefragt', gefragt.join(','), 'b9');
+
+    /* Die Adresse steht jetzt - kein zweiter Weg nach Drive. */
+    await g.adresse('b9');
+    p('nur einmal gefragt', gefragt.length, 1);
+  }
+
+  {
+    /* Auch Drive hat nichts: Dann gilt es als fehlend, und es
+       wird nicht bei jedem Neuzeichnen neu gefragt. */
+    const u = urlKlasse();
+    let gefragt = 0;
+    const g = G.erzeuge({
+      belege: speicher({}), URL: u,
+      nachliefern: () => { gefragt++; return Promise.resolve(null); }
+    });
+    p('nichts da', await g.adresse('weg'), null);
+    await g.adresse('weg'); await g.adresse('weg');
+    p('und nur einmal gefragt', gefragt, 1);
+  }
+
+  {
+    /* Ein Fehler beim Holen darf die Liste nicht umwerfen. */
+    const g = G.erzeuge({
+      belege: speicher({}), URL: urlKlasse(),
+      nachliefern: () => Promise.reject(new Error('Drive weg'))
+    });
+    p('Fehler wird zu null', await g.adresse('kaputt'), null);
+  }
+
+  {
+    /* Zwanzig Bilder in einer Liste duerfen nicht zwanzig
+       gleichzeitige Anfragen an Drive werden. */
+    const u = urlKlasse();
+    let offen = 0, hoechstens = 0;
+    const g = G.erzeuge({
+      belege: speicher({}), URL: u,
+      nachliefern: () => {
+        offen++;
+        if (offen > hoechstens) hoechstens = offen;
+        return new Promise((f) => setTimeout(() => { offen--; f('BLOB'); }, 5));
+      }
+    });
+    const knoten4 = ['n1', 'n2', 'n3', 'n4'].map(knoten);
+    await g.einsetzen(wurzelMit(knoten4));
+    p('alle vier gesetzt', knoten4.filter((k) => k.getAttribute('src')).length, 4);
+    p('nie mehr als eine Anfrage gleichzeitig', hoechstens, 1);
+  }
+
+  {
+    /* Was lokal liegt, geht nicht ueber Drive. */
+    let gefragt = 0;
+    const g = G.erzeuge({
+      belege: speicher({ b1: { inhalt: 'BLOB' } }), URL: urlKlasse(),
+      nachliefern: () => { gefragt++; return Promise.resolve('AUS DRIVE'); }
+    });
+    await g.adresse('b1');
+    p('lokal bleibt lokal', gefragt, 0);
+  }
+
   console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
   process.exit(fehler ? 1 : 0);
 })();
