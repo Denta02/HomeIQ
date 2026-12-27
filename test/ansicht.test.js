@@ -95,15 +95,18 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   p('mit Zeichnung', /class="leerstelle"/.test(voll), true);
   p('und mit einem Weg hinein', /Alle Angaben bearbeiten/.test(voll), true);
 
-  p('Schutz steht offen', /data-feldteil="ansprueche"(?! hidden)/.test(voll), true);
-  p('die anderen verborgen', /data-feldteil="dokumente" hidden/.test(voll), true);
+  /* Offen steht beim Öffnen das Feld Dokumente: Rechnung,
+     Handbuch und Garantiekarte sind das, wofür die Akte am
+     häufigsten aufgeschlagen wird. */
+  p('Dokumente stehen offen', /data-feldteil="dokumente"(?! hidden)/.test(voll), true);
+  p('die anderen verborgen', /data-feldteil="ansprueche" hidden/.test(voll), true);
   /* Verborgen heisst da, nur unsichtbar: Die Textsuche des
      Browsers soll eine Rechnungsnummer hinter einem anderen Feld
      finden. */
   p('verborgener Inhalt steht trotzdem im Dokument',
     /class="marke typenschild"/.test(voll), true);
   p('der offene Abschnitt hat eine Überschrift',
-    /class="feldkopf">Gewährleistung und Garantie</.test(voll), true);
+    /class="feldkopf">Dokumente</.test(voll), true);
 
   /* ---- Der Umschalter ist weg ---- */
   p('kein Umschalter mehr', /data-ansicht=/.test(voll), false);

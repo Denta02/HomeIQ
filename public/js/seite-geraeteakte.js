@@ -1754,8 +1754,12 @@
      offen. Nebeneinander ist es dasselbe wie in der einfachen
      Ansicht: Man sieht auf einen Blick, was es gibt, und der
      Bildschirm wird nicht länger als das Fenster. */
-  /* Welches Feld der Funktionsleiste offen steht. */
-  var vollReiter = 'ansprueche';
+  /* Welches Feld der Funktionsleiste offen steht. Dokumente:
+     Rechnung, Handbuch und Garantiekarte sind das, wofür die
+     Akte am häufigsten aufgeschlagen wird. Was abläuft, steht
+     ohnehin oben in der Lagezeile - dafür muss der Schutz nicht
+     offen stehen. */
+  var vollReiter = 'dokumente';
   /* Ob gerade gewechselt wurde - entscheidet über die Bewegung. */
   var feldGewechselt = false;
 
@@ -3717,10 +3721,45 @@
     var auf = document.querySelector('.feld:not([hidden])');
     if (!auf || !auf.getBoundingClientRect) return;
     try {
+      luftAnpassen(auf);
       var oben = auf.getBoundingClientRect().top;
       if (Math.abs(oben - 8) > 1) window.scrollBy(0, oben - 8);
     } catch (x) { /* Prüfstand ohne Maße: dann eben nicht. */ }
   }
+
+  /**
+   * Macht die Seite so lang, dass jeder Abschnitt nach oben kann.
+   *
+   * Bei "Störungen" und "Brennstoff" rührte sich nichts, und das
+   * sah nach einem kaputten Knopf aus. Es war Arithmetik: Über
+   * dem Abschnitt stehen Bild und Stammdaten, zusammen gut
+   * tausend Punkte. Darunter steht bei einem kurzen Abschnitt
+   * fast nichts. Der Browser kann nur scrollen, solange unten
+   * noch etwas kommt - also blieb der Abschnitt auf halber Höhe
+   * stehen, und bei den langen Abschnitten (Schutz, Dokumente)
+   * fiel es nicht auf, weil sie selbst genug Inhalt mitbringen.
+   *
+   * Der Platzhalter am Ende wächst deshalb so weit, wie noch
+   * gescrollt werden muss. Leerer Raum unter dem letzten Absatz
+   * ist der Preis; dafür verhält sich jedes Feld gleich, und
+   * gleiches Verhalten ist mehr wert als ein knapper Abschluss.
+   */
+  function luftAnpassen(auf) {
+    var luft = document.querySelector('.leistenluft');
+    if (!luft || !luft.style || !window.innerHeight || !document.body) return;
+
+    /* Erst auf das Mindestmaß zurück, sonst misst man die Luft
+       vom letzten Mal mit. */
+    luft.style.height = GRUNDLUFT + 'px';
+    var hoehe = document.body.scrollHeight;
+    var obenAbsolut = (window.scrollY || 0) + auf.getBoundingClientRect().top;
+    var noetig = obenAbsolut + window.innerHeight - hoehe + GRUNDLUFT;
+    luft.style.height = Math.max(GRUNDLUFT, Math.round(noetig)) + 'px';
+  }
+
+  /* So viel Platz braucht die Leiste selbst, damit sie das Ende
+     der Seite nicht verdeckt. */
+  var GRUNDLUFT = 104;
 
   function leisteHtml(teile, offen) {
     var da = teile.some(function (t) { return t.schl === offen; });
@@ -3916,11 +3955,10 @@
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
       leisteHtml([
-      /* Dokumente zuerst: Rechnung, Handbuch, Garantiekarte sind
-         das, wofür die Akte am häufigsten aufgeschlagen wird -
-         und der Daumen liegt links. Die Ansprüche bleiben
-         trotzdem das Feld, das beim Öffnen offen steht: Was
-         abläuft, soll man sehen, ohne danach zu suchen. */
+      /* Dokumente zuerst, und beim Öffnen gleich offen:
+         Rechnung, Handbuch und Garantiekarte sind das, wofür die
+         Akte am häufigsten aufgeschlagen wird - und der Daumen
+         liegt links. */
       teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
         dokumente() + nachtragKaesten(), false),
 

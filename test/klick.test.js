@@ -76,10 +76,22 @@ function bau(anpassen) {
   /* Der offene Abschnitt steht in diesem Prüfstand 260 Punkte
      unter dem oberen Rand. */
   win.feldOben = 260;
+  /* Fensterhöhe und Seitenlänge, damit sich nachrechnen lässt,
+     wie viel Luft unten nötig ist. */
+  win.innerHeight = 800;
+  win.scrollY = 0;
+  win.luft = { style: {} };
+  win.seitenHoehe = 3000;
   win.document = { readyState: 'complete', getElementById: mach,
     querySelectorAll: () => [],
-    querySelector: (w) => (w === '.feld:not([hidden])'
-      ? { getBoundingClientRect: () => ({ top: win.feldOben }) } : null),
+    body: { get scrollHeight() { return win.seitenHoehe; } },
+    querySelector: (w) => {
+      if (w === '.feld:not([hidden])') {
+        return { getBoundingClientRect: () => ({ top: win.feldOben }) };
+      }
+      if (w === '.leistenluft') return win.luft;
+      return null;
+    },
     addEventListener(art, fn) { (horcher[art] = horcher[art] || []).push(fn); } };
 
   ['fristen', 'hersteller', 'selbsthilfe', 'intervalle', 'brennstoff', 'objekt',
@@ -228,11 +240,11 @@ const warte = () => new Promise(r => setTimeout(r, 40));
   {
     const u = bau();
     await warte();
-    p('Schutz steht offen', /data-feldteil="ansprueche"(?! hidden)/.test(u.html()), true);
+    p('Dokumente stehen offen', /data-feldteil="dokumente"(?! hidden)/.test(u.html()), true);
     u.klick('data-feld', 'wartung');
     await warte();
     p('Wechsel wirkt', /data-feldteil="wartung"(?! hidden)/.test(u.html()), true);
-    p('und der Schutz ist zu', /data-feldteil="ansprueche" hidden/.test(u.html()), true);
+    p('und die Dokumente sind zu', /data-feldteil="dokumente" hidden/.test(u.html()), true);
     p('die Leiste zeigt es an',
       /data-feld="wartung"[^>]*aria-current/.test(u.html()), true);
 
@@ -245,8 +257,31 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     p('sondern an den Anfang des Abschnitts',
       u.win.gescrollt[u.win.gescrollt.length - 1], 260 - 8);
 
+    /* Kurze Abschnitte kamen nicht nach oben.
+       --------------------------------------------------------
+       Bei "Stoerungen" und "Brennstoff" ruehrte sich nichts, und
+       das sah nach einem kaputten Knopf aus. Es war Arithmetik:
+       Ueber dem Abschnitt stehen Bild und Stammdaten, darunter
+       bei einem kurzen Abschnitt fast nichts - und der Browser
+       scrollt nur, solange unten noch etwas kommt. */
+    u.win.feldOben = 1000;
+    u.win.seitenHoehe = 1400;      // kurze Seite
+    u.klick('data-feld', 'brennstoff');
+    await warte();
+    p('die Luft unten waechst mit',
+      u.win.luft.style.height, (1000 + 800 - 1400 + 104) + 'px');
+
+    /* Reicht die Seite von sich aus, bleibt es beim Mindestmass -
+       sonst haengte unter jedem langen Abschnitt eine leere
+       Flaeche. */
+    u.win.seitenHoehe = 3000;
+    u.klick('data-feld', 'stoerungen');
+    await warte();
+    p('und sonst bleibt es beim Mindestmass', u.win.luft.style.height, '104px');
+
     /* Steht der Abschnitt schon oben, wird nicht gerueckt. */
     u.win.feldOben = 8;
+    u.win.seitenHoehe = 3000;
     u.win.gescrollt.length = 0;
     u.klick('data-feld', 'dokumente');
     await warte();
