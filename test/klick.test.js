@@ -183,6 +183,47 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     p('erst Rückfrage', /data-loeschen-ja/.test(u.html()), true);
   }
 
+  /* Eine Serie: vier Aufnahmen eines Handbuchs als ein Eintrag.
+     ------------------------------------------------------------
+     Eine Buchseite wird auf einem Handyfoto nicht lesbar, also
+     fotografiert man sie in Teilen. Bis zum 27.12.2026 waren das
+     vier lose Zeilen mit demselben Titel, ohne Reihenfolge, jede
+     einzeln zu loeschen. */
+  {
+    const u = bau(o => {
+      [1, 2, 3, 4].forEach(n => o.geraete[0].dokumente.push({
+        id: 'dok_s' + n, titel: 'Handbuch', typ: 'handbuch', serie: 'ser_1', seite: n,
+        dateiname: 's' + n + '.jpg', mime: 'image/jpeg', erstellt: '2026-12-27', ocrText: ''
+      }));
+    });
+    await warte();
+    const h = u.html();
+    p('ein Eintrag statt vier', (h.match(/data-serie-auf="ser_1"/g) || []).length, 1);
+    p('mit der Seitenzahl', /4 Seiten/.test(h), true);
+    p('zugeklappt keine Einzelseiten', /data-beleg-oeffnen="dok_s3"/.test(h), false);
+    p('die ganze Serie laesst sich loeschen',
+      /data-loeschen-frage="serie"/.test(h), true);
+
+    u.klick('data-serie-auf', 'ser_1');
+    await warte();
+    const auf = u.html();
+    /* Eine unscharfe Seite soll man austauschen koennen, ohne die
+       ganze Serie zu verlieren. */
+    p('aufgeklappt jede Seite einzeln', /data-beleg-oeffnen="dok_s3"/.test(auf), true);
+    p('und einzeln loeschbar', /data-loeschen-frage="beleg"/.test(auf), true);
+
+    /* Vier Fragen fuer eine Entscheidung waeren vier
+       Gelegenheiten, auf halbem Weg aufzuhoeren und drei Seiten
+       eines Handbuchs zu behalten. */
+    u.klick('data-loeschen-frage', 'serie', { 'data-id': 'ser_1' });
+    await warte();
+    p('erst die Rueckfrage', /data-loeschen-ja/.test(u.html()), true);
+    u.klick('data-loeschen-ja', '1');
+    await warte();
+    p('dann alle vier weg',
+      u.geraete()[0].dokumente.filter(d => d.serie === 'ser_1').length, 0);
+  }
+
   /* Felder der Funktionsleiste wechseln */
   {
     const u = bau();

@@ -1410,7 +1410,6 @@
               paar('Verkäufer', 'verkaeufer', geraet.kauf.verkaeufer, true) +
               paar('Preis', 'preis', geraet.kauf.preisCent
                    ? (geraet.kauf.preisCent / 100).toFixed(2).replace('.', ',') + ' €' : '') +
-              '<div class="paar weit"><dt>Handbuch</dt><dd>' + handbuchZelle() + '</dd></div>' +
               paar('Notiz', 'notiz', geraet.notiz, true);
 
     var hinweise = HS.pruefeNummern(i.hersteller, nummern, i)
@@ -1760,6 +1759,17 @@
   /* Ob gerade gewechselt wurde - entscheidet über die Bewegung. */
   var feldGewechselt = false;
 
+  /* Eine laufende Serie: mehrere Seiten, die zusammengehören.
+     ---------------------------------------------------------
+     Ein Handbuch passt selten auf ein Foto. Bisher war jede
+     Aufnahme ein eigener Eintrag, und nach dem Speichern war das
+     Formular zu: Wer vier Seiten brauchte, ging viermal
+     denselben Weg und hatte danach vier lose "Handbuch"-Zeilen,
+     ohne Reihenfolge. */
+  var belegSerie = null;   // { id, typ, titel, naechste }
+  /* Welche Serien in der Liste aufgeklappt sind. */
+  var serienOffen = {};
+
   /**
    * Ein aufklappbarer Abschnitt. Das Abzeichen in der Kopfzeile soll
    * die Frage beantworten, ob sich das Aufklappen lohnt.
@@ -2084,6 +2094,11 @@
     return felder;
   }
 
+  /* Arten, bei denen eine zweite Seite der Normalfall ist. Ein
+     Kassenbon ist es nicht, ein Handbuch fast immer. */
+  var MEHRSEITIG = { handbuch: true, garantiebedingungen: true,
+    uebergabeprotokoll: true, kostenvoranschlag: true };
+
   var DOKUMENTARTEN = [
     ['kaufbeleg', 'Kaufbeleg'],
     ['reparaturrechnung', 'Reparaturrechnung'],
@@ -2097,17 +2112,100 @@
   ];
 
   /**
-   * Nimmt die gewählte Datei entgegen. Die Datei wandert in den
-   * Belegspeicher, die Beschreibung ins Objekt – zwei Orte, bewusst.
+   * Nimmt eine Seite auf: verkleinern, ablegen, eintragen, hinauf.
+   *
+   * Gibt ein Versprechen auf den Eintrag zurück (oder null, wenn
+   * es schiefging). Das Verkleinern steht hier, weil ein Foto aus
+   * der Kamera mehrere Megabyte hat.
+   *
+   * Eine Anleitung wird weniger stark verkleinert als ein
+   * Kassenbon: Sie soll später lesbar sein, auch das
+   * Kleingedruckte. 3000 Punkte lange Kante bei hoher Güte sind
+   * etwa ein Megabyte - genug zum Lesen und wenig genug für den
+   * Weg über die Brücke nach Drive.
+   */
+  function seiteAblegen(datei, titel, typ, datum) {
+    var belege = window.App.zustand.belege;
+    var id = 'dok_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+    var lesbar = (typ === 'handbuch' || typ === 'garantiebedingungen');
+    var ohne = { datei: datei, name: datei.name, mime: datei.type,
+      groesse: datei.size, verkleinert: false };
+    var vorbereiten = window.Bild
+      ? window.Bild.verkleinern(datei, lesbar ? { maxKante: 3000, guete: 0.9 } : {})
+      : Promise.resolve(ohne);
+
+    return vorbereiten.then(function (fassung) {
+      return belege.ablegen(id, fassung.datei || datei, {
+        dateiname: fassung.name, mime: fassung.mime, groesseBytes: fassung.groesse
+      }).then(function (r) {
+        if (!r.erfolg) {
+          belegMeldung = { art: 'fehler', text: r.fehler };
+          return null;
+        }
+
+        var eintrag = {
+          id: id,
+          titel: String(titel).trim() || datei.name,
+          typ: typ,
+          dateiname: fassung.name,
+          mime: fassung.mime,
+          groesseBytes: fassung.groesse,
+          driveFileId: null,
+          ocrText: '',
+          bezug: { art: 'geraet', id: geraet.id },
+          erstellt: datum || stichtagStand
+        };
+        if (belegSerie) {
+          eintrag.serie = belegSerie.id;
+          eintrag.seite = belegSerie.naechste;
+          eintrag.titel = belegSerie.titel;
+          belegSerie.naechste += 1;
+        }
+        geraet.dokumente = (geraet.dokumente || []).concat([eintrag]);
+
+        /* Dass verkleinert wurde, gehört gesagt: Der Mensch hat
+           eine Datei ausgewählt und bekommt eine andere
+           gespeichert. */
+        var kleiner = fassung.verkleinert && window.Bild
+          ? ' Bild verkleinert: ' + window.Bild.ersparnisText(fassung) + '.'
+          : '';
+        belegMeldung = { art: r.warnung ? 'hinweis' : 'erfolg',
+          text: (r.warnung ? r.warnung + ' ' : '') +
+            (eintrag.seite ? 'Seite ' + eintrag.seite + ' aufgenommen.' : 'Beleg aufgenommen.') +
+            kleiner };
+
+        return Promise.resolve(sichern())
+          .then(function () { return sofortHinauf(eintrag); })
+          .then(function () { return eintrag; });
+      });
+    });
+  }
+
+  /**
+   * Der Knopf "Aufnehmen".
+   *
+   * Ein Handbuch passt selten auf ein Foto. Bis zum 27.12.2026
+   * war jede Aufnahme ein eigener Eintrag, und nach dem Speichern
+   * schloss sich das Formular: Wer vier Seiten brauchte, ging
+   * viermal denselben Weg und hatte danach vier lose
+   * "Handbuch"-Zeilen ohne Reihenfolge.
+   *
+   * Jetzt gilt: Mehrere gewählte Dateien werden nacheinander
+   * abgelegt - nicht gleichzeitig, denn vier Fotos auf einmal zu
+   * verkleinern und hochzuladen bringt ein älteres Telefon an den
+   * Rand, und beim Scheitern wüsste niemand, welche Seite fehlt.
+   * Bei den Arten, bei denen eine zweite Seite der Normalfall ist,
+   * bleibt das Formular danach offen und zählt weiter.
    */
   function belegAufnehmen() {
     var feld = document.getElementById('bl_datei');
-    var datei = feld && feld.files && feld.files[0] ? feld.files[0] : null;
-    var titel = wertVon('bl_titel');
-    var typ = wertVon('bl_typ');
-    var datum = wertVon('bl_datum');
+    var dateien = feld && feld.files ? [].slice.call(feld.files) : [];
+    var titel = belegSerie ? belegSerie.titel : wertVon('bl_titel');
+    var typ = belegSerie ? belegSerie.typ : wertVon('bl_typ');
+    var datum = belegSerie ? belegSerie.datum : wertVon('bl_datum');
 
-    if (!datei) {
+    if (!dateien.length) {
       belegMeldung = { art: 'fehler', text: 'Es ist keine Datei gewählt.' };
       zeichnen(); return;
     }
@@ -2115,91 +2213,50 @@
       belegMeldung = { art: 'fehler', text: 'Das Datum ist ungültig.' };
       zeichnen(); return;
     }
-
-    var belege = window.App.zustand.belege;
-    if (!belege) {
+    if (!window.App.zustand.belege) {
       belegMeldung = { art: 'fehler', text: 'Der Belegspeicher steht nicht zur Verfügung.' };
       zeichnen(); return;
     }
 
-    var id = 'dok_' + Date.now();
-    /* Ein Foto aus der Kamera kann mehrere Megabyte haben: erst
-       verkleinern, dann ablegen, dann nach Drive. Dazwischen soll
-       nicht der Eindruck entstehen, der Knopf habe nicht
-       ausgelöst. */
+    /* Mehrere auf einmal heisst: Das gehört zusammen. */
+    if (!belegSerie && dateien.length > 1) {
+      belegSerie = { id: 'ser_' + Date.now(), typ: typ, datum: datum,
+        titel: String(titel).trim() || 'Seiten', naechste: 1 };
+    }
+
     var bAuf = lb();
     var mAuf = bAuf ? bAuf.an('beleg-sichern') : null;
     function aufFertig() { if (bAuf && mAuf) { bAuf.aus(mAuf); mAuf = null; } }
 
-    /* Hier fehlte das Verkleinern.
-       -------------------------------------------------------
-       Der Eintrag unten benutzt `fassung` - Name, Typ und Größe
-       der verkleinerten Datei -, nur wurde nie eine erzeugt. Das
-       Ergebnis war `ReferenceError: fassung is not defined`,
-       mitten in einem Versprechen: Der Beleg lag danach im
-       Speicher, stand aber in keinem Datensatz, und auf dem
-       Bildschirm passierte gar nichts. Seit dem Verkleinern war
-       jedes Anhängen eines Belegs so.
-
-       Eine Anleitung wird weniger stark verkleinert als ein
-       Kassenbon: Sie soll später lesbar sein, auch das
-       Kleingedruckte. 3000 Punkte lange Kante bei hoher Güte
-       sind etwa ein Megabyte - genug zum Lesen und wenig genug
-       für den Weg über die Brücke nach Drive. */
-    var lesbar = (typ === 'handbuch' || typ === 'garantiebedingungen');
-    var ohne = { datei: datei, name: datei.name, mime: datei.type,
-      groesse: datei.size, verkleinert: false };
-    var vorbereiten = window.Bild
-      ? window.Bild.verkleinern(datei,
-          lesbar ? { maxKante: 3000, guete: 0.9 } : {})
-      : Promise.resolve(ohne);
-
-    vorbereiten.then(function (fassung) {
-      return belege.ablegen(id, fassung.datei || datei, {
-        dateiname: fassung.name, mime: fassung.mime, groesseBytes: fassung.groesse
-      }).then(function (r) {
-      if (!r.erfolg) {
-        aufFertig();
-        belegMeldung = { art: 'fehler', text: r.fehler };
-        zeichnen(); return;
-      }
-
-      var eintrag = {
-        id: id,
-        titel: String(titel).trim() || datei.name,
-        typ: typ,
-        dateiname: fassung.name,
-        mime: fassung.mime,
-        groesseBytes: fassung.groesse,
-        driveFileId: null,
-        ocrText: '',
-        bezug: { art: 'geraet', id: geraet.id },
-        erstellt: datum || stichtagStand
-      };
-      geraet.dokumente = (geraet.dokumente || []).concat([eintrag]);
-
-      belegFormular = null;
-      /* Dass verkleinert wurde, gehört gesagt: Der Mensch hat eine
-         Datei ausgewählt und bekommt eine andere gespeichert. */
-      var kleiner = fassung.verkleinert && window.Bild
-        ? ' Bild verkleinert: ' + window.Bild.ersparnisText(fassung) + '.'
-        : '';
-      belegMeldung = { art: r.warnung ? 'hinweis' : 'erfolg',
-        text: (r.warnung ? r.warnung + ' ' : '') + 'Beleg aufgenommen.' + kleiner };
-      return Promise.resolve(sichern())
-        .then(function () { return sofortHinauf(eintrag); })
-        .then(aufFertig, aufFertig);
-      });
-    }).catch(function (f) {
-      /* Ein Fehler hier blieb bisher unsichtbar: Er landete in
-         einem Versprechen, das niemand abfing, und auf dem
-         Bildschirm stand weiter das Formular. */
-      aufFertig();
-      belegMeldung = { art: 'fehler',
-        text: 'Der Beleg ließ sich nicht aufnehmen: ' +
-          ((f && f.message) || 'unbekannter Grund') };
-      zeichnen();
+    var kette = Promise.resolve(null);
+    dateien.forEach(function (d) {
+      kette = kette.then(function () { return seiteAblegen(d, titel, typ, datum); });
     });
+
+    kette.then(function (letzter) {
+      /* Nach der ersten Seite einer mehrseitigen Art bleibt das
+         Formular offen und zählt weiter. Wer doch nur eine Seite
+         wollte, tippt auf "Fertig". */
+      if (!belegSerie && letzter && MEHRSEITIG[typ]) {
+        belegSerie = { id: 'ser_' + letzter.id.slice(4), typ: typ, datum: datum,
+          titel: letzter.titel, naechste: 2 };
+        letzter.serie = belegSerie.id;
+        letzter.seite = 1;
+        return Promise.resolve(sichern());
+      }
+      if (!belegSerie) belegFormular = null;
+      return null;
+    }).then(aufFertig, aufFertig).then(function () { zeichnen(); })
+      .catch(function (f) {
+        /* Ein Fehler hier blieb bis zum 26.12.2026 unsichtbar: Er
+           landete in einem Versprechen, das niemand abfing, und
+           auf dem Bildschirm stand weiter das Formular. */
+        aufFertig();
+        belegMeldung = { art: 'fehler',
+          text: 'Der Beleg ließ sich nicht aufnehmen: ' +
+            ((f && f.message) || 'unbekannter Grund') };
+        zeichnen();
+      });
   }
 
   function belegOeffnen(id) {
@@ -2335,12 +2392,21 @@
       }
   }
 
-  function belegEntfernen(id) {
+  /**
+   * Nimmt einen Beleg aus dem Datensatz und aus dem Speicher.
+   *
+   * `stillInSerie` heisst: Teil eines Stapels - dann keine
+   * eigene Meldung und kein eigenes Speichern, sonst stünde nach
+   * dem Löschen einer vierseitigen Serie viermal "Beleg
+   * entfernt", und viermal ginge derselbe Stand nach Drive.
+   */
+  function belegEntfernen(id, stillInSerie) {
     geraet.dokumente = (geraet.dokumente || []).filter(function (d) { return d.id !== id; });
     var belege = window.App.zustand.belege;
     if (belege) belege.entfernen(id);
+    if (stillInSerie) return Promise.resolve();
     belegMeldung = { art: 'hinweis', text: 'Beleg entfernt.' };
-    sichern();
+    return Promise.resolve(sichern());
   }
 
   /* Ein Formular, zwei Einstiege: aus den Rechnungen und aus dem
@@ -2354,10 +2420,32 @@
         'aria-label="' + esc(beschriftung) + '">+</button>' +
         '<span class="plushinweis">' + esc(beschriftung) + '</span>';
     }
+
+    /* Läuft eine Serie, steht Art und Titel schon fest - gefragt
+       wird nur noch nach der nächsten Seite. Die Felder noch
+       einmal zu zeigen hiesse, bei jeder Seite dieselbe Antwort
+       zu verlangen, und eine falsche Antwort zerrisse die
+       Serie. */
+    if (belegSerie) {
+      return '<div class="belegformular serie">' +
+        '<h3>' + esc(belegSerie.titel) + ' · Seite ' + belegSerie.naechste + '</h3>' +
+        '<p class="zusatz">Seite ' + (belegSerie.naechste - 1) + ' ist gespeichert. ' +
+          'Noch eine Seite aufnehmen, oder fertig.</p>' +
+        '<label class="feld weit"><span>Nächste Seite</span>' +
+        '<input type="file" id="bl_datei" accept="image/*,application/pdf" multiple></label>' +
+        '<button type="button" class="knopf" data-beleg-speichern="1">Seite aufnehmen</button> ' +
+        '<button type="button" class="knopf zart" data-serie-fertig="1">Fertig</button>' +
+        '</div>';
+    }
+
     return '<div class="belegformular">' +
       '<h3>' + esc(beschriftung) + '</h3>' +
+      /* Mehrere auf einmal: Aus der Galerie lassen sich alle
+         Seiten in einem Griff wählen, dann entsteht daraus eine
+         Serie. Die Kamera liefert weiterhin eine nach der
+         anderen - dafür bleibt das Formular offen. */
       '<label class="feld weit"><span>Datei oder Foto</span>' +
-      '<input type="file" id="bl_datei" accept="image/*,application/pdf"></label>' +
+      '<input type="file" id="bl_datei" accept="image/*,application/pdf" multiple></label>' +
       '<div class="felder">' +
         '<label class="feld weit"><span>Titel</span><input type="text" id="bl_titel" ' +
           'placeholder="bleibt leer: Dateiname"></label>' +
@@ -2375,6 +2463,59 @@
       '</div>';
   }
 
+  function dokumentZeile(d) {
+    var hatDatei = !!(d.dateiname || d.mime);
+    return '<li><span><span class="marke ' + esc(d.typ) + '">' +
+           esc(TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ)) + '</span>' +
+           '<span class="titel">' + esc(d.titel) +
+           (d.seite ? ' <span class="zusatz">Seite ' + d.seite + '</span>' : '') + '</span><br>' +
+           '<span class="zusatz">' +
+             (d.ocrText ? esc(d.ocrText.slice(0, 70)) + '…' : esc(d.dateiname || 'keine Datei')) +
+           '</span>' +
+           '<span class="zeilenknoepfe">' +
+             (hatDatei
+               ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
+               : '') +
+             loeschKnoepfe('beleg', d.id) +
+           '</span></span>' +
+           '<span class="wert">' + deDatum(d.erstellt) + '</span></li>';
+  }
+
+  /**
+   * Eine Serie als ein Eintrag, zum Aufklappen.
+   *
+   * Zugeklappt steht da, was zählt: Titel und Seitenzahl.
+   * Aufgeklappt jede Seite einzeln, mit "öffnen" und "löschen" -
+   * eine unscharfe Seite soll man austauschen können, ohne die
+   * ganze Serie zu verlieren. Daneben löscht ein Knopf die
+   * ganze Serie, sonst wären es vier Fragen für eine
+   * Entscheidung.
+   */
+  function serienZeile(serieId, seiten) {
+    var erste = seiten[0];
+    var offen = serienOffen[serieId];
+    return '<li class="serie"><span>' +
+      '<span class="marke ' + esc(erste.typ) + '">' +
+        esc(TYPTEXT[erste.typ] || DOKUMENTTEXT(erste.typ)) + '</span>' +
+      '<span class="titel">' + esc(erste.titel) + '</span><br>' +
+      '<span class="zusatz">' + seiten.length + ' Seiten</span>' +
+      '<span class="zeilenknoepfe">' +
+        '<button type="button" class="knopf zart" data-serie-auf="' + esc(serieId) + '">' +
+          (offen ? 'zuklappen' : 'Seiten zeigen') + '</button> ' +
+        loeschKnoepfe('serie', serieId) +
+      '</span>' +
+      (offen
+        ? '<ul class="seitenliste">' + seiten.map(function (s) {
+            return '<li><span class="zusatz">Seite ' + (s.seite || '?') + '</span> ' +
+              ((s.dateiname || s.mime)
+                ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(s.id) +
+                  '">öffnen</button> ' : '') +
+              loeschKnoepfe('beleg', s.id) + '</li>';
+          }).join('') + '</ul>'
+        : '') +
+      '</span><span class="wert">' + deDatum(erste.erstellt) + '</span></li>';
+  }
+
   /* Ohne Suchfeld ohne Filter: Das Feld stand ganz oben, filterte
      nur diesen einen Block und versprach im Platzhalter eine Suche
      über das ganze Gerät. Der Parameter bleibt, falls hier später
@@ -2390,33 +2531,43 @@
       if (d.typ === 'bild' && d.id === geraet.bildId) return false;
       return geraetTrifft || trifft([d.titel, d.typ, d.ocrText], suche);
     });
+    /* Das Handbuch stand bis zum 27.12.2026 als Zeile in den
+       Stammdaten, zwischen Preis und Notiz. Dort war es ein
+       Fremdkörper: Die Stammdaten sind Werte zum Ablesen, hier
+       hingen vier Knöpfe und ein Verweis. Ein Handbuch ist ein
+       Dokument - also steht es bei den Dokumenten. */
+    var kasten = '<div class="handbuchkasten">' +
+      '<h3 class="ablaufkopf">Handbuch</h3>' + handbuchZelle() + '</div>';
+
     if (!treffer.length) {
       /* Zwei verschiedene Lagen, bisher mit demselben Satz: Eine
          Suche ohne Treffer ist etwas anderes als ein Gerät ohne
          Dateien. */
-      return (suche
+      return kasten + (suche
         ? '<p class="leerhinweis">Kein Dokument enthält „' + esc(suche) + '“. ' +
           'Gesucht wird auch im erkannten Text der Belege.</p>'
         : leerzustand('dokumente', 'Noch keine Rechnung, kein Handbuch, keine Garantiekarte.',
             'Mit dem Plus kommt die erste Datei herein – fotografiert oder aus dem Speicher.')) +
         belegFormularHtml('rechnung');
     }
-    return '<ul class="liste">' + treffer.map(function (d) {
-      var hatDatei = !!(d.dateiname || d.mime);
-      return '<li><span><span class="marke ' + esc(d.typ) + '">' +
-             esc(TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ)) + '</span>' +
-             '<span class="titel">' + esc(d.titel) + '</span><br>' +
-             '<span class="zusatz">' +
-               (d.ocrText ? esc(d.ocrText.slice(0, 70)) + '…' : esc(d.dateiname || 'keine Datei')) +
-             '</span>' +
-             '<span class="zeilenknoepfe">' +
-               (hatDatei
-                 ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
-                 : '') +
-               loeschKnoepfe('beleg', d.id) +
-             '</span></span>' +
-             '<span class="wert">' + deDatum(d.erstellt) + '</span></li>';
-    }).join('') + '</ul>' +
+    /* Seiten einer Serie stehen als ein Eintrag.
+       ----------------------------------------------------------
+       Vier Fotos eines Handbuchs waren vier Zeilen, jede mit
+       demselben Titel und ohne Reihenfolge - in der Liste nicht
+       auseinanderzuhalten und einzeln zu löschen. Jetzt trägt
+       die erste Seite die Serie, die übrigen hängen darunter. */
+    var zeilen = [];
+    var gesehen = {};
+    treffer.forEach(function (d) {
+      if (!d.serie) { zeilen.push(dokumentZeile(d)); return; }
+      if (gesehen[d.serie]) return;
+      gesehen[d.serie] = true;
+      var seiten = treffer.filter(function (x) { return x.serie === d.serie; })
+        .sort(function (a, b) { return (a.seite || 0) - (b.seite || 0); });
+      zeilen.push(seiten.length > 1 ? serienZeile(d.serie, seiten) : dokumentZeile(seiten[0]));
+    });
+
+    return kasten + '<ul class="liste">' + zeilen.join('') + '</ul>' +
       (belegMeldung
         ? '<p class="meldung ' + esc(belegMeldung.art) + '">' + esc(belegMeldung.text) + '</p>'
         : '') +
@@ -2555,10 +2706,26 @@
    * Filter wo sitzt. Liegt nichts vor, sucht das Modell im Netz -
    * dann ist die Antwort allgemeiner, aber immer noch eine.
    */
+  /**
+   * Die Seiten der Anleitung, die das Modell lesen soll.
+   *
+   * Hier standen drei. Wer ein Handbuch in vier Aufnahmen
+   * fotografiert - weil eine Buchseite auf einem Foto nicht
+   * lesbar wird -, verlor die vierte wortlos, und ausgerechnet
+   * am Ende steht oft die Störungstabelle.
+   *
+   * Nach Seiten sortiert, nicht nach Anlagedatum: Eine
+   * nachträglich ersetzte Seite 2 gehört vor Seite 3, nicht ans
+   * Ende. Die Obergrenze liegt beim Server (MAX_HILFE_DATEIEN);
+   * mehr als sechs Seiten auf einmal wären auch für das Modell
+   * eher Last als Hilfe.
+   */
   function anleitungsSeiten() {
-    var max = 3;
+    var max = 6;
     return (geraet.dokumente || []).filter(function (d) {
       return (d.typ === 'handbuch' || d.typ === 'anleitung') && (d.dateiname || d.mime);
+    }).sort(function (a, b) {
+      return (a.seite || 99) - (b.seite || 99);
     }).slice(0, max);
   }
 
@@ -2887,6 +3054,20 @@
       if (bearbeiteAnspruch === f.id) bearbeiteAnspruch = null;
     } else if (f.art === 'beleg') {
       belegEntfernen(f.id);
+      return;
+    } else if (f.art === 'serie') {
+      /* Eine Serie ist eine Sache: vier Fragen für eine
+         Entscheidung wären vier Gelegenheiten, auf halbem Weg
+         aufzuhören und drei Seiten eines Handbuchs zu behalten. */
+      var weg = (geraet.dokumente || []).filter(function (d) { return d.serie === f.id; });
+      loeschFrage = null;
+      var reihe = Promise.resolve();
+      weg.forEach(function (d) {
+        reihe = reihe.then(function () { return belegEntfernen(d.id, true); });
+      });
+      belegMeldung = { art: 'hinweis',
+        text: weg.length + ' Seiten entfernt.' };
+      reihe.then(function () { return sichern(); }).then(function () { zeichnen(); });
       return;
     } else if (f.art === 'geraet') {
       geraete = geraete.filter(function (x) { return x.id !== f.id; });
@@ -3735,6 +3916,14 @@
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
       leisteHtml([
+      /* Dokumente zuerst: Rechnung, Handbuch, Garantiekarte sind
+         das, wofür die Akte am häufigsten aufgeschlagen wird -
+         und der Daumen liegt links. Die Ansprüche bleiben
+         trotzdem das Feld, das beim Öffnen offen steht: Was
+         abläuft, soll man sehen, ohne danach zu suchen. */
+      teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
+        dokumente() + nachtragKaesten(), false),
+
       teil('ansprueche', 'Gewährleistung und Garantie',
         zaehlwerk.anspruchText,
         stichtagZeile() +
@@ -3759,9 +3948,6 @@
         '<p class="unterzeile">Zwei Angaben entscheiden, was rechtlich folgt: wer repariert hat und ob du bezahlt hast.</p>' +
         stoerungsAblauf() +
         '<h3 class="ablaufkopf">Verlauf</h3>' + historie(), false),
-
-      teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
-        dokumente() + nachtragKaesten(), false),
 
       /* Die Leiste hat immer fünf Felder, auch bei einem
          Fernseher. Eine Leiste, die je nach Gerät die Plätze
@@ -4065,6 +4251,21 @@
       belegMeldung = null; zeichnen(); return;
     }
     if (e.target.closest('[data-beleg-speichern]')) { alleSchliessen(null); belegAufnehmen(); return; }
+
+    var serieAuf = e.target.closest('[data-serie-auf]');
+    if (serieAuf) {
+      var sid = serieAuf.getAttribute('data-serie-auf');
+      serienOffen[sid] = !serienOffen[sid];
+      zeichnen(); return;
+    }
+
+    if (e.target.closest('[data-serie-fertig]')) {
+      /* Die Serie ist beendet, die Seiten bleiben. */
+      belegSerie = null;
+      belegFormular = null;
+      belegMeldung = null;
+      zeichnen(); return;
+    }
     if (e.target.closest('[data-beleg-abbrechen]')) {
       alleSchliessen(null); belegFormular = null;
       belegMeldung = { art: 'hinweis', text: 'Abgebrochen, nichts aufgenommen.' };

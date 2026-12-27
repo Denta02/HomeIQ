@@ -98,7 +98,12 @@ var ZWECKE_MIT_BEIDEM = ['hilfe'];
 
 /* Wie viele Dateien höchstens - eine Anleitung hat Vorder- und
    Rückseite, mehr braucht es für eine Frage nicht. */
-var MAX_HILFE_DATEIEN = 3;
+/* Sechs, nicht drei: Eine Buchseite wird auf einem Handyfoto
+   nicht lesbar, also fotografiert man sie in Teilen. Bei drei
+   fiel die vierte Aufnahme wortlos heraus - und ausgerechnet am
+   Ende eines Handbuchs steht die Störungstabelle. Mehr als sechs
+   Bilder sind auch für das Modell eher Last als Hilfe. */
+var MAX_HILFE_DATEIEN = 6;
 var ERLAUBTE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
 
 /* ================================================================

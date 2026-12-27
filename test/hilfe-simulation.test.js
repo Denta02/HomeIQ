@@ -85,14 +85,24 @@ function anfrageBauen(kategorie, symptom, seiten) {
 }
 
 {
-  /* Ein PDF ist erlaubt, vier Seiten sind es nicht. */
+  /* Ein PDF ist erlaubt. Seit dem 27.12.2026 auch sechs Seiten:
+     Eine Buchseite wird auf einem Handyfoto nicht lesbar, also
+     fotografiert man sie in Teilen - bei drei fiel die vierte
+     Aufnahme wortlos heraus, und ausgerechnet am Ende eines
+     Handbuchs steht die Stoerungstabelle. */
   const mitPdf = anfrageBauen('haushaltsgeraet', 'Pumpe laeuft nicht ab', [PDF]).body;
   p('PDF angenommen', KI.pruefeKoerper(JSON.stringify(mitPdf)).ok, true);
 
+  const sechs = anfrageBauen('haushaltsgeraet', 'Pumpe laeuft nicht ab',
+    [SEITE, SEITE, SEITE, SEITE, SEITE, SEITE]).body;
+  p('sechs Seiten angenommen', KI.pruefeKoerper(JSON.stringify(sechs)).ok, true);
+
+  /* Irgendwo ist Schluss: Mehr Bilder sind auch fuer das Modell
+     eher Last als Hilfe. */
   const zuViel = anfrageBauen('haushaltsgeraet', 'Pumpe laeuft nicht ab',
-    [SEITE, SEITE, SEITE, SEITE]).body;
+    [SEITE, SEITE, SEITE, SEITE, SEITE, SEITE, SEITE]).body;
   const r = KI.pruefeKoerper(JSON.stringify(zuViel));
-  p('vier Seiten abgelehnt', r.ok, false);
+  p('sieben Seiten abgelehnt', r.ok, false);
   p('mit Begruendung', /Seiten/.test(r.fehler), true);
 }
 
