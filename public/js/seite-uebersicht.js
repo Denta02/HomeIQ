@@ -1080,7 +1080,8 @@
   function bildStelle() {
     if (!bilder && window.Geraetebild) {
       bilder = window.Geraetebild.erzeuge({
-        belege: window.App.zustand.belege, dokument: document });
+        belege: window.App.zustand.belege, dokument: document,
+        nachliefern: window.App.belegBesorgen });
     }
     return bilder;
   }

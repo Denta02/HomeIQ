@@ -32,6 +32,25 @@ function erzeugeGeraetebild(einst) {
   var adressen = {};
   var fehlt = {};
 
+  /* Wer ein Bild aus Drive nachreichen kann, gibt hier eine
+     Funktion herein: Kennung -> Versprechen auf den Inhalt oder
+     null. Das Modul selbst kennt Drive nicht und soll es nicht
+     kennen - es setzt Bilder ein, mehr nicht. */
+  var nachliefern = typeof o.nachliefern === 'function' ? o.nachliefern : null;
+  var versucht = {};
+
+  /* Nacheinander, nicht alles auf einmal: In der Übersicht hängen
+     zwanzig Bilder an derselben Liste. Zwanzig gleichzeitige
+     Anfragen an Drive bringen auf einer Mobilverbindung nichts
+     und werden mit 429 beantwortet. */
+  var reihe = Promise.resolve();
+  function angereiht(tun) {
+    var naechster = reihe.then(tun, tun);
+    /* Die Reihe darf an einem Fehler nicht zerbrechen. */
+    reihe = naechster.then(function () { }, function () { });
+    return naechster;
+  }
+
   /**
    * Die Adresse zu einer Bildkennung, oder null.
    *
@@ -46,9 +65,29 @@ function erzeugeGeraetebild(einst) {
     if (!belege || !belege.holen || !URLKlasse) return Promise.resolve(null);
 
     return Promise.resolve(belege.holen(id)).then(function (e) {
-      if (!e || !e.inhalt) { fehlt[id] = true; return null; }
-      adressen[id] = URLKlasse.createObjectURL(e.inhalt);
-      return adressen[id];
+      if (e && e.inhalt) {
+        adressen[id] = URLKlasse.createObjectURL(e.inhalt);
+        return adressen[id];
+      }
+      /* Nicht hier heißt nicht nirgends.
+         ---------------------------------------------------------
+         Hier stand `fehlt[id] = true` und damit das Ende: Ein
+         Gerätebild, das auf dem Telefon aufgenommen wurde, blieb
+         im Browser für immer unsichtbar - die Datei lag in Drive,
+         nur hat sie nie jemand geholt. Belege haben diesen Weg
+         seit je (`nachladen`), Bilder nicht; dabei ist ein Bild
+         nichts anderes als ein Dokument mit der Art "bild".
+
+         Erst wenn auch Drive nichts hat, gilt es als fehlend. */
+      if (!nachliefern || versucht[id]) { fehlt[id] = true; return null; }
+      versucht[id] = true;
+
+      return angereiht(function () { return nachliefern(id); })
+        .then(function (inhalt) {
+          if (!inhalt) { fehlt[id] = true; return null; }
+          adressen[id] = URLKlasse.createObjectURL(inhalt);
+          return adressen[id];
+        }, function () { fehlt[id] = true; return null; });
     }, function () { return null; });
   }
 
