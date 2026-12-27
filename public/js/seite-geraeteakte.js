@@ -1774,6 +1774,9 @@
   /* Welche Serien in der Liste aufgeklappt sind. */
   var serienOffen = {};
 
+  /* Das offene Bild: { adresse, titel, steuerung }. */
+  var schau = null;
+
   /**
    * Ein aufklappbarer Abschnitt. Das Abzeichen in der Kopfzeile soll
    * die Frage beantworten, ob sich das Aufklappen lohnt.
@@ -2275,6 +2278,150 @@
     });
   }
 
+  /**
+   * Öffnet ein Bild im eigenen Betrachter.
+   *
+   * Der Knoten wird hier von Hand gebaut und nicht über
+   * `zeichnen()` mitgezeichnet: Die Akte baut bei jedem
+   * Tastendruck ihr ganzes HTML neu, und dabei ginge das Bild
+   * jedes Mal verloren - samt Zoomstufe und Ausschnitt.
+   */
+  function betrachterOeffnen(e) {
+    betrachterSchliessen();
+
+    var adresse = URL.createObjectURL(e.inhalt);
+    var steuerung = window.Betrachter.erzeuge();
+
+    var huelle = document.createElement('div');
+    huelle.className = 'betrachter';
+    huelle.setAttribute('role', 'dialog');
+    huelle.setAttribute('aria-label', 'Bild ansehen');
+    huelle.innerHTML =
+      '<div class="betrachterkopf">' +
+        '<span class="betrachtertitel">' + esc(e.dateiname || 'Beleg') + '</span>' +
+        '<button type="button" class="knopf zart" data-schau-zu="1">Schließen</button>' +
+      '</div>' +
+      '<div class="betrachterfeld"><img class="betrachterbild" alt=""></div>' +
+      '<div class="betrachterfuss">Zwei Finger zum Vergrößern · Doppeltippen ' +
+        'wechselt zwischen ganz und nah</div>';
+
+    var feld = huelle.querySelector('.betrachterfeld');
+    var bild = huelle.querySelector('.betrachterbild');
+    schau = { adresse: adresse, huelle: huelle, bild: bild, steuerung: steuerung };
+
+    function zeichneLage() {
+      var l = steuerung.lage();
+      bild.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.z + ')';
+    }
+    function masse() {
+      var r = feld.getBoundingClientRect();
+      steuerung.rahmen(r.width, r.height);
+      zeichneLage();
+    }
+    function ort(b) {
+      var r = feld.getBoundingClientRect();
+      return { x: b.clientX - r.left, y: b.clientY - r.top };
+    }
+
+    bild.onload = function () {
+      bild.style.width = bild.naturalWidth + 'px';
+      bild.style.height = bild.naturalHeight + 'px';
+      steuerung.bild(bild.naturalWidth, bild.naturalHeight);
+      masse();
+    };
+    bild.onerror = function () {
+      betrachterSchliessen();
+      belegMeldung = { art: 'fehler', text: 'Das Bild ließ sich nicht anzeigen.' };
+      zeichnen();
+    };
+    bild.src = adresse;
+
+    /* Finger und Maus über dieselben Ereignisse: Pointer-Events
+       kennt jeder Browser, den diese App erreicht, und ein
+       zweiter Satz Horcher für Touch wäre ein zweiter Satz
+       Fehler. */
+    var finger = {};
+    var letzterTipp = 0;
+
+    feld.addEventListener('pointerdown', function (b) {
+      finger[b.pointerId] = ort(b);
+      var ids = Object.keys(finger);
+      if (ids.length === 2) {
+        steuerung.kneifenStart(finger[ids[0]], finger[ids[1]]);
+      } else if (ids.length === 1) {
+        steuerung.schiebenStart(finger[ids[0]].x, finger[ids[0]].y);
+        var jetzt = Date.now();
+        if (jetzt - letzterTipp < 320) {
+          steuerung.doppelTipp(finger[ids[0]].x, finger[ids[0]].y);
+          zeichneLage();
+          letzterTipp = 0;
+        } else {
+          letzterTipp = jetzt;
+        }
+      }
+      if (feld.setPointerCapture) { try { feld.setPointerCapture(b.pointerId); } catch (x) { } }
+    });
+
+    feld.addEventListener('pointermove', function (b) {
+      if (!finger[b.pointerId]) return;
+      finger[b.pointerId] = ort(b);
+      var ids = Object.keys(finger);
+      if (ids.length >= 2) {
+        steuerung.kneifen(finger[ids[0]], finger[ids[1]]);
+      } else if (steuerung.gezoomt()) {
+        steuerung.schieben(finger[ids[0]].x, finger[ids[0]].y);
+      }
+      zeichneLage();
+    });
+
+    function los(b) {
+      delete finger[b.pointerId];
+      steuerung.kneifenEnde();
+      steuerung.schiebenEnde();
+      /* Bleibt ein Finger liegen, zieht er ab jetzt allein -
+         sonst springt das Bild beim Loslassen des zweiten. */
+      var ids = Object.keys(finger);
+      if (ids.length === 1) steuerung.schiebenStart(finger[ids[0]].x, finger[ids[0]].y);
+    }
+    feld.addEventListener('pointerup', los);
+    feld.addEventListener('pointercancel', los);
+
+    /* Am Rechner das Rad, mit Strg wie überall sonst auch. */
+    feld.addEventListener('wheel', function (b) {
+      if (!schau) return;
+      b.preventDefault();
+      var o = ort(b);
+      var l = steuerung.lage();
+      var r = feld.getBoundingClientRect();
+      steuerung.rahmen(r.width, r.height);
+      steuerung.bild(bild.naturalWidth, bild.naturalHeight);
+      var neu = window.Betrachter.zoomUm(l, l.z * (b.deltaY < 0 ? 1.15 : 0.87),
+        o.x, o.y, bild.naturalWidth, bild.naturalHeight, r.width, r.height);
+      bild.style.transform = 'translate(' + neu.x + 'px,' + neu.y + 'px) scale(' + neu.z + ')';
+    }, { passive: false });
+
+    huelle.addEventListener('click', function (b) {
+      if (b.target.closest('[data-schau-zu]')) betrachterSchliessen();
+    });
+
+    document.body.appendChild(huelle);
+  }
+
+  /**
+   * Räumt den Betrachter ab - und gibt die Adresse frei.
+   *
+   * Ohne `revokeObjectURL` hielte der Browser jedes angesehene
+   * Bild im Speicher, bis die Seite neu geladen wird. Bei
+   * mehreren Megabyte je Handbuchseite merkt man das.
+   */
+  function betrachterSchliessen() {
+    if (!schau) return;
+    try { if (schau.huelle.parentNode) schau.huelle.parentNode.removeChild(schau.huelle); }
+    catch (x) { }
+    try { URL.revokeObjectURL(schau.adresse); } catch (x2) { }
+    schau = null;
+  }
+
   /** Meldungstexte zu den Gründen aus BelegeDrive.nachladen. */
   function lb() {
     return window.Laden ? window.Laden.gemeinsam() : null;
@@ -2366,7 +2513,22 @@
     });
   }
 
+  /**
+   * Ein Bild bleibt in der App, alles andere geht hinaus.
+   *
+   * Ein PDF kann HomeIQ nicht darstellen - dafür bräuchte es eine
+   * fremde Bibliothek, und die gibt es hier bewusst nicht. Ein
+   * Bild dagegen schon, und genau dort war der Bedarf: Wer ein
+   * abfotografiertes Handbuch lesen wollte, kam im Betrachter des
+   * Systems nicht nah genug heran.
+   */
   function zeigen(e) {
+      if (e && e.inhalt && window.Betrachter &&
+          /^image\//.test(String(e.mime || ''))) {
+        betrachterOeffnen(e);
+        return;
+      }
+
       /* In der App geht kein window.open: Eine WebView hat kein
          zweites Fenster, in dem ein PDF erscheinen könnte, und
          eine blob:-Adresse kann sie an keine andere App
@@ -4523,6 +4685,10 @@
   function zurueckAnmelden() {
     if (!window.Zurueck) return;
     var z = window.Zurueck.erzeuge({});
+    /* Zuletzt angemeldet wird zuerst gefragt - der Betrachter
+       liegt über allem, also muss er auch zuerst weichen. Ohne
+       das verliesse die Zurück-Taste die Seite, während das Bild
+       noch offen ist. */
     z.anmelden(function () {
       if (belegFormular) { belegFormular = null; belegMeldung = null; zeichnen(); return true; }
       return false;
@@ -4534,7 +4700,16 @@
       }
       return false;
     });
+    z.anmelden(function () {
+      if (schau) { betrachterSchliessen(); return true; }
+      return false;
+    });
     z.registriereGlobal();
+
+    /* Am Rechner tut dasselbe die Esc-Taste. */
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && schau) betrachterSchliessen();
+    });
   }
 
   function menueBauen() {

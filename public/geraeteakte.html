@@ -823,6 +823,45 @@
      nächsten Aufnahme, deshalb darf es schmaler wirken. */
   .belegformular.serie { border-left: 3px solid var(--akzent); }
 
+  /* ---------- Bildbetrachter ----------
+     Ein Beleg ging bisher an das Betriebssystem und damit an
+     Google Fotos oder einen beliebigen anderen Betrachter. Wie
+     weit man dort hineinzoomen kann, bestimmte eine fremde App -
+     bei einem abfotografierten Handbuch nicht weit genug. */
+  .betrachter {
+    position: fixed; inset: 0; z-index: 400;
+    background: #000;
+    display: flex; flex-direction: column;
+    touch-action: none;            /* Zoomen macht die Seite, nicht der Browser */
+    overscroll-behavior: contain;
+  }
+  .betrachterkopf {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+    background: rgba(15, 20, 25, 0.86);
+    color: var(--text);
+    font-family: var(--schmal); font-size: 13px;
+  }
+  .betrachtertitel {
+    flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .betrachterfeld {
+    flex: 1; position: relative; overflow: hidden;
+  }
+  .betrachterbild {
+    position: absolute; top: 0; left: 0;
+    transform-origin: 0 0;
+    user-select: none; -webkit-user-drag: none;
+    will-change: transform;
+  }
+  .betrachterfuss {
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: rgba(15, 20, 25, 0.86);
+    color: var(--stumm);
+    font-family: var(--schmal); font-size: 11px; text-align: center;
+  }
+
   /* Der leere Abschnitt: eine Linie, kein Bild. Sie füllt den
      Platz, ohne sich wichtiger zu nehmen als der Satz daneben. */
   .leerstelle {
@@ -1118,6 +1157,7 @@
 <script src="js/laden.js"></script>
 <script src="js/geraetebild.js"></script>
 <script src="js/zuschnitt.js"></script>
+<script src="js/betrachter.js"></script>
 <script src="js/seite-geraeteakte.js"></script>
 </body>
 </html>
