@@ -65,10 +65,21 @@ function bau(anpassen) {
       removeItem: k => { delete lager[k]; }
     },
     location: { search: '', reload() {}, href: '' },
-    setTimeout, clearTimeout
+    setTimeout, clearTimeout,
+    /* Gescrollt wird nur mitgeschrieben, nicht ausgefuehrt. Dass
+       beim Feldwechsel der Abschnitt und nicht der Seitenanfang
+       angesteuert wird, laesst sich daran pruefen. */
+    gescrollt: [],
+    scrollBy(x, y) { win.gescrollt.push(y); },
+    scrollTo(x, y) { win.gescrollt.push('zu:' + y); }
   };
+  /* Der offene Abschnitt steht in diesem Prüfstand 260 Punkte
+     unter dem oberen Rand. */
+  win.feldOben = 260;
   win.document = { readyState: 'complete', getElementById: mach,
-    querySelectorAll: () => [], querySelector: () => null,
+    querySelectorAll: () => [],
+    querySelector: (w) => (w === '.feld:not([hidden])'
+      ? { getBoundingClientRect: () => ({ top: win.feldOben }) } : null),
     addEventListener(art, fn) { (horcher[art] = horcher[art] || []).push(fn); } };
 
   ['fristen', 'hersteller', 'selbsthilfe', 'intervalle', 'brennstoff', 'objekt',
@@ -183,6 +194,22 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     p('und der Schutz ist zu', /data-feldteil="ansprueche" hidden/.test(u.html()), true);
     p('die Leiste zeigt es an',
       /data-feld="wartung"[^>]*aria-current/.test(u.html()), true);
+
+    /* Wer weit unten steht und auf "Wartung" tippt, landete bis
+       zum 27.12.2026 wieder beim Geraetenamen und musste denselben
+       Weg noch einmal scrollen. Getippt wurde aber nicht "nach
+       oben", sondern "Wartung". */
+    p('nicht an den Seitenanfang',
+      u.win.gescrollt.filter(x => String(x).startsWith('zu:')).length, 0);
+    p('sondern an den Anfang des Abschnitts',
+      u.win.gescrollt[u.win.gescrollt.length - 1], 260 - 8);
+
+    /* Steht der Abschnitt schon oben, wird nicht gerueckt. */
+    u.win.feldOben = 8;
+    u.win.gescrollt.length = 0;
+    u.klick('data-feld', 'dokumente');
+    await warte();
+    p('und sonst gar nicht', u.win.gescrollt.length, 0);
   }
 
   /* Gerät löschen fragt nach, statt sofort zu löschen */

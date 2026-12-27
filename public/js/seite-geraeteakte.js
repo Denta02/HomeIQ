@@ -3518,6 +3518,29 @@
    * anderen Feld soll sich finden lassen, ohne dass man vorher
    * weiß, wo sie steht.
    */
+  /**
+   * Holt den offenen Abschnitt an den oberen Rand.
+   *
+   * Über `scrollBy` statt `scrollTo`, weil nur die Strecke zählt,
+   * die der Abschnitt vom Rand entfernt ist - absolute Werte
+   * müssten die sicheren Ränder und die Kopfzeile mitrechnen und
+   * gingen schief, sobald sich oben etwas ändert.
+   *
+   * Acht Punkte Luft, damit die Überschrift nicht am Rand klebt.
+   * Reicht die Seite nicht so weit, bremst der Browser von
+   * selbst - dann steht der Abschnitt eben so weit oben, wie es
+   * geht.
+   */
+  function zumOffenenFeld() {
+    if (!window.document || !window.scrollBy) return;
+    var auf = document.querySelector('.feld:not([hidden])');
+    if (!auf || !auf.getBoundingClientRect) return;
+    try {
+      var oben = auf.getBoundingClientRect().top;
+      if (Math.abs(oben - 8) > 1) window.scrollBy(0, oben - 8);
+    } catch (x) { /* Prüfstand ohne Maße: dann eben nicht. */ }
+  }
+
   function leisteHtml(teile, offen) {
     var da = teile.some(function (t) { return t.schl === offen; });
     var jetzt = da ? offen : (teile[0] && teile[0].schl);
@@ -4127,9 +4150,21 @@
         if (window.sessionStorage) window.sessionStorage.setItem('ge_feld', vollReiter);
       } catch (x) { /* Browser ohne Sitzungsspeicher: dann eben nicht. */ }
       inlineFeld = null;
-      /* Nach oben, sonst steht man mitten im neuen Abschnitt. */
-      if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (x2) { } }
       zeichnen();
+      /* Nach dem Zeichnen an den Anfang des gewählten Abschnitts -
+         nicht an den Anfang der Seite.
+         -------------------------------------------------------
+         Zuerst sprang die Seite hier ganz nach oben. Wer weit
+         unten stand und auf "Wartung" tippte, landete wieder
+         beim Gerätenamen und musste denselben Weg noch einmal
+         scrollen. Getippt wurde aber nicht "nach oben", sondern
+         "Wartung" - also gehört die Wartung vor die Augen.
+
+         Gar nicht zu scrollen wäre auch falsch: Der neue
+         Abschnitt ist selten so lang wie der alte, und man
+         stünde irgendwo in seiner Mitte oder hinter seinem
+         Ende. */
+      zumOffenenFeld();
       return;
     }
 
