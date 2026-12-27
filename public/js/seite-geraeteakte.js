@@ -1757,6 +1757,8 @@
      Bildschirm wird nicht länger als das Fenster. */
   /* Welches Feld der Funktionsleiste offen steht. */
   var vollReiter = 'ansprueche';
+  /* Ob gerade gewechselt wurde - entscheidet über die Bewegung. */
+  var feldGewechselt = false;
 
   /**
    * Ein aufklappbarer Abschnitt. Das Abzeichen in der Kopfzeile soll
@@ -1935,6 +1937,37 @@
     sichern();
   }
 
+  /**
+   * Ein leerer Abschnitt.
+   *
+   * "Kein Dokument enthält \u201e\u201c" stand bis heute an einem Gerät
+   * ohne Dateien - der Satz war für die Suche gedacht und lief ins
+   * Leere, wenn gar nicht gesucht wurde. Ein leerer Bildschirm ist
+   * aber keine Fehlermeldung, sondern eine Einladung: Er sagt, was
+   * hier hingehört und wie es hereinkommt.
+   *
+   * Die Zeichnung ist bewusst eine Linie ohne Fläche - sie soll
+   * den Platz füllen, ohne sich wichtiger zu nehmen als der Satz
+   * daneben.
+   */
+  function leerzustand(bild, satz, hinweis) {
+    return '<div class="leerstelle">' +
+      '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        (LEER_BILD[bild] || '') + '</svg>' +
+      '<p class="leersatz">' + satz + '</p>' +
+      (hinweis ? '<p class="leerzusatz">' + hinweis + '</p>' : '') +
+      '</div>';
+  }
+
+  var LEER_BILD = {
+    dokumente: '<path d="M14 6h12l8 8v28H14z"/><path d="M26 6v8h8"/>' +
+      '<path d="M19 24h14M19 31h9"/>',
+    wartung: '<circle cx="24" cy="24" r="13"/><path d="M24 16v8l6 4"/>',
+    brennstoff: '<path d="M24 8c5 7 9 11 9 17a9 9 0 0 1-18 0c0-2.6 1.1-5 3-7.3' +
+      '.5 1.9 1.6 3.2 3 3.7-.4-4.6.9-9.2 3-13.4z"/>'
+  };
+
   function wartung(stichtag) {
     var eintraege = geraet.aufgaben.map(function (auf) {
       if (bearbeiteAufgabe === auf.id) return aufgabeFormular(auf);
@@ -2031,8 +2064,11 @@
       ? '<p class="meldung ' + esc(aufgabeMeldung.art) + '">' + esc(aufgabeMeldung.text) + '</p>'
       : '';
 
-    return '<ul class="liste">' + eintraege +
-      (bearbeiteAufgabe === 'neu' ? aufgabeFormular(leereAufgabe()) : '') + '</ul>' +
+    return (eintraege || bearbeiteAufgabe === 'neu'
+      ? '<ul class="liste">' + eintraege +
+        (bearbeiteAufgabe === 'neu' ? aufgabeFormular(leereAufgabe()) : '') + '</ul>'
+      : leerzustand('wartung', 'Für dieses Gerät steht nichts an.',
+          'Filter wechseln, entkalken, warten lassen – was wiederkehrt, gehört hierher.')) +
       meldung +
       (bearbeiteAufgabe ? '' :
         '<button type="button" class="knopf zart" data-au-neu="1">Eigene Aufgabe anlegen</button>');
@@ -2355,8 +2391,15 @@
       return geraetTrifft || trifft([d.titel, d.typ, d.ocrText], suche);
     });
     if (!treffer.length) {
-      return '<p class="leerhinweis">Kein Dokument enthält „' + esc(suche) + '“. ' +
-             'Gesucht wird auch im erkannten Text der Belege.</p>' + belegFormularHtml('rechnung');
+      /* Zwei verschiedene Lagen, bisher mit demselben Satz: Eine
+         Suche ohne Treffer ist etwas anderes als ein Gerät ohne
+         Dateien. */
+      return (suche
+        ? '<p class="leerhinweis">Kein Dokument enthält „' + esc(suche) + '“. ' +
+          'Gesucht wird auch im erkannten Text der Belege.</p>'
+        : leerzustand('dokumente', 'Noch keine Rechnung, kein Handbuch, keine Garantiekarte.',
+            'Mit dem Plus kommt die erste Datei herein – fotografiert oder aus dem Speicher.')) +
+        belegFormularHtml('rechnung');
     }
     return '<ul class="liste">' + treffer.map(function (d) {
       var hatDatei = !!(d.dateiname || d.mime);
@@ -3496,8 +3539,17 @@
         '</button>';
     }).join('');
 
+    /* Die Bewegung gehört an den Wechsel, nicht ans Ankommen.
+       Eine Seite, die beim Öffnen hereinwischt, hält nur auf -
+       und beim ersten Blick weiss niemand, was sich geändert
+       haben soll. Deshalb trägt der Abschnitt die Marke nur,
+       wenn der Mensch gerade ein anderes Feld gewählt hat. */
+    var frisch = feldGewechselt;
+    feldGewechselt = false;
+
     var inhalte = teile.map(function (t) {
-      return '<section class="feld" data-feldteil="' + esc(t.schl) + '"' +
+      return '<section class="feld' + (frisch && t.schl === jetzt ? ' gewechselt' : '') +
+        '" data-feldteil="' + esc(t.schl) + '"' +
         (t.schl === jetzt ? '' : ' hidden') + '>' +
         '<h2 class="feldkopf">' + esc(t.name) + '</h2>' + t.inhalt + '</section>';
     }).join('');
@@ -3697,12 +3749,16 @@
         geraet.lieferungen
           ? '<p class="unterzeile">Aus den Lieferungen ergibt sich der Verbrauch – belastbar nur, wenn bis zur gewohnten Höhe befüllt wurde.</p>' +
             lieferungen()
-          : '<p class="unterzeile">Für dieses Gerät sind keine Lieferungen hinterlegt. ' +
-            'Heizöl, Pellets oder Gas trägst du über <b>Alle Angaben bearbeiten</b> ein; ' +
-            'danach steht hier der Verbrauch.</p>', false)
+          : leerzustand('brennstoff', 'Dieses Gerät verbraucht keinen Brennstoff.',
+              'Heizöl, Pellets oder Gas trägst du über <b>Alle Angaben bearbeiten</b> ' +
+              'ein; danach steht hier der Verbrauch.'), false)
       ], vollReiter) +
 
-      fussnote();
+      fussnote() +
+      /* Luft unter allem: Die Leiste schwebt über der Seite und
+         verdeckte sonst das Ende - und das Ende ist oft genau
+         der Knopf, den man sucht. */
+      '<div class="leistenluft" aria-hidden="true"></div>';
 
     zeichneHtml(html);
 
@@ -4062,6 +4118,7 @@
     var feld = e.target.closest('[data-feld]');
     if (feld) {
       vollReiter = feld.getAttribute('data-feld');
+      feldGewechselt = true;
       /* Gemerkt wird es, damit der Weg in ein Gerät und zurück
          nicht jedes Mal beim Schutz landet. Nicht dauerhaft
          gespeichert: Welches Feld gerade offen stand, ist kein

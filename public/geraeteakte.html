@@ -757,12 +757,61 @@
 
   /* Platz für die Leiste, sonst verdeckt sie das Ende der
      Seite - und das Ende ist oft genau der Knopf, den man
-     sucht. */
-  body { padding-bottom: 96px; }
+     sucht. Am Inhalt, nicht am Body: Am Body entsteht daraus ein
+     Streifen unter der Seite statt Luft über dem Wischbalken.
+     Die Regel steht in gestaltung.test.js. Eine eigene Klasse,
+     weil .huelle schon in homeiq.css steht und zwei Regeln auf
+     denselben Knoten irgendwann auseinanderlaufen. */
+  .leistenluft { height: 104px; }
+
   @media (prefers-reduced-motion: reduce) {
     .funktionsleiste { backdrop-filter: none; -webkit-backdrop-filter: none;
       background: var(--grund); }
   }
+
+  /* ---------- Veredelung ----------
+     Bewegung antwortet hier auf einen Griff und zeigt, was sich
+     geändert hat. Von selbst bewegt sich nichts: Ein Bildschirm,
+     der beim Ankommen hereinwischt, hält nur auf. Wer Bewegung
+     abgeschaltet hat, bekommt alles ohne - die Regel dafür steht
+     in homeiq.css und gilt für alles hier. */
+
+  /* Der Druck auf ein Feld der Leiste. Ein Knopf, der nachgibt,
+     sagt "angekommen", bevor die Seite neu steht. */
+  .leistenknopf { transition: color .18s ease, background-color .18s ease; }
+  .leistenknopf:active { transform: scale(.93); }
+  .leistenknopf svg { transition: transform .2s cubic-bezier(.2,.8,.3,1); }
+  .leistenknopf.an svg { transform: translateY(-1px) scale(1.08); }
+
+  /* Nur der eben gewählte Abschnitt bewegt sich: So sieht man,
+     was sich geändert hat. Beim Öffnen der Seite steht alles
+     sofort - eine Seite, die hereinwischt, hält nur auf. */
+  .feld.gewechselt { animation: feldAn .22s ease-out; }
+  @keyframes feldAn {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* Ein Wert, auf den man tippen kann, soll das zeigen, bevor man
+     tippt - auf dem Telefon beim Drücken, am Rechner beim
+     Darüberfahren. */
+  .paar dd:hover { background: var(--erhoben); }
+  .paar dd:active { background: var(--akzent-t); }
+
+  /* Der leere Abschnitt: eine Linie, kein Bild. Sie füllt den
+     Platz, ohne sich wichtiger zu nehmen als der Satz daneben. */
+  .leerstelle {
+    display: flex; flex-direction: column; align-items: center;
+    text-align: center; gap: 10px;
+    padding: 26px 18px;
+    border: 1px dashed var(--linie);
+    border-radius: 12px;
+    background: var(--karte);
+  }
+  .leerstelle svg { width: 44px; height: 44px; color: var(--linie-h); }
+  .leersatz { margin: 0; font-size: 15px; color: var(--text); }
+  .leerzusatz { margin: 0; font-size: 13.5px; color: var(--leise);
+    line-height: 1.5; max-width: 42ch; }
 
   /* Das Abzeichen im Reiter - "3 offen", "2 fällig".
      Es beantwortete früher im aufgeklappten Kopf die Frage, ob

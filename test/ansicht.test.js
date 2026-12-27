@@ -88,7 +88,12 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
      nach Gerät die Plätze tauscht, zwingt zum Lesen - der Daumen
      soll treffen, ohne hinzusehen. */
   p('Brennstoff auch ohne Lieferungen',
-    /Für dieses Gerät sind keine Lieferungen hinterlegt/.test(voll), true);
+    /Dieses Gerät verbraucht keinen Brennstoff/.test(voll), true);
+  /* Ein leerer Abschnitt ist keine Fehlermeldung, sondern eine
+     Einladung: Er sagt, was hier hingehört und wie es
+     hereinkommt. */
+  p('mit Zeichnung', /class="leerstelle"/.test(voll), true);
+  p('und mit einem Weg hinein', /Alle Angaben bearbeiten/.test(voll), true);
 
   p('Schutz steht offen', /data-feldteil="ansprueche"(?! hidden)/.test(voll), true);
   p('die anderen verborgen', /data-feldteil="dokumente" hidden/.test(voll), true);
