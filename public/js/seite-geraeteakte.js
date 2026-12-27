@@ -1410,7 +1410,6 @@
               paar('Verkäufer', 'verkaeufer', geraet.kauf.verkaeufer, true) +
               paar('Preis', 'preis', geraet.kauf.preisCent
                    ? (geraet.kauf.preisCent / 100).toFixed(2).replace('.', ',') + ' €' : '') +
-              '<div class="paar weit"><dt>Handbuch</dt><dd>' + handbuchZelle() + '</dd></div>' +
               paar('Notiz', 'notiz', geraet.notiz, true);
 
     var hinweise = HS.pruefeNummern(i.hersteller, nummern, i)
@@ -2390,18 +2389,26 @@
       if (d.typ === 'bild' && d.id === geraet.bildId) return false;
       return geraetTrifft || trifft([d.titel, d.typ, d.ocrText], suche);
     });
+    /* Das Handbuch stand bis zum 27.12.2026 als Zeile in den
+       Stammdaten, zwischen Preis und Notiz. Dort war es ein
+       Fremdkörper: Die Stammdaten sind Werte zum Ablesen, hier
+       hingen vier Knöpfe und ein Verweis. Ein Handbuch ist ein
+       Dokument - also steht es bei den Dokumenten. */
+    var kasten = '<div class="handbuchkasten">' +
+      '<h3 class="ablaufkopf">Handbuch</h3>' + handbuchZelle() + '</div>';
+
     if (!treffer.length) {
       /* Zwei verschiedene Lagen, bisher mit demselben Satz: Eine
          Suche ohne Treffer ist etwas anderes als ein Gerät ohne
          Dateien. */
-      return (suche
+      return kasten + (suche
         ? '<p class="leerhinweis">Kein Dokument enthält „' + esc(suche) + '“. ' +
           'Gesucht wird auch im erkannten Text der Belege.</p>'
         : leerzustand('dokumente', 'Noch keine Rechnung, kein Handbuch, keine Garantiekarte.',
             'Mit dem Plus kommt die erste Datei herein – fotografiert oder aus dem Speicher.')) +
         belegFormularHtml('rechnung');
     }
-    return '<ul class="liste">' + treffer.map(function (d) {
+    return kasten + '<ul class="liste">' + treffer.map(function (d) {
       var hatDatei = !!(d.dateiname || d.mime);
       return '<li><span><span class="marke ' + esc(d.typ) + '">' +
              esc(TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ)) + '</span>' +
@@ -3735,6 +3742,14 @@
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild()) +
       leisteHtml([
+      /* Dokumente zuerst: Rechnung, Handbuch, Garantiekarte sind
+         das, wofür die Akte am häufigsten aufgeschlagen wird -
+         und der Daumen liegt links. Die Ansprüche bleiben
+         trotzdem das Feld, das beim Öffnen offen steht: Was
+         abläuft, soll man sehen, ohne danach zu suchen. */
+      teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
+        dokumente() + nachtragKaesten(), false),
+
       teil('ansprueche', 'Gewährleistung und Garantie',
         zaehlwerk.anspruchText,
         stichtagZeile() +
@@ -3759,9 +3774,6 @@
         '<p class="unterzeile">Zwei Angaben entscheiden, was rechtlich folgt: wer repariert hat und ob du bezahlt hast.</p>' +
         stoerungsAblauf() +
         '<h3 class="ablaufkopf">Verlauf</h3>' + historie(), false),
-
-      teil('dokumente', 'Dokumente', zaehlwerk.dokumentText,
-        dokumente() + nachtragKaesten(), false),
 
       /* Die Leiste hat immer fünf Felder, auch bei einem
          Fernseher. Eine Leiste, die je nach Gerät die Plätze

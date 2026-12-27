@@ -192,9 +192,16 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   /* Und weiterhin kein zweiter Weg zum selben Ziel. */
   p('voll: immer noch keine Knopfreihe', /data-ge-bearbeiten=/.test(voll), false);
 
-  /* Handbuch steht als Zeile im Typenschild, in beiden Ansichten */
-  p('voll: Handbuchzeile', />Handbuch<\/dt>/.test(voll), true);
+  /* Das Handbuch stand bis zum 27.12.2026 als Zeile in den
+     Stammdaten, zwischen Preis und Notiz. Dort war es ein
+     Fremdkoerper: Die Stammdaten sind Werte zum Ablesen, hier
+     hingen vier Knoepfe und ein Verweis. Ein Handbuch ist ein
+     Dokument - also steht es bei den Dokumenten. */
+  p('keine Handbuchzeile in den Stammdaten', />Handbuch<\/dt>/.test(voll), false);
+  p('sondern ein Kasten bei den Dokumenten',
+    /class="handbuchkasten"/.test(voll), true);
   p('voll: Handbuch hochladbar', /data-beleg-neu="handbuch"/.test(voll), true);
+  p('und die Suche ist mitgewandert', /data-hb-suchen/.test(voll), true);
   p('kein Alles-löschen in der Akte', /data-zuruecksetzen/.test(voll), false);
   p('voll: Löschen in der Kopfzeile', /class="wegknopf"/.test(voll), true);
   p('voll: Kopfzeile vorhanden', /class="schildkopf"/.test(voll), true);
