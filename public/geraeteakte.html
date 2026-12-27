@@ -762,7 +762,16 @@
      Die Regel steht in gestaltung.test.js. Eine eigene Klasse,
      weil .huelle schon in homeiq.css steht und zwei Regeln auf
      denselben Knoten irgendwann auseinanderlaufen. */
-  .leistenluft { height: 104px; }
+  /* Android zeichnet unten drei Tasten (oder einen Wischbalken).
+     Seit Android 15 liegt der WebView bei targetSdk 35 randlos
+     darunter, das heisst: Die Leiste saesse genau auf den Tasten
+     und waere nicht zu treffen. Die Polsterung oben nimmt den
+     gemeldeten Abstand auf (env(safe-area-inset-bottom), wofuer
+     viewport-fit=cover gesetzt ist); dieser Platzhalter muss ihn
+     mitrechnen, sonst verschwindet das Ende der Seite hinter der
+     Leiste. Zeichnet der WebView nicht randlos, ist der Wert 0 -
+     dann endet er ohnehin ueber den Tasten. */
+  .leistenluft { height: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
   @media (prefers-reduced-motion: reduce) {
     .funktionsleiste { backdrop-filter: none; -webkit-backdrop-filter: none;
