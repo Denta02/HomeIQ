@@ -147,8 +147,26 @@ p('PDF erlaubt', KI.pruefeKoerper(JSON.stringify({
 
 /* ---------- Absender ---------- */
 
-p('aus x-forwarded-for',
-  KI.absenderVon({ headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' } }), '1.2.3.4');
+/* Die echte Adresse steht hinten.
+   -----------------------------------------------------------
+   Der Kopf ist eine Kette: Jeder Vermittler haengt hinten an,
+   wen er gesehen hat. Schickt der Anrufer selbst schon einen
+   solchen Kopf, bleibt dessen Inhalt vorn stehen - Cloud Run
+   haengt die tatsaechliche Adresse nur dahinter. Wer vorn liest,
+   liest Erfundenes, und die Sperre "sechs pro Minute" ist keine,
+   weil jede Anfrage eine neue Kennung bekommt. */
+p('aus x-forwarded-for der letzte',
+  KI.absenderVon({ headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' } }), '5.6.7.8');
+p('erfundener Kopf aendert die Kennung nicht',
+  KI.absenderVon({ headers: { 'x-forwarded-for': 'frei-erfunden, 5.6.7.8' } }),
+  KI.absenderVon({ headers: { 'x-forwarded-for': 'etwas-anderes, 5.6.7.8' } }));
+p('ein einzelner Eintrag',
+  KI.absenderVon({ headers: { 'x-forwarded-for': '5.6.7.8' } }), '5.6.7.8');
+p('Leerstellen und Luecken stoeren nicht',
+  KI.absenderVon({ headers: { 'x-forwarded-for': ' , 1.2.3.4 ,  , 5.6.7.8 , ' } }), '5.6.7.8');
+p('ein Kopf aus lauter Nichts faellt auf die Verbindung zurueck',
+  KI.absenderVon({ headers: { 'x-forwarded-for': ' , , ' },
+    socket: { remoteAddress: '9.9.9.9' } }), '9.9.9.9');
 p('sonst aus dem Socket',
   KI.absenderVon({ headers: {}, socket: { remoteAddress: '9.9.9.9' } }), '9.9.9.9');
 p('ohne alles', KI.absenderVon({}), 'unbekannt');
