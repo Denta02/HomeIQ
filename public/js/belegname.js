@@ -69,6 +69,26 @@ function endungVon(dateiname, mime) {
   return '';
 }
 
+/**
+ * Die Seitenzahl - aus dem Feld, sonst aus dem Titel.
+ *
+ * Seiten, die vor der Serien-Funktion entstanden sind, haben kein
+ * Feld dafür; dort steht die Zahl im Titel, den der Mensch selbst
+ * getippt hat ("SEITE 1", "Seite4"). Ohne diesen Rückgriff hießen
+ * vier Aufnahmen desselben Handbuchs in Drive alle gleich - und
+ * genau das sollte der neue Name ja abstellen.
+ *
+ * Gesucht wird nur nach dem Wort "Seite" mit einer Zahl. Jede
+ * Zahl im Titel zu nehmen wäre zu gierig: "Rechnung 2026" ist
+ * keine Seite 2026.
+ */
+function seiteVon(dokument) {
+  var d = dokument || {};
+  if (d.seite) return d.seite;
+  var m = /seite\s*(\d{1,3})\b/i.exec(String(d.titel || ''));
+  return m ? Number(m[1]) : 0;
+}
+
 /** Aus "2026-12-27" wird "27.12.2026". Unbrauchbares entfällt. */
 function datumVon(roh) {
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(roh || ''));
@@ -96,7 +116,8 @@ function dateinameFuer(dokument, geraetName) {
   if (geraet) teile.push(geraet + ' –');
 
   teile.push(ART_WORT[d.typ] || 'Beleg');
-  if (d.seite) teile.push('Seite ' + d.seite);
+  var seite = seiteVon(d);
+  if (seite) teile.push('Seite ' + seite);
 
   var datum = datumVon(d.erstellt);
   if (datum) teile.push(datum);
@@ -117,6 +138,7 @@ function nameStimmt(vorhanden, gewuenscht) {
 
 var Belegname = {
   dateinameFuer: dateinameFuer,
+  seiteVon: seiteVon,
   nameStimmt: nameStimmt,
   endungVon: endungVon,
   datumVon: datumVon,
