@@ -4370,8 +4370,58 @@
     }
   }
 
+  /**
+   * "Jetzt sichern" im Menü - auch hier.
+   *
+   * Der Knopf steht im Menü jeder Seite, aber einen Horcher hatte
+   * er nur in der Übersicht. In der Geräteakte passierte beim
+   * Drücken buchstäblich nichts: kein Abgleich, keine Meldung,
+   * kein Fehler. Wer dort eine Rechnung anhängte und dann auf
+   * "Jetzt sichern" tippte - der naheliegendste Weg, man ist ja
+   * beim Gerät -, bekam ein stummes Nichts und die Datei blieb
+   * liegen. Genau so sind drei Kaufbelege nie in Drive
+   * angekommen.
+   */
+  function jetztSichern(knopf) {
+    var sy = window.App.zustand.sync;
+    if (!sy) return;
+    if (knopf) knopf.disabled = true;
+
+    var b = lb();
+    var marke = b ? b.an('sichern') : null;
+    function fertig() { if (b && marke) { b.aus(marke); marke = null; } }
+
+    Promise.resolve(sy.sofortSchreiben())
+      .then(function () { return window.App.belegeAbgleichen(); })
+      .then(function (r) {
+        fertig();
+        /* Sagen, was war. Ein Knopf, der sich nur entsperrt,
+           lässt offen, ob er etwas getan hat. */
+        var teile = [];
+        if (r && r.hochgeladen) teile.push(r.hochgeladen + ' hochgeladen');
+        if (r && r.geladen) teile.push(r.geladen + ' geholt');
+        if (r && r.umbenannt) teile.push(r.umbenannt + ' umbenannt');
+        if (r && r.entfernt) teile.push(r.entfernt + ' entfernt');
+        schalenMeldung = {
+          art: (r && r.fehler && r.fehler.length) ? 'hinweis' : 'erfolg',
+          text: 'Gesichert.' + (teile.length ? ' Belege: ' + teile.join(', ') + '.' : '') +
+            (r && r.fehler && r.fehler.length ? ' ' + r.fehler.length + ' Fehler.' : '')
+        };
+        zeichnen();
+      })
+      .catch(function (f) {
+        fertig();
+        schalenMeldung = { art: 'fehler',
+          text: 'Sichern fehlgeschlagen: ' + ((f && f.message) || 'unbekannter Grund') };
+        zeichnen();
+      });
+  }
+
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
+
+    var sichernKnopf = e.target.closest('[data-drive="sichern"]');
+    if (sichernKnopf) { jetztSichern(sichernKnopf); return; }
 
     if (e.target.closest('[data-rechnung-anmelden]')) {
       scanAnmelden();
