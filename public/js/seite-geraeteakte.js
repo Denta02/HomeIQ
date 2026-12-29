@@ -2657,9 +2657,16 @@
     huelle.setAttribute('role', 'dialog');
     huelle.setAttribute('aria-label', 'Bild ansehen');
     huelle.innerHTML =
+      /* Schließen steht links, der Dateiname rechts davon.
+         Rechts aussen war der Knopf angeschnitten: Ist die Seite
+         hineingezoomt, wird die Leiste für die breitere
+         Layoutfläche gebaut, und was rechts klebt, liegt neben
+         dem Bildschirm. Links beginnt die Leiste immer sichtbar.
+         Dass der Name dann abgeschnitten wird, ist zu
+         verschmerzen - der Weg hinaus nicht. */
       '<div class="betrachterkopf">' +
-        '<span class="betrachtertitel">' + esc(e.dateiname || 'Beleg') + '</span>' +
         '<button type="button" class="knopf zart" data-schau-zu="1">Schließen</button>' +
+        '<span class="betrachtertitel">' + esc(e.dateiname || 'Beleg') + '</span>' +
       '</div>' +
       '<div class="betrachterfeld"><img class="betrachterbild" alt=""></div>' +
       '<div class="betrachterfuss">Zwei Finger zum Vergrößern · Doppeltippen ' +
