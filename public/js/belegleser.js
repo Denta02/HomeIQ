@@ -81,6 +81,7 @@ function prompt(herstellerBaustein) {
     '  "kaufart": "neu, gebraucht_haendler, gebraucht_privat oder null",',
     '  "garantieMonate": 24,',
     '  "garantieText": "Satz zur Garantie, falls auf der Rechnung, sonst null",',
+    '  "versand": "true bei Versand, false bei Mitnahme im Laden, sonst null",',
     '  "unsicher": ["Feldnamen, bei denen du dir nicht sicher bist"]',
     '}',
     '',
@@ -114,6 +115,23 @@ function prompt(herstellerBaustein) {
     '- Zahlungsdatum, Zahlungsziel, Fälligkeit, Leistungszeitraum,',
     '  Garantieende und Druckdatum gehören in KEINES dieser Felder.',
     '  Lass sie weg.',
+    '- Ein Satz, der das Lieferdatum nur mit dem Rechnungsdatum',
+    '  gleichsetzt, ist KEIN Lieferdatum. Beispiele: "Liefer- und',
+    '  Leistungsdatum gleich Rechnungsdatum", "Leistungsdatum',
+    '  entspricht dem Rechnungsdatum", "sofern nicht anders',
+    '  angegeben". Das ist eine Pflichtangabe aus dem Steuerrecht',
+    '  und sagt nichts darüber, wann das Paket ankam. In solchen',
+    '  Fällen bleibt "lieferdatumText" null.',
+    '- "lieferdatumText" nur bei einem Datum, das ausdrücklich für',
+    '  die Lieferung oder die Abholung genannt wird.',
+    '',
+    '"versand": Wurde die Ware verschickt oder im Laden mitgenommen?',
+    '- true bei allem, was auf Versand deutet: Lieferadresse,',
+    '  Versandkosten (auch "versandkostenfrei"), Paketdienst,',
+    '  Sendungsnummer, "wird geliefert", Online-Bestellung.',
+    '- false bei einem Kassenbon oder einem Beleg, der die Abholung',
+    '  oder den Kauf im Laden nennt.',
+    '- null, wenn nichts davon dasteht.',
     '- Steht nur ein einziges Datum auf dem Beleg, ist es das',
     '  Belegdatum: "kaufdatumText".',
     '- Auf einem Kassenbon steht es oft unten, neben der Uhrzeit.',
@@ -452,6 +470,18 @@ function deuteAntwort(roh) {
   if (ausBestellung) {
     unsicher.push('Übergabe aus dem Bestelldatum übernommen – kam das Gerät ' +
       'später an, beginnt die Frist später');
+  }
+  /* Versand ohne Lieferdatum: Die Übergabe steht jetzt auf dem
+     Belegdatum, aber das Paket kam Tage später. Das Datum bleibt
+     trotzdem stehen - ohne Datum läuft gar keine Frist, und zu
+     früh gerechnet ist die sichere Seite. Gesagt werden muss es
+     aber: Die Rechnung kann nicht wissen, wann jemand die Tür
+     geöffnet hat. */
+  var versandOhneDatum = d.versand === true && !liefer.wert && !!kaufdatum;
+  if (versandOhneDatum) {
+    unsicher.push('Versandkauf: Übergabe steht auf dem Belegdatum. Kam das ' +
+      'Paket später, trag den Tag ein, an dem du es hattest – ab dann ' +
+      'läuft die Gewährleistung');
   }
   if (!kaufdatum) {
     unsicher.push('Kein Datum auf dem Beleg erkannt – ohne Übergabedatum ' +

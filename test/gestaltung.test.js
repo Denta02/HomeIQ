@@ -422,6 +422,49 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /connect-src[^;]*homeiq-258276716536\.europe-west1\.run\.app/.test(inhalt), true);
 });
 
+/* ---- Die Funktionsleiste haelt denselben Seitenrand wie der Inhalt ---- */
+/* Sie stand bei 12 px, .huelle bei 18 - beidseitig 6 px weiter
+   aussen als jede Karte darueber. Sie sah breiter aus, weil sie
+   es war. */
+{
+  const basis = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'css', 'homeiq.css'), 'utf8');
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  const huelle = (basis.match(/\.huelle \{[^}]*padding: 0 (\d+)px/) || [])[1];
+  const leiste = (akte.match(/\.funktionsleiste \{[^}]*padding: 8px (\d+)px/) || [])[1];
+  p('Leiste und Inhalt haben denselben Seitenrand', leiste, huelle);
+}
+
+/* ---- Speichern zeigt sofort, dass es laeuft ---- */
+/* Ein Geraet mit drei Aufnahmen braucht spuerbar Zeit: Jedes Bild
+   wird erst verkleinert und dann einzeln hochgeladen. Vorher
+   passierte in dieser Zeit sichtbar nichts, und wer das nicht
+   wusste, drueckte ein zweites Mal. Der Fortschritt haengt an
+   Zustand und Zeitpunkt, die kein Klicktest erreicht - darum
+   prueft diese Regel die Reihenfolge im Quelltext. */
+{
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  p('es gibt einen Fortschrittsbalken',
+    /function speicherBalken\(\)/.test(akte), true);
+  p('und er steht in der Seite',
+    /speicherBalken\(\) \+/.test(akte), true);
+
+  const i = akte.indexOf('var erstes = neu && geraete.length === 1;');
+  const stueck = akte.slice(i, i + 1800);
+  const gezeichnet = stueck.indexOf('zeichnen();');
+  const gearbeitet = stueck.indexOf('anlegeFotosAblegen(');
+  p('gezeichnet wird vor der Arbeit',
+    gezeichnet > -1 && gearbeitet > -1 && gezeichnet < gearbeitet, true);
+  p('und der Balken wird danach geloescht',
+    /speicherStand = null;/.test(stueck), true);
+
+  const seite = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  p('mit eigener Gestaltung', /\.speichertbalken \{/.test(seite), true);
+}
+
 /* ---- Der Weg aus dem Betrachter liegt links ---- */
 /* Rechts aussen war "Schliessen" auf dem Telefon angeschnitten:
    Ist die Seite hineingezoomt, wird die Leiste fuer die breitere

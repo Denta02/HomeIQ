@@ -343,5 +343,56 @@ p('Gefundenes benannt', b.gefunden.indexOf('Hersteller') !== -1, true);
 p('Offenes benannt', b.offen.length >= 0, true);
 p('ohne Ergebnis leerer Bericht', B.bericht(null, {}).gefunden, []);
 
+/* ---------- Versandkauf ohne Lieferdatum ---------- */
+/* Die Thalia-Rechnung vom 16.12.2026: Das einzige Datum darauf
+   ist das Rechnungsdatum, und die Zeile "Liefer- und
+   Leistungsdatum gleich Rechnungsdatum" ist eine Pflichtangabe
+   aus dem Steuerrecht, kein Lieferdatum. Das Paket kam Tage
+   spaeter. Die Uebergabe bleibt auf dem Belegdatum stehen - ohne
+   Datum laeuft gar keine Frist -, aber gesagt werden muss es. */
+{
+  const v = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'Braun IRT 6520', preisText: '42,49 EUR', menge: 1 }],
+    verkaeufer: 'Thalia Bücher GmbH',
+    kaufdatumText: '16.12.2026', kaufdatumIso: '2026-12-16',
+    lieferdatumText: null, bestelldatumText: null,
+    versand: true, unsicher: []
+  }));
+  p('Uebergabe aus dem Belegdatum', v.kaufdatum, '2026-12-16');
+  p('Versandhinweis steht da',
+    v.unsicher.some((x) => /Versandkauf/.test(x)), true);
+  p('und nennt die Gewaehrleistung',
+    v.unsicher.some((x) => /Gewährleistung/.test(x)), true);
+
+  /* Im Laden gekauft: kein Hinweis, da ist der Belegtag der Tag. */
+  const laden = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'Braun IRT 6520', preisText: '42,49 EUR', menge: 1 }],
+    kaufdatumText: '16.12.2026', kaufdatumIso: '2026-12-16',
+    versand: false, unsicher: []
+  }));
+  p('im Laden kein Hinweis',
+    laden.unsicher.some((x) => /Versandkauf/.test(x)), false);
+
+  /* Steht ein echtes Lieferdatum da, ist nichts offen. */
+  const mitDatum = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'Braun IRT 6520', preisText: '42,49 EUR', menge: 1 }],
+    kaufdatumText: '16.12.2026', kaufdatumIso: '2026-12-16',
+    lieferdatumText: '18.12.2026', lieferdatumIso: '2026-12-18',
+    versand: true, unsicher: []
+  }));
+  p('mit Lieferdatum kein Hinweis',
+    mitDatum.unsicher.some((x) => /Versandkauf/.test(x)), false);
+  p('und die Lieferung gilt', mitDatum.kaufdatum, '2026-12-18');
+}
+
+/* Die Regel gegen den Standardsatz steht im Prompt - ohne sie
+   liest das Modell die Steuerzeile als Lieferdatum. */
+{
+  const t = B.prompt('');
+  p('Prompt warnt vor der Steuerzeile',
+    /Leistungsdatum gleich Rechnungsdatum/.test(t), true);
+  p('und fragt nach Versand', /"versand"/.test(t), true);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

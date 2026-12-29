@@ -709,15 +709,18 @@
     background: var(--akzent); flex: 0 0 auto;
   }
 
+  /* 18 px Seitenrand wie .huelle. Vorher waren es 12, und die
+     Leiste stand damit beidseitig 6 px weiter aussen als jede
+     Karte darueber - sie sah breiter aus, weil sie es war. */
   .funktionsleiste {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 300;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 18px calc(8px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(180deg, rgba(15, 20, 25, 0), rgba(15, 20, 25, 0.94) 34%);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
   .leisteninnen {
-    max-width: 520px; margin: 0 auto;
+    max-width: 604px; margin: 0 auto;
     display: grid; grid-template-columns: repeat(5, 1fr);
     background: var(--karte);
     border: 1px solid var(--linie);
@@ -816,6 +819,29 @@
      "Kauf" Platz ungenutzt, waehrend "Schild" zu "Schi…" wurde.
      Das Umbrechen ist die Rueckfallebene, falls jemand die
      Schrift sehr gross stellt. */
+  /* Der Balken beim Speichern. Zahlen statt Endlosring: "2 von 3"
+     sagt, wie lange es noch dauert. */
+  .speichert {
+    margin: 0 2px 14px; padding: 10px 12px;
+    background: var(--karte);
+    border: 1px solid var(--linie);
+    border-left: 3px solid var(--akzent);
+    border-radius: 10px;
+  }
+  .speichertwort { margin: 0 0 8px; font-size: 13px; color: var(--text); }
+  .speichertbalken {
+    display: block; height: 4px; border-radius: 2px;
+    background: var(--linie); overflow: hidden;
+  }
+  .speichertbalken i {
+    display: block; height: 100%; border-radius: 2px;
+    background: var(--akzent);
+    transition: width .3s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .speichertbalken i { transition: none; }
+  }
+
   .schrittleiste {
     list-style: none; display: flex; flex-wrap: wrap; gap: 6px;
     margin: 0 0 18px; padding: 0;

@@ -1324,7 +1324,7 @@
    * Gerät ohne Kaufbeleg wäre teuer - keines davon ist ein Grund,
    * das ganze Anlegen rückgängig zu machen.
    */
-  function anlegeFotosAblegen(g) {
+  function anlegeFotosAblegen(g, melden) {
     var belege = window.App.zustand.belege;
     if (!belege) return Promise.resolve(0);
 
@@ -1336,8 +1336,9 @@
 
     var gezaehlt = 0;
     var kette = Promise.resolve();
-    arten.forEach(function (a) {
+    arten.forEach(function (a, nr) {
       kette = kette.then(function () {
+        if (melden) melden(nr + 1, arten.length, a.titel);
         var datei = anlegeFotos[a.welche];
         var id = 'dok_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
@@ -1441,8 +1442,32 @@
           : '. Ohne Gewährleistungsanspruch.')
       : 'Gerät geändert.' };
     var erstes = neu && geraete.length === 1;
-    var fotos = neu ? anlegeFotosAblegen(g) : Promise.resolve(0);
+
+    /* Sofort zeichnen, noch bevor die Arbeit beginnt. Das
+       Formular ist zu, das Gerät steht da, und darüber sagt der
+       Balken, was noch läuft. Ohne dieses erste Zeichnen bliebe
+       der Bildschirm so lange stehen, wie das Verkleinern und
+       Hochladen dauert - bei drei Aufnahmen gut und gern zehn
+       Sekunden. */
+    var wartende = neu
+      ? ['bild', 'typenschild', 'kaufbeleg']
+          .filter(function (w) { return !!anlegeFotos[w]; }).length
+      : 0;
+    if (wartende) {
+      speicherStand = { nummer: 1, gesamt: wartende,
+        text: 'Gerät angelegt. Aufnahme 1 von ' + wartende + ' wird gesichert …' };
+    }
+    zeichnen();
+
+    var fotos = neu
+      ? anlegeFotosAblegen(g, function (nr, gesamt, was) {
+          speicherStand = { nummer: nr, gesamt: gesamt,
+            text: was + ': Aufnahme ' + nr + ' von ' + gesamt + ' wird gesichert …' };
+          zeichnen();
+        })
+      : Promise.resolve(0);
     fotos.then(function (anzahl) {
+      speicherStand = null;
       if (anzahl) {
         geraetMeldung.text += ' ' + anzahl +
           (anzahl === 1 ? ' Aufnahme übernommen.' : ' Aufnahmen übernommen.');
@@ -3540,6 +3565,15 @@
   var bearbeiteAufgabe = null;     // id oder 'neu'
   var bearbeiteGeraet = null;      // id oder 'neu'
   var geraetMeldung = null;
+  /* Woran das Speichern gerade arbeitet, oder null.
+     ------------------------------------------------------------
+     Ein Gerät mit drei Aufnahmen braucht spürbar Zeit: Jedes Bild
+     wird erst verkleinert - das rechnet das Telefon selbst - und
+     dann einzeln hochgeladen. Vorher passierte in dieser Zeit
+     sichtbar nichts: Der Knopf blieb stehen, die Seite blieb
+     stehen, und wer nicht wusste, was im Hintergrund läuft,
+     drückte ein zweites Mal. */
+  var speicherStand = null;
   /* Vorgabe ist die einfache Ansicht. Wer eine Akte öffnet, will
      meist eines von drei Dingen: wo gekauft, bis wann geschützt,
      wo die Rechnung liegt. Fristen, Wartung und Störungen sind
@@ -4429,6 +4463,24 @@
       'Maßgeblich sind die Belege und die vertraglichen Vereinbarungen.</p>';
   }
 
+  /**
+   * Der Fortschrittsbalken beim Speichern, oder nichts.
+   *
+   * Bewusst mit Zahlen statt mit einem endlos kreisenden Ring:
+   * "Aufnahme 2 von 3" sagt, wie lange es noch dauert, ein
+   * kreisender Ring sagt nur, dass überhaupt etwas läuft.
+   */
+  function speicherBalken() {
+    if (!speicherStand) return '';
+    var anteil = speicherStand.gesamt
+      ? Math.round((speicherStand.nummer - 1) / speicherStand.gesamt * 100) : 0;
+    return '<div class="speichert" role="status" aria-live="polite">' +
+      '<p class="speichertwort">' + esc(speicherStand.text) + '</p>' +
+      '<span class="speichertbalken" aria-hidden="true">' +
+        '<i style="width:' + anteil + '%"></i>' +
+      '</span></div>';
+  }
+
   function zeichneHtml(html) {
     var huelle = document.getElementById('huelle');
     /* Die Kopfleiste steht vor allem anderen und wird bei jedem
@@ -4509,6 +4561,7 @@
     var html =
       zurueckZeile() +
       lagezeile() +
+      speicherBalken() +
       (bearbeiteGeraet
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
         : schild());
