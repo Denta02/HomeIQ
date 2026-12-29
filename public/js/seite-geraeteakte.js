@@ -2491,6 +2491,34 @@
   var MEHRSEITIG = { handbuch: true, garantiebedingungen: true,
     uebergabeprotokoll: true, kostenvoranschlag: true };
 
+  /* Ein Symbol je Art. Alle Zeilen sahen gleich aus: Wer den
+     Kaufbeleg suchte, musste jeden Titel lesen, weil das Auge
+     keinen Halt fand. Dünne Striche, eine Farbe - sie sollen den
+     Blick führen, nicht um Aufmerksamkeit bitten. */
+  var DOKBILD = {
+    kaufbeleg: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/>' +
+      '<path d="M9 12h6M9 16h4"/>',
+    kostenvoranschlag: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/>' +
+      '<path d="M9 12h6M9 16h4"/>',
+    sonstiges: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/>',
+    reparaturrechnung: '<path d="M14 6a4 4 0 00-5 5l-6 6 2 2 6-6a4 4 0 005-5' +
+      'l-2 2-2-2 2-2z"/>',
+    uebergabeprotokoll: '<path d="M4 13l5 5L20 7"/>',
+    garantiebedingungen: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
+    handbuch: '<path d="M4 4h7a2 2 0 012 2v14a2 2 0 00-2-2H4z"/>' +
+      '<path d="M20 4h-7a2 2 0 00-2 2v14a2 2 0 012-2h7z"/>',
+    typenschild: '<path d="M3 7h18v10H3z"/><path d="M7 11h4M7 14h8"/>',
+    foto: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/>',
+    bild: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/>'
+  };
+
+  function dokBild(typ) {
+    var pfad = DOKBILD[typ] || DOKBILD.sonstiges;
+    return '<svg class="dokbild" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' + pfad + '</svg>';
+  }
+
   var DOKUMENTARTEN = [
     ['kaufbeleg', 'Kaufbeleg'],
     ['reparaturrechnung', 'Reparaturrechnung'],
@@ -3074,24 +3102,32 @@
   function dokumentZeile(d) {
     var hatDatei = !!(d.dateiname || d.mime);
     var art = TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ);
-    return '<li class="dokzeile">' +
-      '<span class="dokkopf">' +
-        '<span class="doktitel">' + esc(d.titel) +
-          (d.seite ? ' <span class="dokzart">Seite ' + d.seite + '</span>' : '') +
+    var offen = dokOffen === d.id;
+    return '<li class="dokzeile' + (offen ? ' auf' : '') + '">' +
+      '<button type="button" class="dokgriff" data-dok-auf="' + esc(d.id) + '" ' +
+        'aria-expanded="' + (offen ? 'true' : 'false') + '">' +
+        dokBild(d.typ) +
+        '<span class="doktext">' +
+          '<span class="doktitel">' + esc(d.titel) +
+            (d.seite ? ' <span class="dokzart">Seite ' + d.seite + '</span>' : '') +
+          '</span>' +
+          '<span class="dokzart">' + esc(art) +
+            (d.dateiname ? ' · ' + esc(d.dateiname) : '') + '</span>' +
         '</span>' +
         '<span class="dokdatum">' + deDatum(d.erstellt) + '</span>' +
-      '</span>' +
-      '<span class="dokfuss">' +
-        '<span class="dokzart">' + esc(art) +
-          (d.dateiname ? ' · ' + esc(d.dateiname) : '') + '</span>' +
-        '<span class="zeilenknoepfe">' +
-          (hatDatei
-            ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
-            : '') +
-          loeschKnoepfe('beleg', d.id) +
-        '</span>' +
-      '</span></li>';
+      '</button>' +
+      (offen
+        ? '<span class="doktun">' +
+            (hatDatei
+              ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' +
+                esc(d.id) + '">öffnen</button>'
+              : '<span class="dokzart">keine Datei</span>') +
+            loeschKnoepfe('beleg', d.id) +
+          '</span>'
+        : '') +
+      '</li>';
   }
+
 
   /**
    * Eine Serie als ein Eintrag, zum Aufklappen.
@@ -3615,6 +3651,13 @@
   var bearbeiteAufgabe = null;     // id oder 'neu'
   var bearbeiteGeraet = null;      // id oder 'neu'
   var geraetMeldung = null;
+  /* Welche Dokumentzeile ihre Handlungen zeigt, oder null.
+     ------------------------------------------------------------
+     "öffnen" und "löschen" standen an jeder Zeile. Bei vier
+     Dokumenten also achtmal, obwohl Löschen die seltenste
+     Handlung von allen ist. Jetzt zeigt sie nur die Zeile, die
+     angetippt wurde. */
+  var dokOffen = null;
   /* Woran das Speichern gerade arbeitet, oder null.
      ------------------------------------------------------------
      Ein Gerät mit drei Aufnahmen braucht spürbar Zeit: Jedes Bild
@@ -5064,6 +5107,17 @@
       belegMeldung = null; zeichnen(); return;
     }
     if (e.target.closest('[data-beleg-speichern]')) { alleSchliessen(null); belegAufnehmen(); return; }
+
+    /* Eine Dokumentzeile antippen heisst: zeig mir, was ich damit
+       tun kann. Nicht: öffne die Datei. Ein Fehlgriff soll keinen
+       Betrachter aufreissen, und "löschen" muss erreichbar
+       bleiben, ohne an jeder Zeile zu stehen. */
+    var dokAuf = e.target.closest('[data-dok-auf]');
+    if (dokAuf) {
+      var did = dokAuf.getAttribute('data-dok-auf');
+      dokOffen = (dokOffen === did) ? null : did;
+      zeichnen(); return;
+    }
 
     var serieAuf = e.target.closest('[data-serie-auf]');
     if (serieAuf) {

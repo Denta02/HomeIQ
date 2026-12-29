@@ -492,6 +492,29 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /\.plushinweis \{|\.knopf\.rund \{/.test(akte), false);
 }
 
+/* ---- Handlungen zeigt nur die angetippte Zeile ---- */
+/* "öffnen" und "löschen" standen an jeder Zeile - bei vier
+   Dokumenten achtmal, obwohl Löschen die seltenste Handlung von
+   allen ist. Und alle Zeilen sahen gleich aus: Wer den Kaufbeleg
+   suchte, musste jeden Titel lesen, weil das Auge keinen Halt
+   fand. */
+{
+  const js = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  p('jede Zeile ist ein Griff', /class="dokgriff" data-dok-auf=/.test(js), true);
+  p('mit einem Symbol je Art', /function dokBild\(typ\)/.test(js), true);
+  p('und sagt, ob sie offen ist', /aria-expanded="/.test(js), true);
+
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  /* Die Flaeche der offenen Zeile legt sich nach aussen: Mit
+     einfachem padding sprang der Titel beim Oeffnen nach rechts. */
+  p('die offene Zeile springt nicht',
+    /\.dokzeile\.auf \{[^}]*margin: 2px -10px/.test(akte), true);
+  /* Die toten Farbplaketten sind weg - sie erzeugt niemand mehr. */
+  p('keine Farbplaketten mehr', /\.marke \{/.test(akte), false);
+}
+
 /* ---- Das Handbuch hat dieselbe Form wie die Dokumente ---- */
 /* Vorher standen hier bis zu fuenf Dinge in einer Kette, durch
    Mittelpunkte getrennt: ein Link nach draussen, ein
