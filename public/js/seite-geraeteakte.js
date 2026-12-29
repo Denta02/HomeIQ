@@ -4233,44 +4233,73 @@
    * Liegt eine Datei vor, führt der erste Klick direkt hinein –
    * das ist der Fall, der im Heizungskeller ohne Netz zählt.
    */
+  /**
+   * Das Handbuch als Zeile - wie jedes andere Dokument auch.
+   *
+   * Vorher standen hier bis zu fünf Dinge in einer Kette,
+   * getrennt durch Mittelpunkte: ein Link zum Hersteller, ein
+   * Bearbeitungsfeld, ein Knopf für eine Datei, eine Suche. Durch
+   * die Punkte sahen sie alle gleich aus, obwohl das eine die App
+   * verlässt, das nächste eine Einstellung ändert und das dritte
+   * eine Datei aufnimmt. Dazu kamen leere Teile, die sichtbare
+   * Trenner ohne Inhalt erzeugten.
+   *
+   * Jetzt dieselbe Form wie die Dokumente darunter: oben in einem
+   * Satz, woran man ist, darunter leise die Herkunft und rechts
+   * die Handlungen. Wer die Liste lesen kann, kann auch diese
+   * Zeile lesen.
+   */
   function handbuchZelle() {
     var doku = (geraet.dokumente || []).filter(function (d) {
       return d.typ === 'handbuch' && (d.dateiname || d.mime);
     })[0];
     var url = (geraet.handbuch && geraet.handbuch.url) || '';
-
-    var teile = [];
-    if (doku) {
-      teile.push('<button type="button" class="handbuchoeffnen" data-beleg-oeffnen="' +
-        esc(doku.id) + '">' + esc(doku.dateiname || 'Datei') + ' öffnen</button>');
-    }
     var sicher = sichereAdresse(url);
-    if (sicher) {
-      teile.push('<a href="' + esc(sicher) + '" target="_blank" rel="noopener noreferrer">' +
-        'beim Hersteller</a>');
-    } else if (url) {
-      /* Die Adresse ist da, taugt aber nicht als Link. Verschweigen
-         wäre schlechter: dann wunderte man sich, wo der Verweis hin
-         ist. */
-      teile.push('<span class="zusatz">Hinterlegter Verweis ist keine ' +
-        'Internetadresse: ' + esc(url) + '</span>');
-    }
-    teile.push(direkt('handbuch', (doku || url) ? 'Verweis ändern' : ''));
-    teile.push(handbuchSuche());
 
+    /* Woran man ist, in einem Satz statt in Knopfbeschriftungen. */
+    var stand = doku ? (doku.dateiname || 'Datei hinterlegt')
+      : sicher ? 'Beim Hersteller hinterlegt'
+      : url ? 'Verweis hinterlegt, aber keine Internetadresse'
+      : 'Noch kein Handbuch';
+
+    /* Die Herkunft leise darunter: bei einem Verweis der
+       Rechnername, denn der sagt, wo man landet. */
+    var woher = doku ? 'Datei auf diesem Gerät'
+      : sicher ? sicher.replace(/^https?:\/\//, '').split('/')[0]
+      : url ? esc(url)
+      : '';
+
+    var tun = [];
+    if (doku) {
+      tun.push('<button type="button" class="knopf zart" data-beleg-oeffnen="' +
+        esc(doku.id) + '">öffnen</button>');
+    }
+    if (sicher) {
+      tun.push('<a href="' + esc(sicher) + '" target="_blank" rel="noopener noreferrer">' +
+        'aufrufen</a>');
+    }
     if (!doku && belegFormular !== 'handbuch') {
-      teile.push('<button type="button" class="handbuchplus" data-beleg-neu="handbuch">' +
+      tun.push('<button type="button" class="knopf zart" data-beleg-neu="handbuch">' +
         'Datei hinzufügen</button>');
     }
+    tun.push(direkt('handbuch', (doku || url) ? 'Verweis ändern' : 'Verweis hinterlegen'));
 
-    /* Das Formular muss dort erscheinen, wo es angefordert wurde.
-       Vorher wurde nur der Zustand gesetzt und nirgends gezeichnet –
-       der Knopf tat scheinbar nichts. */
-    /* Leere Teile vorher heraus: direkt() und handbuchSuche()
-       geben je nach Lage eine leere Zeichenkette zurück, und das
-       Verketten machte daraus sichtbare Trenner - in der Zeile
-       stand "· ·" ohne etwas dazwischen. */
-    return teile.filter(function (t) { return String(t).trim() !== ''; }).join(' · ') +
+    /* Die Suche steht darunter, nicht in der Reihe: Sie antwortet
+       mit mehreren Zeilen, manchmal mit einer Fehlermeldung. */
+    var suche = handbuchSuche();
+
+    return '<div class="dokzeile handbuchzeile">' +
+        '<span class="dokkopf">' +
+          '<span class="doktitel">' + esc(stand) + '</span>' +
+        '</span>' +
+        '<span class="dokfuss">' +
+          '<span class="dokzart">' + woher + '</span>' +
+          '<span class="zeilenknoepfe">' +
+            tun.filter(function (t) { return String(t).trim() !== ''; }).join(' ') +
+          '</span>' +
+        '</span>' +
+      '</div>' +
+      (suche ? '<div class="handbuchsuche">' + suche + '</div>' : '') +
       (belegFormular === 'handbuch' ? belegFormularHtml('handbuch') : '');
   }
 

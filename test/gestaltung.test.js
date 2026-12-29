@@ -492,6 +492,24 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /\.plushinweis \{|\.knopf\.rund \{/.test(akte), false);
 }
 
+/* ---- Das Handbuch hat dieselbe Form wie die Dokumente ---- */
+/* Vorher standen hier bis zu fuenf Dinge in einer Kette, durch
+   Mittelpunkte getrennt: ein Link nach draussen, ein
+   Bearbeitungsfeld, ein Dateiknopf, eine Suche. Durch die Punkte
+   sahen sie alle gleich aus, obwohl sie Verschiedenes tun - und
+   leere Teile erzeugten Trenner ohne Inhalt ("· ·"). */
+{
+  const js = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  const i = js.indexOf('function handbuchZelle()');
+  const zelle = js.slice(i, js.indexOf('\n  }', i));
+  p('keine Kette aus Mittelpunkten mehr', /join\(' · '\)/.test(zelle), false);
+  p('sondern die Form der Dokumentzeile',
+    /class="dokzeile handbuchzeile"/.test(zelle), true);
+  p('mit einem Satz, woran man ist', /class="doktitel"/.test(zelle), true);
+  p('und den Handlungen beisammen', /class="zeilenknoepfe"/.test(zelle), true);
+}
+
 /* ---- Der Weg aus dem Betrachter liegt links ---- */
 /* Rechts aussen war "Schliessen" auf dem Telefon angeschnitten:
    Ist die Seite hineingezoomt, wird die Leiste fuer die breitere
