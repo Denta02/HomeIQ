@@ -143,7 +143,10 @@ p('nichts unsicher', g.unsicher, []);
   const nurBeleg = B.deuteAntwort(JSON.stringify({
     positionen: [{ bezeichnung: 'G' }], kaufdatumText: '02.12.2026' }));
   p('ein Datum fuellt die Uebergabe', nurBeleg.kaufdatum, '2026-12-02');
-  p('und laesst den Vertrag leer', nurBeleg.vertragsDatum, '');
+  /* Beide Felder, nicht nur eines: Ein leeres Feld sieht aus wie
+     etwas, das nicht erkannt wurde, und ohne Vertragsdatum fehlt
+     die Grundlage fuer die Verlaengerung nach 475e Abs. 5 BGB. */
+  p('und auch den Vertrag', nurBeleg.vertragsDatum, '2026-12-02');
 
   /* Steht nur ein Bestelldatum da – ein Kassenbeleg vom Abholer,
      eine Bestellbestätigung –, springt es als Übergabe ein. Gar
@@ -153,7 +156,7 @@ p('nichts unsicher', g.unsicher, []);
   const nurBestellung = B.deuteAntwort(JSON.stringify({
     positionen: [{ bezeichnung: 'G' }], bestelldatumText: '27.10.2026' }));
   p('Bestelldatum wird zur Uebergabe', nurBestellung.kaufdatum, '2026-10-27');
-  p('und der Vertrag bleibt leer', nurBestellung.vertragsDatum, '');
+  p('und steht auch im Vertrag', nurBestellung.vertragsDatum, '2026-10-27');
   p('mit Hinweis', nurBestellung.unsicher.length, 1);
   p('der die Herkunft nennt',
     nurBestellung.unsicher[0].indexOf('Bestelldatum') !== -1, true);
@@ -176,7 +179,7 @@ p('nichts unsicher', g.unsicher, []);
     kaufdatumText: '06/12/2026', kaufdatumIso: '2026-12-06',
     bestelldatumText: '06/12/2026', bestelldatumIso: '2026-12-06' }));
   p('Uebergabe gefuellt', echt.kaufdatum, '2026-12-06');
-  p('Vertrag leer, weil gleicher Tag', echt.vertragsDatum, '');
+  p('Vertrag am selben Tag steht trotzdem da', echt.vertragsDatum, echt.kaufdatum);
   p('Deutung genau einmal gemeldet', echt.unsicher.length, 1);
   p('Hinweis nennt die Lesart',
     echt.unsicher[0].indexOf('6. Dezember 2026') !== -1, true);
@@ -206,12 +209,34 @@ p('nichts unsicher', g.unsicher, []);
   p('Prompt erklaert die Reihenfolge', pr.indexOf('06/12/2026') !== -1, true);
 }
 
-/* Gleiches Datum: das zweite Feld bleibt leer statt es zu doppeln. */
+/* Gleiches Datum: beide Felder werden gefuellt. Ein leeres Feld
+   sieht aus wie etwas, das nicht erkannt wurde. */
 const gleich = B.deuteAntwort(JSON.stringify({
   positionen: [{ bezeichnung: 'Toaster' }],
   kaufdatumText: '01.03.2026', lieferdatumText: '01.03.2026'
 }));
-p('gleiches Datum nur einmal', gleich.vertragsDatum, '');
+p('gleiches Datum in beiden Feldern', gleich.vertragsDatum, '2026-03-01');
+
+/* Kein Feld bleibt leer, sobald der Beleg ueberhaupt ein Datum
+   hergibt - egal welches der drei es ist. */
+['kaufdatumText', 'lieferdatumText', 'bestelldatumText'].forEach(function (feld) {
+  const eins = {};
+  eins.positionen = [{ bezeichnung: 'Toaster' }];
+  eins[feld] = '04.05.2026';
+  const r = B.deuteAntwort(JSON.stringify(eins));
+  p('nur ' + feld + ': Uebergabe gefuellt', r.kaufdatum, '2026-05-04');
+  p('nur ' + feld + ': Vertrag gefuellt', r.vertragsDatum, '2026-05-04');
+});
+
+/* Zwei verschiedene Daten bleiben zwei verschiedene. */
+{
+  const zwei = B.deuteAntwort(JSON.stringify({
+    positionen: [{ bezeichnung: 'Toaster' }],
+    bestelldatumText: '01.03.2026', lieferdatumText: '05.03.2026'
+  }));
+  p('Vertrag ist die Bestellung', zwei.vertragsDatum, '2026-03-01');
+  p('Uebergabe ist die Lieferung', zwei.kaufdatum, '2026-03-05');
+}
 p('Uebergabe gesetzt', gleich.kaufdatum, '2026-03-01');
 
 /* ---------- Was schiefgehen darf ---------- */

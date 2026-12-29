@@ -488,10 +488,21 @@ function deuteAntwort(roh) {
       'läuft keine Frist');
   }
 
-  /* Liegen Vertrag und Übergabe am selben Tag, genügt das eine Feld.
-     Der Vertragsschluss zählt nur dort, wo er von der Übergabe
-     abweicht; sonst stünde zweimal dasselbe im Formular. */
-  if (vertrag && vertrag === kaufdatum) vertrag = '';
+  /* Beide Felder füllen, auch wenn dasselbe Datum darin steht.
+     ------------------------------------------------------------
+     Vorher blieb der Vertragsschluss leer, sobald er mit der
+     Übergabe zusammenfiel - zweimal dasselbe im Formular sah nach
+     Verdopplung aus. In der Benutzung las es sich anders: Ein
+     leeres Feld sieht aus wie etwas, das nicht erkannt wurde, und
+     wer es übersieht, hat am Ende kein Vertragsdatum. Das ist
+     nicht gleichgültig - die Verlängerung der Beweislastumkehr
+     hängt am Vertragsdatum (§ 475e Abs. 5 BGB), nicht an der
+     Übergabe.
+
+     Steht nur ein Datum auf dem Beleg, ist es für beide das beste,
+     was der Beleg hergibt. Wer es besser weiß, ändert eines der
+     Felder. */
+  if (!vertrag && kaufdatum) vertrag = kaufdatum;
 
   var gesamt = preisCent(d.gesamtText);
   if (text(d.gesamtText) && gesamt === null) unsicher.push('Gesamtbetrag "' + text(d.gesamtText) + '"');
