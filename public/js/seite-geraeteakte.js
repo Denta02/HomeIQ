@@ -4630,7 +4630,33 @@
     schalenMeldung = null;
     var auf = document.getElementById('menueAuf');
     if (auf) auf.addEventListener('click', function () { if (menue) menue.oeffnen(); });
+    leistenhoeheMerken();
     nachZeichnen(huelle);
+  }
+
+  /**
+   * Die wirkliche Höhe der Funktionsleiste festhalten.
+   *
+   * Unter der Leiste muss genau so viel Platz frei bleiben, wie
+   * sie einnimmt - sonst liegt der letzte Satz der Seite
+   * dahinter. Bis zum 29.12.2026 stand dafür eine feste Zahl im
+   * CSS: 56 px. Dann wurde die Leiste zur Dreieckskette und 88 px
+   * hoch, die Zahl blieb stehen, und die letzte Zeile der
+   * Fussnote verschwand.
+   *
+   * Eine Zahl, die jemand bei jeder Änderung nachziehen muss, ist
+   * eine Zahl, die irgendwann falsch ist. Darum wird die Höhe
+   * gemessen. Das zählt auch den Sicherheitsrand unten mit, den
+   * das Telefon meldet - auf einem Gerät mit drei Tasten sind das
+   * noch einmal rund 48 px, auf einem ohne gar keine.
+   */
+  function leistenhoeheMerken() {
+    var leiste = document.querySelector('.funktionsleiste');
+    if (!leiste) return;
+    var hoch = Math.ceil(leiste.getBoundingClientRect().height);
+    if (hoch > 0) {
+      document.documentElement.style.setProperty('--leistenhoehe', hoch + 'px');
+    }
   }
 
   function zeichnen() {
