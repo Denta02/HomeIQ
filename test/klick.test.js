@@ -236,6 +236,36 @@ const warte = () => new Promise(r => setTimeout(r, 40));
       u.geraete()[0].dokumente.filter(d => d.serie === 'ser_1').length, 0);
   }
 
+  /* "Jetzt sichern" wirkt auch in der Geraeteakte.
+     ------------------------------------------------------------
+     Der Knopf steht im Menue jeder Seite, einen Horcher hatte er
+     bis zum 29.12.2026 nur in der Uebersicht. In der Akte
+     passierte beim Druecken buchstaeblich nichts - kein
+     Abgleich, keine Meldung, kein Fehler. Wer dort eine Rechnung
+     anhaengte und dann sicherte, bekam ein stummes Nichts, und
+     die Datei blieb liegen. */
+  {
+    let geschrieben = 0, abgeglichen = 0;
+    const u = bau();
+    await warte();
+    const echt = u.win.App.zustand.sync || {};
+    u.win.App.zustand.sync = Object.assign(Object.create(echt), {
+      sofortSchreiben: () => { geschrieben++; return Promise.resolve(); }
+    });
+    u.win.App.belegeAbgleichen = () => {
+      abgeglichen++;
+      return Promise.resolve({ hochgeladen: 3, geladen: 0, umbenannt: 24, entfernt: 0, fehler: [] });
+    };
+
+    u.klick('data-drive', 'sichern');
+    await warte();
+    p('der Stand geht hinauf', geschrieben, 1);
+    p('und die Belege auch', abgeglichen, 1);
+    /* Ein Knopf, der sich nur entsperrt, laesst offen, ob er
+       etwas getan hat. */
+    p('und es steht da, was war', /3 hochgeladen, 24 umbenannt/.test(u.html()), true);
+  }
+
   /* Felder der Funktionsleiste wechseln */
   {
     const u = bau();

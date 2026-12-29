@@ -91,6 +91,14 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   p('nicht sofort scharf', /id="alleJa"/.test(voll), false);
   p('alter Knopf verschwunden', /id="leeren"/.test(voll), false);
 
+  /* Was nur auf diesem Geraet liegt, gehoert gesagt.
+     --------------------------------------------------------
+     Drei Kaufbelege lagen drei Wochen lang auf genau einem
+     Geraet, ohne dass es jemand merkte: Die App zeigte sie an,
+     also schien alles in Ordnung. Sichtbar wurde es erst, als
+     jemand in Drive nachzaehlte. */
+  p('ohne Rueckstand kein Hinweis', /class="rueckstand"/.test(voll), false);
+
   /* "Anstehend" - also alles, was weder offen noch dringend ist -
      beginnt zugeklappt. Beim Oeffnen der App soll der Bildschirm
      frei sein fuer das, was zaehlt; die Zahl im Kopf sagt, ob
