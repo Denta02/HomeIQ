@@ -33,7 +33,7 @@
  * Geräten hängt. Es wird nur einmal zurückgegeben, sonst würde es
  * auch zweimal hochgeladen.
  */
-function dokumenteAus(stand) {
+function dokumenteMitGeraet(stand) {
   var gesehen = {};
   var raus = [];
   var objekte = (stand && stand.objekte) || [];
@@ -43,11 +43,17 @@ function dokumenteAus(stand) {
       ((g && g.dokumente) || []).forEach(function (d) {
         if (!d || !d.id || gesehen[d.id]) return;
         gesehen[d.id] = true;
-        raus.push(d);
+        raus.push({ dokument: d, geraet: (g && g.name) || '' });
       });
     });
   });
   return raus;
+}
+
+/* Nur die Dokumente - für alles, was den Gerätenamen nicht
+   braucht. Eine eigene Schleife wäre dieselbe Schleife. */
+function dokumenteAus(stand) {
+  return dokumenteMitGeraet(stand).map(function (x) { return x.dokument; });
 }
 
 /**
@@ -67,33 +73,66 @@ function dokumenteAus(stand) {
  * ist weg; das stillschweigend zu verschlucken hieße, dem Menschen
  * ein Dokument anzuzeigen, hinter dem nichts steckt.
  */
-function plan(dokumente, lokaleIds, fern) {
+function plan(dokumente, lokaleIds, fern, namen) {
   var hier = {};
   (lokaleIds || []).forEach(function (id) { hier[id] = true; });
 
   var dort = {};
+  var fernName = {};
   (fern || []).forEach(function (f) {
-    if (f && f.beleg) dort[f.beleg] = f.driveId;
+    if (f && f.beleg) { dort[f.beleg] = f.driveId; fernName[f.beleg] = f.name; }
   });
 
+  /* `namen` ordnet jeder Dokumentkennung den gewünschten
+     Dateinamen zu. Fehlt sie, wird nicht umbenannt: Ein Aufrufer,
+     der keine Namen kennt, soll nicht versehentlich alles in
+     Drive umtaufen. */
+  var soll = namen || {};
+  var umbenennen = [];
+
   var gebraucht = {};
-  var hoch = [], runter = [], verwaist = [];
+  var hoch = [], runter = [], verwaist = [], merken = [];
 
   (dokumente || []).forEach(function (d) {
     gebraucht[d.id] = true;
     var istHier = !!hier[d.id];
     var istDort = !!dort[d.id];
 
+    /* Der Name hängt am Gerät und an der Art - beides kann sich
+       ändern, nachdem die Datei oben liegt. Dann heißt sie falsch,
+       und in Drive findet sie niemand wieder. Meldet die App-
+       Fassung keinen Namen (ältere Brücke), wird nichts
+       angefasst. */
+    if (istDort && soll[d.id] && fernName[d.id] && fernName[d.id] !== soll[d.id]) {
+      umbenennen.push({ dokument: d, driveId: dort[d.id], name: soll[d.id] });
+    }
+
     if (istHier && !istDort) hoch.push(d);
     else if (!istHier && istDort) runter.push({ dokument: d, driveId: dort[d.id] });
     else if (!istHier && !istDort) verwaist.push(d);
+    else if (d.driveFileId !== dort[d.id]) {
+      /* Liegt hier und dort - und bisher passierte dann gar nichts.
+         --------------------------------------------------------
+         Genau das war am 26.12.2026 die Falle: Zehn Fotos gingen
+         nach Drive, die Kennungen dazu gingen unterwegs verloren,
+         und von da an war der Fall "hier und dort" erreicht. Der
+         hatte keinen Zweig. Also blieb driveFileId für immer leer,
+         obwohl die Datei oben lag - und das zweite Gerät fand sie
+         nicht, weil es die Kennung nicht kannte.
+
+         Hier wird nichts übertragen, nur notiert. Das heilt einen
+         verlorenen Stand beim nächsten Abgleich, ohne ein Byte zu
+         bewegen. */
+      merken.push({ dokument: d, driveId: dort[d.id] });
+    }
   });
 
   var weg = (fern || []).filter(function (f) {
     return f && f.beleg && !gebraucht[f.beleg];
   }).map(function (f) { return f.driveId; });
 
-  return { hoch: hoch, runter: runter, weg: weg, verwaist: verwaist };
+  return { hoch: hoch, runter: runter, weg: weg, verwaist: verwaist,
+    merken: merken, umbenennen: umbenennen };
 }
 
 /**
@@ -129,6 +168,13 @@ function plan(dokumente, lokaleIds, fern) {
  */
 var LIMIT_DATEI_MS = 60000;
 
+/* Wie eine Datei in Drive heißt, steht in belegname.js - an genau
+   einer Stelle, damit Hochladen und Umbenennen nicht
+   auseinanderlaufen. */
+var Namensgebung = (typeof require === 'function')
+  ? require('./belegname.js')
+  : (typeof window !== 'undefined' ? window.Belegname : null);
+
 function mitLimit(versprechen, was, werkzeug) {
   var Z = (werkzeug && werkzeug.zeitlimit)
     || (typeof window !== 'undefined' ? window.Zeitlimit : null);
@@ -142,16 +188,49 @@ function abgleichen(o) {
   var stand = o.stand;
 
   var ergebnis = {
-    hochgeladen: 0, geladen: 0, entfernt: 0,
-    verwaist: [], fehler: [], standGeaendert: false, nichtGeloescht: 0
+    hochgeladen: 0, geladen: 0, entfernt: 0, umbenannt: 0,
+    verwaist: [], fehler: [], standGeaendert: false, nichtGeloescht: 0,
+    /* Die Kennungen auch als Liste, nicht nur als Änderung am
+       übergebenen Stand.
+       ------------------------------------------------------------
+       Ein Abgleich mit zehn Dateien dauert eine halbe Minute. In
+       dieser Zeit kann der Datenabgleich den ganzen Stand gegen
+       eine frisch aus Drive gelesene Fassung tauschen - dann
+       zeigen die Dokumente hier ins Leere, und jedes
+       `d.driveFileId = ...` schreibt in ein Objekt, das niemand
+       mehr speichert. Genau so sind am 26.12.2026 zehn Kennungen
+       verschwunden, während die Dateien oben ankamen.
+
+       Deshalb nennt der Abgleich seine Ergebnisse beim Namen; wer
+       speichert, trägt sie in den Stand ein, der dann gilt. */
+    kennungen: []
   };
+
+  function kennungMerken(dokument, driveId) {
+    if (!driveId) return;
+    ergebnis.kennungen.push({ id: dokument.id, driveFileId: driveId });
+    if (dokument.driveFileId !== driveId) {
+      dokument.driveFileId = driveId;
+      ergebnis.standGeaendert = true;
+    }
+  }
 
   if (!belege || !drive || !stand) {
     ergebnis.fehler.push('Abgleich ohne Speicher, Drive oder Daten angefordert.');
     return Promise.resolve(ergebnis);
   }
 
-  var dokumente = dokumenteAus(stand);
+  var paare = dokumenteMitGeraet(stand);
+  var dokumente = paare.map(function (x) { return x.dokument; });
+
+  /* Der gewünschte Name je Dokument - einmal berechnet, zweimal
+     gebraucht: beim Hochladen und beim Umbenennen. */
+  var namen = {};
+  if (Namensgebung) {
+    paare.forEach(function (x) {
+      namen[x.dokument.id] = Namensgebung.dateinameFuer(x.dokument, x.geraet);
+    });
+  }
 
   /* Die Bremse, die am 25.12.2026 gefehlt hat.
      ---------------------------------------------------------------
@@ -175,7 +254,7 @@ function abgleichen(o) {
     mitLimit(drive.belegListe(), 'Die Belegliste', o)])
     .then(function (beides) {
       var lokaleIds = (beides[0] || []).map(function (e) { return e.id; });
-      var p = plan(dokumente, lokaleIds, beides[1] || []);
+      var p = plan(dokumente, lokaleIds, beides[1] || [], namen);
       ergebnis.verwaist = p.verwaist.map(function (d) { return d.id; });
 
       var schritte = [];
@@ -187,18 +266,41 @@ function abgleichen(o) {
                etwa weil ein anderer Tab aufgeräumt hat. */
             if (!eintrag || !eintrag.inhalt) return;
             return mitLimit(drive.belegSichern(d.id, eintrag.inhalt, {
-              dateiname: d.dateiname || eintrag.dateiname || d.id,
+              dateiname: namen[d.id] || d.dateiname || eintrag.dateiname || d.id,
               mime: d.mime || eintrag.mime
             }), 'Das Sichern', o).then(function (driveId) {
               ergebnis.hochgeladen++;
-              if (driveId && d.driveFileId !== driveId) {
-                d.driveFileId = driveId;
-                ergebnis.standGeaendert = true;
-              }
+              kennungMerken(d, driveId);
             });
           });
         });
       });
+
+      /* Liegt schon beidseits: nichts übertragen, nur die Kennung
+         festhalten. Das heilt die Stände, in denen sie fehlt. */
+      p.merken.forEach(function (x) { kennungMerken(x.dokument, x.driveId); });
+
+      /* Falsch benannte Dateien richtigstellen.
+         ----------------------------------------------------------
+         Nur der Name ändert sich, kein Inhalt und keine Kennung -
+         die Datei bleibt dieselbe, Verweise darauf gelten weiter.
+         Kann die App-Fassung es nicht (ältere Brücke ohne
+         belegUmbenennen), wird es stillschweigend übersprungen:
+         Ein falscher Name ist ein Schönheitsfehler, kein
+         Datenverlust. */
+      if (typeof drive.belegUmbenennen === 'function') {
+        p.umbenennen.forEach(function (x) {
+          schritte.push(function () {
+            return mitLimit(drive.belegUmbenennen(x.driveId, x.name),
+              'Das Umbenennen', o).then(function () {
+              ergebnis.umbenannt++;
+            }, function (f) {
+              ergebnis.fehler.push('Umbenennen ' + x.dokument.id + ': ' +
+                ((f && f.message) || f));
+            });
+          });
+        });
+      }
 
       p.runter.forEach(function (x) {
         schritte.push(function () {
@@ -215,10 +317,7 @@ function abgleichen(o) {
                 return;
               }
               ergebnis.geladen++;
-              if (x.dokument.driveFileId !== x.driveId) {
-                x.dokument.driveFileId = x.driveId;
-                ergebnis.standGeaendert = true;
-              }
+              kennungMerken(x.dokument, x.driveId);
             });
           });
         });

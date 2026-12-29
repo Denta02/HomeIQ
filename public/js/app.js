@@ -959,10 +959,15 @@
       drive: zustand.drive,
       dokument: dokument
     }).then(function (r) {
-      /* Die Kennung gehört in den gespeicherten Stand, sonst sucht
-         das nächste Gerät von vorn und lädt dieselbe Datei noch
-         einmal hoch. */
-      if (r && r.standGeaendert) return speichernTechnisch().then(function () { return r; });
+      /* Auch hier über die Kennung, nicht über den Verweis: Das
+         Hochladen einer großen Seite dauert, und der Datenabgleich
+         wartet nicht. */
+      var geaendert = r && r.erfolg
+        ? kennungenEintragen([{ id: dokument.id, driveFileId: r.driveFileId }])
+        : false;
+      if (geaendert || (r && r.standGeaendert)) {
+        return speichernTechnisch().then(function () { return r; });
+      }
       return r;
     }).catch(function (e) {
       return { erfolg: false, grund: 'fehler',
@@ -1012,6 +1017,28 @@
     }).catch(function () { return null; });
   }
 
+  /**
+   * Trägt Drive-Kennungen in den Stand ein, der gerade gilt.
+   *
+   * Gesucht wird über die Kennung des Dokuments, nicht über eine
+   * gemerkte Objektverweisung: Ein Verweis überlebt das
+   * Austauschen des Standes nicht, eine Kennung schon.
+   *
+   * Gibt zurück, ob sich etwas geändert hat.
+   */
+  function kennungenEintragen(kennungen) {
+    if (!kennungen || !kennungen.length || !window.BelegeDrive) return false;
+    var nach = {};
+    kennungen.forEach(function (k) { if (k && k.id) nach[k.id] = k.driveFileId; });
+
+    var geaendert = false;
+    window.BelegeDrive.dokumenteAus(zustand.bestand || {}).forEach(function (d) {
+      var neu = nach[d.id];
+      if (neu && d.driveFileId !== neu) { d.driveFileId = neu; geaendert = true; }
+    });
+    return geaendert;
+  }
+
   function belegeAbgleichen() {
     var leer = { hochgeladen: 0, geladen: 0, entfernt: 0, verwaist: [],
       fehler: [], nichtGeloescht: 0 };
@@ -1050,9 +1077,20 @@
       drive: zustand.drive,
       stand: zustand.bestand
     }).then(function (e) {
-      /* Die Drive-Kennungen stehen jetzt im Datensatz. Sie gehören
-         gespeichert, sonst sucht das nächste Gerät von vorn. */
-      if (e.standGeaendert) return speichernTechnisch().then(function () { return e; });
+      /* Die Kennungen in den Stand eintragen, der jetzt gilt.
+         -------------------------------------------------------
+         Nicht in den, der beim Start des Abgleichs galt: Zehn
+         Dateien dauern eine halbe Minute, und in dieser Zeit kann
+         der Datenabgleich `zustand.bestand` gegen eine frisch aus
+         Drive gelesene Fassung getauscht haben. Dann zeigen die
+         Dokumente, die der Belegabgleich in der Hand hält, ins
+         Leere - und die Kennungen wären still verloren. Genau so
+         sind am 26.12.2026 zehn Stück verschwunden, während die
+         Dateien oben ankamen. */
+      var geaendert = kennungenEintragen(e.kennungen);
+      if (geaendert || e.standGeaendert) {
+        return speichernTechnisch().then(function () { return e; });
+      }
       return e;
     }).then(fertig, function (f) { fertig(); throw f; });
   }

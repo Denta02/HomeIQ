@@ -403,6 +403,17 @@ function erzeugeDrive(optionen) {
       }).then(function (liste) { return liste || []; });
     },
 
+    /* Umbenennen kann nur eine App-Fassung, deren Brücke es
+       anbietet. Fehlt sie, gibt es die Funktion hier gar nicht -
+       der Abgleich fragt danach und überspringt es dann still.
+       Ein falscher Dateiname in Drive ist ein Schönheitsfehler,
+       kein Grund, einen Abgleich scheitern zu lassen. */
+    belegUmbenennen: !kann('driveBelegUmbenennen') ? undefined : function (driveId, name) {
+      return anfrage('belegUmbenennen', function (kennung) {
+        bruecke.driveBelegUmbenennen(kennung, String(driveId), String(name));
+      }).then(function () { return true; });
+    },
+
     belegSichern: function (belegId, inhalt, angaben) {
       if (!kann('driveBelegSichern')) {
         return Promise.reject(new Error('Diese App-Version kann keine Belege sichern.'));

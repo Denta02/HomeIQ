@@ -18,7 +18,7 @@ function fenster(lager) {
     setTimeout, clearTimeout, document: { addEventListener(){} }
   };
   ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt',
-   'speicher','sync','drive','drive-web','belege','belege-drive','erinnerungen','app',
+   'speicher','sync','drive','drive-web','belege','belegname','belege-drive','erinnerungen','app',
    'i18n','menue','belegleser','typenschild'].forEach(m => {
     new Function('window','module','document',
       fs.readFileSync(P+'js/'+m+'.js','utf8'))(win, {exports:{}}, win.document);
@@ -644,6 +644,44 @@ function fenster(lager) {
        im Anlegen eines Geraets niemand beurteilen. */
     p('kein zweites Senden', (await w.App.belegHochladen(dok)).grund, 'schonDort');
     p('und wirklich nur einmal gesendet', hoch.length, 1);
+  }
+
+  /* ---------- Kennungen ueberleben den Austausch des Standes ---------- */
+
+  {
+    /* Zehn Dateien dauern eine halbe Minute. In dieser Zeit kann
+       der Datenabgleich zustand.bestand gegen eine frisch aus
+       Drive gelesene Fassung tauschen. Dann zeigen die Dokumente,
+       die der Belegabgleich in der Hand haelt, ins Leere - und
+       die Kennungen waeren still verloren. Genau so sind am
+       26.12.2026 zehn Stueck verschwunden, waehrend die Dateien
+       oben ankamen. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+
+    z.driveArt = 'android';
+    z.objekt.geraete = [{ id: 'g1', dokumente: [{ id: 'dok_x', typ: 'kaufbeleg' }] }];
+    await z.belege.ablegen('dok_x', 'bytes', { dateiname: 'r.pdf' });
+
+    z.drive = {
+      status: () => ({ angemeldet: true }),
+      belegListe: () => Promise.resolve([]),
+      belegSichern: () => {
+        /* Mitten im Hochladen tauscht der Datenabgleich den Stand:
+           dieselben Daten, aber frisch aus Drive gelesen, also
+           andere Objekte. */
+        z.bestand = JSON.parse(JSON.stringify(z.bestand));
+        return Promise.resolve('dr-neu');
+      }
+    };
+
+    await w.App.belegeAbgleichen();
+    const dok = w.App.zustand.bestand.objekte
+      .reduce((a, o) => a.concat(o.geraete || []), [])
+      .reduce((a, g) => a.concat(g.dokumente || []), [])
+      .filter(d => d.id === 'dok_x')[0];
+    p('die Kennung steht im Stand, der gilt', dok && dok.driveFileId, 'dr-neu');
   }
 
   /* ---------- Ein Bild, das nur in Drive liegt ---------- */

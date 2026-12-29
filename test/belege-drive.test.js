@@ -35,16 +35,19 @@ function speicher(eintraege) {
 
 function driveAttrappe(dateien, fehlerBei) {
   const liste = (dateien || []).slice();
-  const tat = { hoch: [], runter: [], weg: [] };
+  const tat = { hoch: [], runter: [], weg: [], namenHoch: [], namen: [] };
   return {
     _tat: tat,
     _liste: liste,
     belegListe: () => Promise.resolve(liste.slice()),
-    belegSichern: (belegId) => {
+    belegSichern: (belegId, inhalt, angaben) => {
       if (fehlerBei === belegId) return Promise.reject(new Error('Upload ging schief'));
       tat.hoch.push(belegId);
+      /* Der Name wird mitgeschrieben: Seit dem 29.12.2026 kommt er
+         aus dem Geraet, nicht aus der angehaengten Datei. */
+      tat.namenHoch.push((angaben && angaben.dateiname) || null);
       const id = 'dr-' + belegId;
-      liste.push({ driveId: id, beleg: belegId });
+      liste.push({ driveId: id, beleg: belegId, name: (angaben && angaben.dateiname) || null });
       return Promise.resolve(id);
     },
     belegHolen: (driveId) => {
@@ -303,6 +306,134 @@ function standMit(dokumente) {
   /* Ohne alles: keine Ausnahme, ein Grund. */
   const r = await BD.nachladen({});
   p('nichts anzufordern', r.grund, 'nichtsAnzufordern');
+}
+
+/* ---------- Dateinamen in Drive ----------
+   Dort lagen zwei Dateien namens "Rechnung Xiaomi TV.pdf" - eine
+   fuer den Fernseher, eine fuer den Lautsprecher. Welche zu
+   welchem Geraet gehoerte, sah man nur beim Oeffnen. */
+{
+  const dok = { id: 'a', typ: 'kaufbeleg', erstellt: '2026-12-27', mime: 'application/pdf' };
+  const namen = { a: 'Lautsprecher – Kaufbeleg 27.12.2026.pdf' };
+
+  const p1 = BD.plan([dok], ['a'],
+    [{ driveId: 'dr-a', beleg: 'a', name: 'Rechnung Xiaomi TV.pdf' }], namen);
+  p('falscher Name wird gemeldet', p1.umbenennen.length, 1);
+  p('mit Ziel', p1.umbenennen[0].name, 'Lautsprecher – Kaufbeleg 27.12.2026.pdf');
+
+  const p2 = BD.plan([dok], ['a'],
+    [{ driveId: 'dr-a', beleg: 'a', name: 'Lautsprecher – Kaufbeleg 27.12.2026.pdf' }], namen);
+  p('richtiger Name: nichts zu tun', p2.umbenennen.length, 0);
+
+  /* Meldet die Bruecke keinen Namen (aeltere App-Fassung), wird
+     nichts angefasst - sonst taufte jeder Abgleich alles um. */
+  const p3 = BD.plan([dok], ['a'], [{ driveId: 'dr-a', beleg: 'a' }], namen);
+  p('ohne gemeldeten Namen: Finger weg', p3.umbenennen.length, 0);
+
+  /* Und ohne Namensliste gar nicht: Ein Aufrufer, der keine
+     Namen kennt, soll nicht versehentlich alles umtaufen. */
+  const p4 = BD.plan([dok], ['a'],
+    [{ driveId: 'dr-a', beleg: 'a', name: 'Alt.pdf' }]);
+  p('ohne Namensliste auch nicht', p4.umbenennen.length, 0);
+}
+
+{
+  /* Im Ablauf: Der Name kommt aus dem Geraet, nicht aus der
+     hochgeladenen Datei. */
+  const sp = speicher([{ id: 'b', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([]);
+  const stand = { objekte: [{ geraete: [{ name: 'Xiaomi Sound Play 18W',
+    dokumente: [{ id: 'b', typ: 'kaufbeleg', erstellt: '2026-12-27',
+      dateiname: 'Rechnung Xiaomi TV.pdf' }] }] }] };
+
+  await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('hochgeladen unter sprechendem Namen', dr._tat.namenHoch[0],
+    'Xiaomi Sound Play 18W – Kaufbeleg 27.12.2026.pdf');
+}
+
+{
+  /* Altbestand wird umbenannt - ohne ein Byte zu uebertragen. */
+  const sp = speicher([{ id: 'c', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([{ driveId: 'dr-c', beleg: 'c', name: 'SalesSlip-0.pdf' }]);
+  dr._tat.namen = [];
+  dr.belegUmbenennen = (id, name) => { dr._tat.namen.push(id + '=' + name); return Promise.resolve(true); };
+  const stand = { objekte: [{ geraete: [{ name: 'BEKO Backofenset',
+    dokumente: [{ id: 'c', typ: 'kaufbeleg', erstellt: '2026-12-27',
+      mime: 'application/pdf', driveFileId: 'dr-c' }] }] }] };
+
+  const r = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('umbenannt', r.umbenannt, 1);
+  p('richtig', dr._tat.namen[0], 'dr-c=BEKO Backofenset – Kaufbeleg 27.12.2026.pdf');
+  p('nichts hochgeladen', dr._tat.hoch.length, 0);
+  p('nichts geloescht', dr._tat.weg.length, 0);
+}
+
+{
+  /* Kann die Bruecke es nicht, wird es stillschweigend
+     uebersprungen: Ein falscher Name ist ein Schoenheitsfehler,
+     kein Datenverlust. */
+  const sp = speicher([{ id: 'd', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([{ driveId: 'dr-d', beleg: 'd', name: 'Alt.pdf' }]);
+  delete dr.belegUmbenennen;
+  const stand = { objekte: [{ geraete: [{ name: 'Drucker',
+    dokumente: [{ id: 'd', typ: 'kaufbeleg', mime: 'application/pdf',
+      driveFileId: 'dr-d' }] }] }] };
+
+  const r = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('nichts umbenannt', r.umbenannt, 0);
+  p('und kein Fehler', r.fehler.length, 0);
+}
+
+/* ---------- Die Kennung heilen ----------
+   Am 26.12.2026 gingen zehn Fotos nach Drive und die Kennungen
+   dazu unterwegs verloren. Danach war der Fall "liegt hier und
+   liegt dort" erreicht - und der hatte keinen Zweig. Also blieb
+   driveFileId fuer immer leer, obwohl die Datei oben lag, und das
+   zweite Geraet fand sie nicht. */
+{
+  const dok = { id: 'a', driveFileId: null };
+  const p1 = BD.plan([dok], ['a'], [{ driveId: 'dr-a', beleg: 'a' }]);
+  p('nichts hochzuladen', p1.hoch.length, 0);
+  p('nichts herunterzuladen', p1.runter.length, 0);
+  p('aber zu merken', p1.merken.map(x => x.driveId), ['dr-a']);
+}
+
+{
+  /* Stimmt die Kennung schon, gibt es nichts zu tun - sonst
+     meldete jeder Abgleich eine Aenderung und schriebe den
+     ganzen Stand neu nach Drive. */
+  const dok = { id: 'a', driveFileId: 'dr-a' };
+  const p2 = BD.plan([dok], ['a'], [{ driveId: 'dr-a', beleg: 'a' }]);
+  p('nichts zu merken', p2.merken.length, 0);
+}
+
+{
+  /* Und im Ablauf: ohne eine einzige Uebertragung. */
+  const sp = speicher([{ id: 'a', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([{ driveId: 'dr-a', beleg: 'a' }]);
+  const stand = { objekte: [{ geraete: [{ dokumente: [{ id: 'a', driveFileId: null }] }] }] };
+
+  const r = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('nichts hochgeladen', r.hochgeladen, 0);
+  p('nichts geholt', r.geladen, 0);
+  p('nichts geloescht', dr._tat.weg.length, 0);
+  p('aber der Stand hat sich geaendert', r.standGeaendert, true);
+  p('und die Kennung steht drin', stand.objekte[0].geraete[0].dokumente[0].driveFileId, 'dr-a');
+}
+
+{
+  /* Die Kennungen kommen zusaetzlich als Liste zurueck.
+     Ein Abgleich mit zehn Dateien dauert eine halbe Minute; in
+     dieser Zeit kann der Datenabgleich den ganzen Stand
+     austauschen. Dann zeigen die Dokumente hier ins Leere, und
+     wer speichert, braucht die Kennungen ohne den Verweis. */
+  const sp = speicher([{ id: 'b', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([]);
+  const stand = { objekte: [{ geraete: [{ dokumente: [{ id: 'b' }] }] }] };
+
+  const r = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('hochgeladen', r.hochgeladen, 1);
+  p('Kennung auch als Liste', r.kennungen, [{ id: 'b', driveFileId: 'dr-b' }]);
 }
 
 /* ---------- nachladen ohne Kennung ----------
