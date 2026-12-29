@@ -932,6 +932,43 @@
   }
 
   /**
+   * Räumt die Dateien gelöschter Dokumente sofort aus Drive.
+   *
+   * Das Gegenstück zu `belegHochladen`. Angelegt wurde immer
+   * sofort hochgeladen, gelöscht aber nur lokal: Die Datei in
+   * Drive blieb bis zum nächsten vollen Abgleich liegen, und den
+   * musste jemand von Hand anstoßen. Wer ein Gerät löschte und
+   * nicht daran dachte, hatte seine Fotos auf Jahre dort stehen.
+   *
+   * Dieselben Schranken wie beim Hochladen: ohne Plattform, ohne
+   * Anmeldung oder bei beschädigtem Stand passiert nichts. Wirft
+   * nie - das Gerät ist gelöscht, auch wenn Drive gerade nicht
+   * erreichbar ist, und der nächste Abgleich räumt nach.
+   */
+  function belegeEntfernen(dokumente) {
+    var nichts = { entfernt: 0, fehler: [] };
+    if (!window.BelegeDrive || !window.BelegeDrive.wegraeumen) {
+      return Promise.resolve(nichts);
+    }
+    if (!zustand.drive || !dokumente || !dokumente.length) {
+      return Promise.resolve(nichts);
+    }
+    if (!plattform().belege) return Promise.resolve(nichts);
+    if (zustand.defekt) return Promise.resolve(nichts);
+
+    var st = zustand.drive.status && zustand.drive.status();
+    if (!st || !st.angemeldet) return Promise.resolve(nichts);
+
+    return window.BelegeDrive.wegraeumen({
+      drive: zustand.drive,
+      dokumente: dokumente
+    }).catch(function (e) {
+      if (window.console) console.warn('Belege entfernen:', e);
+      return nichts;
+    });
+  }
+
+  /**
    * Bringt einen frisch angelegten Beleg sofort nach Drive.
    *
    * Der volle Abgleich lief bisher nur auf Knopfdruck in der
@@ -1185,6 +1222,7 @@
     offeneBelege: offeneBelege,
     offeneNachholen: offeneNachholen,
     belegeAufraeumen: belegeAufraeumen,
+    belegeEntfernen: belegeEntfernen,
     erinnerungenPflegen: erinnerungenPflegen,
     loeschHindernis: loeschHindernis,
     plattform: plattform,

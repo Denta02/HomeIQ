@@ -522,12 +522,96 @@ function hochladen(o) {
     });
 }
 
+/**
+ * Räumt die Dateien gelöschter Dokumente sofort aus Drive.
+ *
+ * Das Gegenstück zu `hochladen`. Angelegt wurde immer sofort
+ * hochgeladen, gelöscht aber nur lokal - die Datei in Drive blieb
+ * bis zum nächsten vollen Abgleich liegen, und den musste jemand
+ * von Hand anstoßen. Wer ein Gerät löschte und nicht daran dachte,
+ * hatte seine Fotos auf Jahre in Drive stehen.
+ *
+ * Nur die Kennungen, die hier übergeben werden - kein Plan, kein
+ * Vergleich mit dem ganzen Stand. Diese Funktion kann darum
+ * nichts löschen, was nicht ausdrücklich genannt wurde; die
+ * Massenlöschung vom 25.12.2026 ist hier nicht möglich.
+ *
+ * Zwei Wege zur Datei, weil einer oft fehlt: Steht die
+ * driveFileId im Dokument, geht es ohne Umweg. Fehlt sie - was
+ * nach einem unterbrochenen Abgleich vorkommt -, wird die
+ * Belegliste einmal gelesen und über den Merker in Drive
+ * zugeordnet. Ohne diesen zweiten Weg bliebe genau die Datei
+ * liegen, deren Kennung verloren ging.
+ *
+ * `o.drive`      der Drive-Adapter
+ * `o.dokumente`  die entfernten Dokumente (id, evtl. driveFileId)
+ *
+ * Rückgabe: { entfernt, fehler }. Wirft nie: Ein gelöschtes Gerät
+ * ist gelöscht, auch wenn Drive gerade nicht erreichbar ist.
+ */
+function wegraeumen(o) {
+  var ergebnis = { entfernt: 0, fehler: [] };
+  var drive = o && o.drive;
+  var dok = (o && o.dokumente) || [];
+  if (!drive || !drive.belegEntfernen || !dok.length) {
+    return Promise.resolve(ergebnis);
+  }
+
+  var gesucht = {};
+  var direkt = [];
+  var fehlende = 0;
+  dok.forEach(function (d) {
+    if (!d || !d.id) return;
+    gesucht[d.id] = true;
+    if (d.driveFileId) direkt.push(d.driveFileId);
+    else fehlende++;
+  });
+  if (!direkt.length && !fehlende) return Promise.resolve(ergebnis);
+
+  /* Die Liste nur holen, wenn wirklich eine Kennung fehlt. Sonst
+     kostet jedes Löschen eine Abfrage mehr, ohne etwas zu
+     finden. */
+  var liste = (fehlende && drive.belegListe)
+    ? mitLimit(drive.belegListe(), 'Die Belegliste', o)
+        .catch(function (e) {
+          ergebnis.fehler.push((e && e.message) ? e.message : String(e));
+          return [];
+        })
+    : Promise.resolve([]);
+
+  return liste.then(function (fern) {
+    var alle = {};
+    direkt.forEach(function (id) { alle[id] = true; });
+    (fern || []).forEach(function (f) {
+      if (f && f.beleg && gesucht[f.beleg] && f.driveId) alle[f.driveId] = true;
+    });
+
+    var ids = Object.keys(alle);
+    /* Nacheinander, aus demselben Grund wie beim Abgleich: Ein
+       Schwung gleichzeitiger Anfragen bringt Drive zu 429. */
+    return ids.reduce(function (kette, id) {
+      return kette.then(function () {
+        return mitLimit(drive.belegEntfernen(id), 'Das Entfernen', o)
+          .then(function () { ergebnis.entfernt++; },
+            function (e) {
+              ergebnis.fehler.push((e && e.message) ? e.message : String(e));
+            });
+      });
+    }, Promise.resolve());
+  }).then(function () { return ergebnis; },
+    function (e) {
+      ergebnis.fehler.push((e && e.message) ? e.message : String(e));
+      return ergebnis;
+    });
+}
+
 var BelegeDrive = {
   dokumenteAus: dokumenteAus,
   plan: plan,
   abgleichen: abgleichen,
   nachladen: nachladen,
-  hochladen: hochladen
+  hochladen: hochladen,
+  wegraeumen: wegraeumen
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = BelegeDrive;
