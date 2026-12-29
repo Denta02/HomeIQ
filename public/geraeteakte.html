@@ -811,12 +811,17 @@
      Drei Fenster statt einer langen Liste: Was heißt das Ding
      und wo steht es - was steht auf dem Schild - wann und wo
      gekauft. */
+  /* Die Schritte nehmen die Breite ihres Wortes, nicht ein
+     Viertel der Leiste: Mit vier Schritten blieb sonst neben
+     "Kauf" Platz ungenutzt, waehrend "Schild" zu "Schi…" wurde.
+     Das Umbrechen ist die Rueckfallebene, falls jemand die
+     Schrift sehr gross stellt. */
   .schrittleiste {
-    list-style: none; display: flex; gap: 6px;
+    list-style: none; display: flex; flex-wrap: wrap; gap: 6px;
     margin: 0 0 18px; padding: 0;
   }
   .schrittleiste li {
-    flex: 1; display: flex; align-items: center; gap: 7px;
+    flex: 0 1 auto; display: flex; align-items: center; gap: 7px;
     padding: 7px 9px; border-radius: 8px;
     background: var(--grund); border: 1px solid var(--linie);
     font-family: var(--schmal); font-size: 12px; color: var(--stumm);

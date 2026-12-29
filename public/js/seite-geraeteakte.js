@@ -930,11 +930,15 @@
   /* Welches Fenster des Anlege-Assistenten offen steht. */
   var anlegeSchritt = 1;
 
+  /* Kurze Namen, weil vier Schritte auf ein Telefon muessen:
+     "Grunddaten" und "Typenschild" wurden bei 390 px zu
+     "Grunddat…" und "Typensch…" abgeschnitten, und ein
+     abgeschnittenes Wort sagt weniger als ein kurzes. */
   var ANLEGE_SCHRITTE = [
-    { nr: 1, name: 'Grunddaten' },
-    { nr: 2, name: 'Typenschild' },
+    { nr: 1, name: 'Daten' },
+    { nr: 2, name: 'Schild' },
     { nr: 3, name: 'Kauf' },
-    { nr: 4, name: 'Dokumente' }
+    { nr: 4, name: 'Belege' }
   ];
 
   /**
