@@ -511,6 +511,51 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('mit eigener Gestaltung', /\.speichertbalken \{/.test(seite), true);
 }
 
+/* ---- Der Weg hinein steht oben, nicht unter der Liste ---- */
+/* Vorher ein rundes Plus unter den Dokumenten, daneben der Satz
+   "Beleg hinzufuegen" als eigener Text: zwei Dinge fuer eine
+   Handlung, und bei vier Eintraegen ausserhalb des Bildschirms -
+   genau dann, wenn man sie braucht. */
+{
+  const js = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  p('ein Knopf mit Plus und Wort darin',
+    /class="knopf plusknopf"/.test(js), true);
+  /* In der vollen Akzentfarbe: Das ist die Handlung, für die der
+     Abschnitt da ist. */
+  p('und nicht in der zarten Fassung',
+    /class="knopf zart plusknopf"/.test(js), false);
+  p('kein rundes Plus mehr', /knopf rund/.test(js), false);
+  p('und kein eigener Hinweistext', /plushinweis/.test(js), false);
+  p('er steht in der Kopfzeile',
+    /dokkopfzeile[\s\S]{0,200}belegPlus\('rechnung'\)/.test(js), true);
+
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  p('die Kopfzeile stellt ihn nach rechts',
+    /\.dokkopfzeile \{[^}]*justify-content: space-between/.test(akte), true);
+  p('und die verwaisten Regeln sind weg',
+    /\.plushinweis \{|\.knopf\.rund \{/.test(akte), false);
+}
+
+/* ---- Das Handbuch hat dieselbe Form wie die Dokumente ---- */
+/* Vorher standen hier bis zu fuenf Dinge in einer Kette, durch
+   Mittelpunkte getrennt: ein Link nach draussen, ein
+   Bearbeitungsfeld, ein Dateiknopf, eine Suche. Durch die Punkte
+   sahen sie alle gleich aus, obwohl sie Verschiedenes tun - und
+   leere Teile erzeugten Trenner ohne Inhalt ("· ·"). */
+{
+  const js = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  const i = js.indexOf('function handbuchZelle()');
+  const zelle = js.slice(i, js.indexOf('\n  }', i));
+  p('keine Kette aus Mittelpunkten mehr', /join\(' · '\)/.test(zelle), false);
+  p('sondern die Form der Dokumentzeile',
+    /class="dokzeile handbuchzeile"/.test(zelle), true);
+  p('mit einem Satz, woran man ist', /class="doktitel"/.test(zelle), true);
+  p('und den Handlungen beisammen', /class="zeilenknoepfe"/.test(zelle), true);
+}
+
 /* ---- Der Weg aus dem Betrachter liegt links ---- */
 /* Rechts aussen war "Schliessen" auf dem Telefon angeschnitten:
    Ist die Seite hineingezoomt, wird die Leiste fuer die breitere

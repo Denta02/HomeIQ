@@ -2978,15 +2978,36 @@
 
   /* Ein Formular, zwei Einstiege: aus den Rechnungen und aus dem
      Handbuch. Der Bereich bestimmt nur die Vorauswahl der Art. */
+  /**
+   * Der Knopf, mit dem ein Beleg hereinkommt.
+   *
+   * Vorher ein rundes Plus unter der Liste, daneben der Satz
+   * "Beleg hinzufügen" als eigener Text - zwei Dinge für eine
+   * Handlung, und das Plus allein sagte nicht, wofür es gilt.
+   * Jetzt ein Knopf mit beidem darin, oben rechts in der
+   * Kopfzeile: dort wird er gesucht, nicht am Ende einer langen
+   * Liste.
+   */
+  function belegPlus(bereich) {
+    var meiner = bereich || 'rechnung';
+    if (belegFormular === meiner) return '';
+    var beschriftung = meiner === 'handbuch' ? 'Handbuch hinzufügen' : 'Beleg hinzufügen';
+    /* Die volle Akzentfarbe, nicht die zarte Fassung: Das ist die
+       Handlung, für die dieser Abschnitt da ist. Alles andere in
+       der Liste tritt zurück - dann darf der eine Weg hinein auch
+       aussehen wie einer. */
+    return '<button type="button" class="knopf plusknopf" data-beleg-neu="' +
+      esc(meiner) + '"><span aria-hidden="true">+</span> ' + esc(beschriftung) + '</button>';
+  }
+
   function belegFormularHtml(bereich) {
     var meiner = bereich || 'rechnung';
     var beschriftung = meiner === 'handbuch' ? 'Handbuch hinzufügen' : 'Beleg hinzufügen';
 
-    if (belegFormular !== meiner) {
-      return '<button type="button" class="knopf rund" data-beleg-neu="' + esc(meiner) + '" ' +
-        'aria-label="' + esc(beschriftung) + '">+</button>' +
-        '<span class="plushinweis">' + esc(beschriftung) + '</span>';
-    }
+    /* Geschlossen steht hier nichts mehr: Der Knopf sitzt oben in
+       der Kopfzeile neben "Handbuch", nicht unter der Liste.
+       Siehe belegPlus(). */
+    if (belegFormular !== meiner) return '';
 
     /* Läuft eine Serie, steht Art und Titel schon fest - gefragt
        wird nur noch nach der nächsten Seite. Die Felder noch
@@ -3030,22 +3051,46 @@
       '</div>';
   }
 
+  /**
+   * Eine Zeile in der Dokumentenliste.
+   *
+   * Vorher brauchte ein Dokument fünf Zeilen: eine farbige
+   * Plakette, der Titel, ein grünes Datum, drei Zeilen
+   * Maschinentext aus der Texterkennung und darunter zwei
+   * Knöpfe. Bei vier Dokumenten standen vier verschiedene
+   * Plakettenfarben untereinander, und nichts davon half beim
+   * Suchen.
+   *
+   * Jetzt zwei Zeilen: oben Titel und Datum, darunter leise die
+   * Art, die Datei und die beiden Knöpfe. Die Farbe ist weg -
+   * die Art steht als Wort da, und das liest sich schneller als
+   * ein Farbcode, den man erst lernen muss.
+   *
+   * Der erkannte Text ist nicht mehr zu sehen. Er bleibt
+   * gespeichert und durchsuchbar; hingeschrieben war er nur
+   * Lärm, weil ihn niemand liest - "Dell XPS 15 9530
+   * Seriennummer CN0X7K…" beantwortet keine Frage.
+   */
   function dokumentZeile(d) {
     var hatDatei = !!(d.dateiname || d.mime);
-    return '<li><span><span class="marke ' + esc(d.typ) + '">' +
-           esc(TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ)) + '</span>' +
-           '<span class="titel">' + esc(d.titel) +
-           (d.seite ? ' <span class="zusatz">Seite ' + d.seite + '</span>' : '') + '</span><br>' +
-           '<span class="zusatz">' +
-             (d.ocrText ? esc(d.ocrText.slice(0, 70)) + '…' : esc(d.dateiname || 'keine Datei')) +
-           '</span>' +
-           '<span class="zeilenknoepfe">' +
-             (hatDatei
-               ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
-               : '') +
-             loeschKnoepfe('beleg', d.id) +
-           '</span></span>' +
-           '<span class="wert">' + deDatum(d.erstellt) + '</span></li>';
+    var art = TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ);
+    return '<li class="dokzeile">' +
+      '<span class="dokkopf">' +
+        '<span class="doktitel">' + esc(d.titel) +
+          (d.seite ? ' <span class="dokzart">Seite ' + d.seite + '</span>' : '') +
+        '</span>' +
+        '<span class="dokdatum">' + deDatum(d.erstellt) + '</span>' +
+      '</span>' +
+      '<span class="dokfuss">' +
+        '<span class="dokzart">' + esc(art) +
+          (d.dateiname ? ' · ' + esc(d.dateiname) : '') + '</span>' +
+        '<span class="zeilenknoepfe">' +
+          (hatDatei
+            ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
+            : '') +
+          loeschKnoepfe('beleg', d.id) +
+        '</span>' +
+      '</span></li>';
   }
 
   /**
@@ -3061,11 +3106,13 @@
   function serienZeile(serieId, seiten) {
     var erste = seiten[0];
     var offen = serienOffen[serieId];
-    return '<li class="serie"><span>' +
-      '<span class="marke ' + esc(erste.typ) + '">' +
-        esc(TYPTEXT[erste.typ] || DOKUMENTTEXT(erste.typ)) + '</span>' +
-      '<span class="titel">' + esc(erste.titel) + '</span><br>' +
-      '<span class="zusatz">' + seiten.length + ' Seiten</span>' +
+    return '<li class="serie dokzeile"><span class="dokkopf">' +
+      '<span class="doktitel">' + esc(erste.titel) + '</span>' +
+      '<span class="dokdatum">' + deDatum(erste.erstellt) + '</span>' +
+      '</span><span class="dokfuss">' +
+      '<span class="dokzart">' +
+        esc(TYPTEXT[erste.typ] || DOKUMENTTEXT(erste.typ)) +
+        ' · ' + seiten.length + ' Seiten</span>' +
       '<span class="zeilenknoepfe">' +
         '<button type="button" class="knopf zart" data-serie-auf="' + esc(serieId) + '">' +
           (offen ? 'zuklappen' : 'Seiten zeigen') + '</button> ' +
@@ -3080,7 +3127,7 @@
               loeschKnoepfe('beleg', s.id) + '</li>';
           }).join('') + '</ul>'
         : '') +
-      '</span><span class="wert">' + deDatum(erste.erstellt) + '</span></li>';
+      '</span></li>';
   }
 
   /* Ohne Suchfeld ohne Filter: Das Feld stand ganz oben, filterte
@@ -3104,7 +3151,10 @@
        hingen vier Knöpfe und ein Verweis. Ein Handbuch ist ein
        Dokument - also steht es bei den Dokumenten. */
     var kasten = '<div class="handbuchkasten">' +
-      '<h3 class="ablaufkopf">Handbuch</h3>' + handbuchZelle() + '</div>';
+      '<div class="dokkopfzeile">' +
+        '<h3 class="ablaufkopf">Handbuch</h3>' +
+        belegPlus('rechnung') +
+      '</div>' + handbuchZelle() + '</div>';
 
     if (!treffer.length) {
       /* Zwei verschiedene Lagen, bisher mit demselben Satz: Eine
@@ -4183,40 +4233,73 @@
    * Liegt eine Datei vor, führt der erste Klick direkt hinein –
    * das ist der Fall, der im Heizungskeller ohne Netz zählt.
    */
+  /**
+   * Das Handbuch als Zeile - wie jedes andere Dokument auch.
+   *
+   * Vorher standen hier bis zu fünf Dinge in einer Kette,
+   * getrennt durch Mittelpunkte: ein Link zum Hersteller, ein
+   * Bearbeitungsfeld, ein Knopf für eine Datei, eine Suche. Durch
+   * die Punkte sahen sie alle gleich aus, obwohl das eine die App
+   * verlässt, das nächste eine Einstellung ändert und das dritte
+   * eine Datei aufnimmt. Dazu kamen leere Teile, die sichtbare
+   * Trenner ohne Inhalt erzeugten.
+   *
+   * Jetzt dieselbe Form wie die Dokumente darunter: oben in einem
+   * Satz, woran man ist, darunter leise die Herkunft und rechts
+   * die Handlungen. Wer die Liste lesen kann, kann auch diese
+   * Zeile lesen.
+   */
   function handbuchZelle() {
     var doku = (geraet.dokumente || []).filter(function (d) {
       return d.typ === 'handbuch' && (d.dateiname || d.mime);
     })[0];
     var url = (geraet.handbuch && geraet.handbuch.url) || '';
-
-    var teile = [];
-    if (doku) {
-      teile.push('<button type="button" class="handbuchoeffnen" data-beleg-oeffnen="' +
-        esc(doku.id) + '">' + esc(doku.dateiname || 'Datei') + ' öffnen</button>');
-    }
     var sicher = sichereAdresse(url);
-    if (sicher) {
-      teile.push('<a href="' + esc(sicher) + '" target="_blank" rel="noopener noreferrer">' +
-        'beim Hersteller</a>');
-    } else if (url) {
-      /* Die Adresse ist da, taugt aber nicht als Link. Verschweigen
-         wäre schlechter: dann wunderte man sich, wo der Verweis hin
-         ist. */
-      teile.push('<span class="zusatz">Hinterlegter Verweis ist keine ' +
-        'Internetadresse: ' + esc(url) + '</span>');
-    }
-    teile.push(direkt('handbuch', (doku || url) ? 'Verweis ändern' : ''));
-    teile.push(handbuchSuche());
 
+    /* Woran man ist, in einem Satz statt in Knopfbeschriftungen. */
+    var stand = doku ? (doku.dateiname || 'Datei hinterlegt')
+      : sicher ? 'Beim Hersteller hinterlegt'
+      : url ? 'Verweis hinterlegt, aber keine Internetadresse'
+      : 'Noch kein Handbuch';
+
+    /* Die Herkunft leise darunter: bei einem Verweis der
+       Rechnername, denn der sagt, wo man landet. */
+    var woher = doku ? 'Datei auf diesem Gerät'
+      : sicher ? sicher.replace(/^https?:\/\//, '').split('/')[0]
+      : url ? esc(url)
+      : '';
+
+    var tun = [];
+    if (doku) {
+      tun.push('<button type="button" class="knopf zart" data-beleg-oeffnen="' +
+        esc(doku.id) + '">öffnen</button>');
+    }
+    if (sicher) {
+      tun.push('<a href="' + esc(sicher) + '" target="_blank" rel="noopener noreferrer">' +
+        'aufrufen</a>');
+    }
     if (!doku && belegFormular !== 'handbuch') {
-      teile.push('<button type="button" class="handbuchplus" data-beleg-neu="handbuch">' +
+      tun.push('<button type="button" class="knopf zart" data-beleg-neu="handbuch">' +
         'Datei hinzufügen</button>');
     }
+    tun.push(direkt('handbuch', (doku || url) ? 'Verweis ändern' : 'Verweis hinterlegen'));
 
-    /* Das Formular muss dort erscheinen, wo es angefordert wurde.
-       Vorher wurde nur der Zustand gesetzt und nirgends gezeichnet –
-       der Knopf tat scheinbar nichts. */
-    return teile.join(' · ') +
+    /* Die Suche steht darunter, nicht in der Reihe: Sie antwortet
+       mit mehreren Zeilen, manchmal mit einer Fehlermeldung. */
+    var suche = handbuchSuche();
+
+    return '<div class="dokzeile handbuchzeile">' +
+        '<span class="dokkopf">' +
+          '<span class="doktitel">' + esc(stand) + '</span>' +
+        '</span>' +
+        '<span class="dokfuss">' +
+          '<span class="dokzart">' + woher + '</span>' +
+          '<span class="zeilenknoepfe">' +
+            tun.filter(function (t) { return String(t).trim() !== ''; }).join(' ') +
+          '</span>' +
+        '</span>' +
+      '</div>' +
+      (suche ? '<div class="handbuchsuche">' + suche + '</div>' : '') +
       (belegFormular === 'handbuch' ? belegFormularHtml('handbuch') : '');
   }
 

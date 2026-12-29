@@ -103,8 +103,11 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   /* Verborgen heisst da, nur unsichtbar: Die Textsuche des
      Browsers soll eine Rechnungsnummer hinter einem anderen Feld
      finden. */
+  /* Geprueft wird an einem wirklich verborgenen Abschnitt.
+     Vorher stand hier eine Farbplakette aus den Dokumenten -
+     die liegen aber offen, der Test belegte also nichts. */
   p('verborgener Inhalt steht trotzdem im Dokument',
-    /class="marke typenschild"/.test(voll), true);
+    /data-feldteil="ansprueche" hidden[^>]*>[\s\S]{200,}/.test(voll), true);
   p('der offene Abschnitt hat eine Überschrift',
     /class="feldkopf">Dokumente</.test(voll), true);
 

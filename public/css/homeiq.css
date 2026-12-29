@@ -90,6 +90,16 @@ body {
 /* Der untere Abstand gehört an den Inhalt, nicht an den Body:
    als Body-Polsterung entsteht unter der Seite ein Streifen, der
    beim Überscrollen in der Grundfarbe aufblitzt. */
+/* Links tragen die Akzentfarbe. Ohne diese Regel nimmt der
+   Browser sein Blau - auf dunklem Grund kaum lesbar, und in
+   einer Oberfläche, die sonst kein Blau kennt, ein Fremdkörper. */
+a {
+  color: var(--akzent);
+  text-underline-offset: 2px;
+}
+a:hover { color: var(--akzent-s); }
+a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
 .huelle {
   max-width: 640px; margin: 0 auto;
   padding: 0 18px;
