@@ -2992,7 +2992,11 @@
     var meiner = bereich || 'rechnung';
     if (belegFormular === meiner) return '';
     var beschriftung = meiner === 'handbuch' ? 'Handbuch hinzufügen' : 'Beleg hinzufügen';
-    return '<button type="button" class="knopf zart plusknopf" data-beleg-neu="' +
+    /* Die volle Akzentfarbe, nicht die zarte Fassung: Das ist die
+       Handlung, für die dieser Abschnitt da ist. Alles andere in
+       der Liste tritt zurück - dann darf der eine Weg hinein auch
+       aussehen wie einer. */
+    return '<button type="button" class="knopf plusknopf" data-beleg-neu="' +
       esc(meiner) + '"><span aria-hidden="true">+</span> ' + esc(beschriftung) + '</button>';
   }
 

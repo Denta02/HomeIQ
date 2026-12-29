@@ -474,7 +474,11 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   const js = fs.readFileSync(path.join(__dirname, '..',
     'public', 'js', 'seite-geraeteakte.js'), 'utf8');
   p('ein Knopf mit Plus und Wort darin',
-    /class="knopf zart plusknopf"/.test(js), true);
+    /class="knopf plusknopf"/.test(js), true);
+  /* In der vollen Akzentfarbe: Das ist die Handlung, für die der
+     Abschnitt da ist. */
+  p('und nicht in der zarten Fassung',
+    /class="knopf zart plusknopf"/.test(js), false);
   p('kein rundes Plus mehr', /knopf rund/.test(js), false);
   p('und kein eigener Hinweistext', /plushinweis/.test(js), false);
   p('er steht in der Kopfzeile',
