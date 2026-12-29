@@ -345,6 +345,45 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     p('und Verkaeufer aus Fenster 3', neu && neu.kauf.verkaeufer, 'Media Markt');
   }
 
+  /* Loeschen raeumt Drive sofort.
+     --------------------------------------------------------
+     Angelegt wurde immer gleich hochgeladen, geloescht aber nur
+     lokal: Die Datei in Drive blieb bis zum naechsten vollen
+     Abgleich liegen, den jemand von Hand anstossen musste. Wer
+     ein Geraet loeschte und nicht daran dachte, hatte seine
+     Fotos auf Jahre dort stehen. */
+  {
+    /* Das Dokument ueber bau() mitgeben: geraete() liest aus dem
+       Lager, eine Aenderung daran erreicht die Seite nicht. */
+    const u = bau((o) => {
+      o.geraete[0].dokumente.push(
+        { id: 'dok_test_1', titel: 'Testbeleg', driveFileId: null });
+    });
+    await warte();
+    let weggeraeumt = null;
+    u.win.App.belegeEntfernen = (dok) => {
+      weggeraeumt = (dok || []).map((d) => d.id);
+      return Promise.resolve({ entfernt: dok.length, fehler: [] });
+    };
+    p('das Geraet hat ein Dokument',
+      u.geraete()[0].dokumente.some((d) => d.id === 'dok_test_1'), true);
+
+    /* Die Kennung muss mit: Der Pruefstand baut das Klickziel
+       synthetisch, und ohne data-id findet der Loeschweg kein
+       Geraet - der Test waere dann gruen, ohne etwas zu pruefen. */
+    const id = (u.html().match(/data-loeschen-frage="geraet" data-id="([^"]+)"/) || [])[1];
+    p('der Loeschknopf nennt sein Geraet', !!id, true);
+    u.klick('data-loeschen-frage', 'geraet', { 'data-id': id });
+    await warte();
+    u.klick('data-loeschen-ja', '1');
+    await warte();
+    p('das Geraet ist weg',
+      u.geraete().some((g) => g.id === id), false);
+    p('die Dateien gehen gleich mit', weggeraeumt !== null, true);
+    p('und zwar genau die des Geraets',
+      (weggeraeumt || []).indexOf('dok_test_1') > -1, true);
+  }
+
   /* Kein Abschalt-Knopf in der Geraeteakte.
      --------------------------------------------------------
      Der Abgleich gilt fuer alle Objekte. Ein Knopf dafuer neben

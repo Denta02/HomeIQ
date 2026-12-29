@@ -2934,12 +2934,21 @@
    * entfernt", und viermal ginge derselbe Stand nach Drive.
    */
   function belegEntfernen(id, stillInSerie) {
+    /* Das Dokument festhalten, bevor es aus der Liste fällt - ohne
+       seine driveFileId wäre die Datei in Drive nur noch über die
+       Belegliste zu finden. */
+    var weg = (geraet.dokumente || []).filter(function (d) { return d.id === id; });
     geraet.dokumente = (geraet.dokumente || []).filter(function (d) { return d.id !== id; });
     var belege = window.App.zustand.belege;
     if (belege) belege.entfernen(id);
-    if (stillInSerie) return Promise.resolve();
+    /* Auch in Drive, und zwar gleich. Angelegt wird sofort
+       hochgeladen; gelöscht blieb bisher bis zum nächsten vollen
+       Abgleich liegen, den jemand von Hand anstoßen musste. */
+    var drive = window.App.belegeEntfernen
+      ? window.App.belegeEntfernen(weg) : Promise.resolve(null);
+    if (stillInSerie) return drive.then(function () { return null; });
     belegMeldung = { art: 'hinweis', text: 'Beleg entfernt.' };
-    return Promise.resolve(sichern());
+    return drive.then(function () { return sichern(); });
   }
 
   /* Ein Formular, zwei Einstiege: aus den Rechnungen und aus dem
@@ -3603,6 +3612,12 @@
       reihe.then(function () { return sichern(); }).then(function () { zeichnen(); });
       return;
     } else if (f.art === 'geraet') {
+      /* Die Dokumente einsammeln, solange das Gerät noch in der
+         Liste steht - gleich ist es weg, und mit ihm der einzige
+         Verweis auf seine Dateien in Drive. */
+      var wegGeraet = geraete.filter(function (x) { return x.id === f.id; })[0];
+      var wegDokumente = (wegGeraet && wegGeraet.dokumente)
+        ? wegGeraet.dokumente.slice() : [];
       geraete = geraete.filter(function (x) { return x.id !== f.id; });
       objekt.geraete = geraete;
       if (aktivIdx >= geraete.length) aktivIdx = Math.max(0, geraete.length - 1);
@@ -3616,6 +3631,14 @@
          trotzdem weiter – das Gerät ist gelöscht, und der nächste
          Löschvorgang räumt nach. */
       sichern()
+        .then(function () {
+          /* Erst Drive, dann der lokale Speicher: Das Aufräumen
+             unten löscht die Datei hier, und ohne sie wäre in
+             Drive nichts mehr zuzuordnen, falls die Kennung
+             fehlt. */
+          return window.App.belegeEntfernen
+            ? window.App.belegeEntfernen(wegDokumente) : null;
+        })
         .then(function () {
           return window.App.belegeAufraeumen
             ? window.App.belegeAufraeumen() : null;

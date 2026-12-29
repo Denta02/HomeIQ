@@ -551,6 +551,96 @@ function standMit(dokumente) {
   p('ohne alles: ein Grund', r.grund, 'nichtsZuSenden');
 }
 
+/* ---------- Sofort wegräumen beim Löschen ---------- */
+/* Angelegt wurde immer gleich hochgeladen, geloescht aber nur
+   lokal: Die Datei in Drive blieb bis zum naechsten vollen
+   Abgleich liegen, den jemand von Hand anstossen musste. */
+
+{
+  const dr = driveAttrappe([
+    { driveId: 'dr-a', beleg: 'a' },
+    { driveId: 'dr-b', beleg: 'b' },
+    { driveId: 'dr-c', beleg: 'c' }
+  ]);
+  const e = await BD.wegraeumen({ drive: dr,
+    dokumente: [{ id: 'a', driveFileId: 'dr-a' }] });
+  p('mit Kennung: die Datei ist weg', dr._tat.weg, ['dr-a']);
+  p('und nur die', e.entfernt, 1);
+  p('ohne Fehler', e.fehler, []);
+}
+
+{
+  /* Der Fall vom Testgeraet am 29.12.2026: Die Dateien lagen in
+     Drive, im Datenstand stand keine driveFileId. Ohne den zweiten
+     Weg ueber die Belegliste bliebe genau diese Datei liegen. */
+  const dr = driveAttrappe([
+    { driveId: 'dr-a', beleg: 'a' },
+    { driveId: 'dr-b', beleg: 'b' }
+  ]);
+  const e = await BD.wegraeumen({ drive: dr,
+    dokumente: [{ id: 'a', driveFileId: null }] });
+  p('ohne Kennung: ueber die Belegliste gefunden', dr._tat.weg, ['dr-a']);
+  p('und entfernt', e.entfernt, 1);
+}
+
+{
+  /* Beides gemischt, und dieselbe Datei nicht zweimal. */
+  const dr = driveAttrappe([
+    { driveId: 'dr-a', beleg: 'a' },
+    { driveId: 'dr-b', beleg: 'b' },
+    { driveId: 'dr-c', beleg: 'c' }
+  ]);
+  const e = await BD.wegraeumen({ drive: dr, dokumente: [
+    { id: 'a', driveFileId: 'dr-a' },
+    { id: 'b' }
+  ] });
+  p('beide Wege zusammen', dr._tat.weg.slice().sort(), ['dr-a', 'dr-b']);
+  p('c bleibt unangetastet', dr._tat.weg.indexOf('dr-c'), -1);
+  p('zwei entfernt', e.entfernt, 2);
+}
+
+{
+  /* Diese Funktion darf nichts loeschen, was nicht genannt wurde -
+     die Massenloeschung vom 25.12.2026 ist hier nicht moeglich. */
+  const dr = driveAttrappe([
+    { driveId: 'dr-a', beleg: 'a' },
+    { driveId: 'dr-b', beleg: 'b' }
+  ]);
+  const e = await BD.wegraeumen({ drive: dr, dokumente: [] });
+  p('leere Liste loescht nichts', dr._tat.weg, []);
+  p('und meldet nichts', e.entfernt, 0);
+  const e2 = await BD.wegraeumen({ drive: dr, dokumente: [{ id: 'unbekannt' }] });
+  p('ein unbekanntes Dokument auch nicht', dr._tat.weg, []);
+  p('und meldet nichts', e2.entfernt, 0);
+}
+
+{
+  /* Steht die Kennung im Dokument, braucht es keine Abfrage. */
+  let gefragt = 0;
+  const dr = driveAttrappe([{ driveId: 'dr-a', beleg: 'a' }]);
+  const echteListe = dr.belegListe;
+  dr.belegListe = () => { gefragt++; return echteListe(); };
+  await BD.wegraeumen({ drive: dr, dokumente: [{ id: 'a', driveFileId: 'dr-a' }] });
+  p('keine Belegliste noetig', gefragt, 0);
+  await BD.wegraeumen({ drive: dr, dokumente: [{ id: 'a' }] });
+  p('ohne Kennung schon', gefragt, 1);
+}
+
+{
+  /* Ein gelöschtes Gerät ist gelöscht, auch wenn Drive klemmt. */
+  const dr = driveAttrappe([{ driveId: 'dr-a', beleg: 'a' }]);
+  dr.belegEntfernen = () => Promise.reject(new Error('Drive mault'));
+  const e = await BD.wegraeumen({ drive: dr,
+    dokumente: [{ id: 'a', driveFileId: 'dr-a' }] });
+  p('der Fehler wird gemeldet', /mault/.test(e.fehler.join('|')), true);
+  p('und nichts als entfernt gezaehlt', e.entfernt, 0);
+}
+
+{
+  const e = await BD.wegraeumen({});
+  p('ohne alles: kein Absturz', e.entfernt, 0);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
 })();
