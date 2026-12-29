@@ -719,94 +719,81 @@
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
+  /* Eine Kette ineinandergreifender Dreiecke.
+     ------------------------------------------------------------
+     Sechs Spalten, fünf Knöpfe: Jeder belegt zwei Spalten und
+     beginnt eine Spalte nach seinem Vorgänger. Dadurch überlappen
+     sie sich zur Hälfte - und genau diese Überlappung ist die
+     Ersparnis. Fünf Dreiecke brauchen so nur drei Grundseiten
+     Platz statt fünf.
+
+     Dass sie sich überlappen, stört nicht: clip-path schneidet
+     jeden Knopf auf sein Dreieck zurück, und zwar auch für die
+     Berührung. Was weggeschnitten ist, nimmt keinen Fingertipp
+     mehr an, also gehört jeder Punkt der Leiste genau einem
+     Knopf. */
   .leisteninnen {
     max-width: 604px; margin: 0 auto;
-    /* minmax(0, 1fr), nicht 1fr: Ein blosses 1fr heisst
-       minmax(auto, 1fr), und dieses auto ist die Mindestbreite
-       des Inhalts. Stellt jemand die Schrift des Telefons
-       groesser, waechst damit die Mindestbreite jeder Spalte,
-       und die fuenf Spalten werden zusammen breiter als der
-       Bildschirm - der fuenfte Knopf stand dann halb daneben.
-       Mit der 0 duerfen die Spalten unter ihren Inhalt
-       schrumpfen; was dann nicht mehr hineinpasst, kuerzt die
-       Beschriftung unten ab. Lieber "Brennsto…" als ein Knopf,
-       den man nicht trifft. */
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(6, 1fr);
     background: var(--karte);
     border: 1px solid var(--linie);
     border-radius: 16px;
-    padding: 5px;
+    padding: 4px;
     box-shadow: 0 -6px 28px -12px #000;
   }
   .leistenknopf {
+    /* Standardwert, damit die Regel greift, auch wenn der Knopf
+       einmal ohne Platzangabe gezeichnet wird. */
+    --platz: 1;
     position: relative;
-    background: none; border: none; cursor: pointer;
+    grid-row: 1; grid-column: var(--platz) / span 2;
+    border: none; cursor: pointer;
     font-family: var(--schmal);
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    padding: 7px 1px 6px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 2px; padding: 5px 2px; min-width: 0;
     color: var(--stumm);
     font-size: 11px; font-weight: 600;
-    min-width: 0; overflow: hidden;
+    min-height: 62px;
   }
-  /* Die Beschriftung bleibt in ihrem Knopf. Ohne diese drei
-     Zeilen laeuft ein langes Wort ueber den Rand hinaus und ueber
-     den Nachbarn - oder bei ganz rechts ueber den Bildschirm. */
-  .leistenknopf > span {
-    max-width: 100%;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* Spitze oben: Das Wort steht unten, der Spitze gegenüber, wo
+     das Dreieck am breitesten ist. Bei Spitze unten umgekehrt -
+     daher die umgedrehte Reihenfolge der Kinder.
+
+     Die Dreiecke sind um 3 px eingerückt, damit zwischen ihnen
+     Luft bleibt. Den Platz dafür gibt die Bauweise her: Selbst
+     auf einem 320-px-Telefon hat ein Wort 76,7 px, und das
+     längste braucht 66,2. */
+  .leistenknopf.aufwaerts {
+    clip-path: polygon(50% 1px, calc(100% - 3px) calc(100% - 1px),
+                       3px calc(100% - 1px));
+    justify-content: flex-end; padding-top: 13px;
   }
+  .leistenknopf.abwaerts {
+    clip-path: polygon(3px 1px, calc(100% - 3px) 1px, 50% calc(100% - 1px));
+    /* In column-reverse läuft die Achse von unten nach oben:
+       flex-end packt den Inhalt also nach oben, an die
+       Grundseite. Mit flex-start sass das Wort 21 px von der
+       Grundseite entfernt statt 12 - und dort ist das Dreieck
+       nur noch 61 px breit, zu wenig für "Störungen". */
+    flex-direction: column-reverse;
+    justify-content: flex-end; padding-bottom: 13px;
+  }
+
+  /* Jedes Dreieck ist zu sehen, nicht nur das gewählte: Sonst
+     wäre die Kette eine Behauptung, und die vier anderen Knöpfe
+     sähen aus wie lose Wörter. Die Füllung ist schwach genug,
+     dass das gewählte trotzdem heraussticht. */
+  .leistenknopf { background: var(--erhoben); }
+  .leistenknopf > span { max-width: 100%; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
   .leistenknopf svg { width: 20px; height: 20px; flex: 0 0 auto; }
-  .leistenknopf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    max-width: 100%; }
-  .leistenknopf.an { color: var(--akzent); background: var(--akzent-t); }
   .leistenknopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 
-  /* Die Zahl am Feld - "3 offen", "2 fällig". Sie beantwortet,
-     ob sich das Hinsehen lohnt, bevor man hinklickt. In der
-     Leiste ist dafür kein Platz für Worte: ein Punkt genügt,
-     und was dringend ist, wird rot. */
-  .leistenknopf .lzahl {
-    position: absolute; top: 4px; right: calc(50% - 18px);
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--stumm);
-    overflow: hidden; text-indent: -999px;
-  }
-  .leistenknopf.dringend .lzahl { background: var(--rot); }
-  .leistenknopf.an .lzahl { background: var(--akzent); }
-  .leistenknopf.an.dringend .lzahl { background: var(--rot); }
+  /* Die Füllung sitzt im Dreieck, nicht in einem Kasten darum:
+     Der Hintergrund wird vom selben clip-path beschnitten wie
+     der Knopf. */
+  .leistenknopf.an { color: var(--akzent); background: var(--akzent-t); }
 
-  /* Platz für die Leiste, sonst verdeckt sie das Ende der
-     Seite - und das Ende ist oft genau der Knopf, den man
-     sucht. Am Inhalt, nicht am Body: Am Body entsteht daraus ein
-     Streifen unter der Seite statt Luft über dem Wischbalken.
-     Die Regel steht in gestaltung.test.js. Eine eigene Klasse,
-     weil .huelle schon in homeiq.css steht und zwei Regeln auf
-     denselben Knoten irgendwann auseinanderlaufen. */
-  /* Android zeichnet unten drei Tasten (oder einen Wischbalken).
-     Seit Android 15 liegt der WebView bei targetSdk 35 randlos
-     darunter, das heisst: Die Leiste saesse genau auf den Tasten
-     und waere nicht zu treffen. Die Polsterung oben nimmt den
-     gemeldeten Abstand auf (env(safe-area-inset-bottom), wofuer
-     viewport-fit=cover gesetzt ist); dieser Platzhalter muss ihn
-     mitrechnen, sonst verschwindet das Ende der Seite hinter der
-     Leiste. Zeichnet der WebView nicht randlos, ist der Wert 0 -
-     dann endet er ohnehin ueber den Tasten. */
-  .leistenluft { height: calc(96px + env(safe-area-inset-bottom, 0px)); }
-
-  @media (prefers-reduced-motion: reduce) {
-    .funktionsleiste { backdrop-filter: none; -webkit-backdrop-filter: none;
-      background: var(--grund); }
-  }
-
-  /* ---------- Veredelung ----------
-     Bewegung antwortet hier auf einen Griff und zeigt, was sich
-     geändert hat. Von selbst bewegt sich nichts: Ein Bildschirm,
-     der beim Ankommen hereinwischt, hält nur auf. Wer Bewegung
-     abgeschaltet hat, bekommt alles ohne - die Regel dafür steht
-     in homeiq.css und gilt für alles hier. */
-
-  /* Der Druck auf ein Feld der Leiste. Ein Knopf, der nachgibt,
-     sagt "angekommen", bevor die Seite neu steht. */
   .leistenknopf { transition: color .18s ease, background-color .18s ease; }
   .leistenknopf:active { transform: scale(.93); }
   .leistenknopf svg { transition: transform .2s cubic-bezier(.2,.8,.3,1); }

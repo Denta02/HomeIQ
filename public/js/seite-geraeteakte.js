@@ -4351,10 +4351,20 @@
     var da = teile.some(function (t) { return t.schl === offen; });
     var jetzt = da ? offen : (teile[0] && teile[0].schl);
 
-    var knoepfe = teile.map(function (t) {
-      return '<button type="button" class="leistenknopf' +
+    /* Abwechselnd Spitze oben und Spitze unten.
+       ----------------------------------------------------------
+       Fünf Dreiecke, die ineinandergreifen, belegen zusammen nur
+       drei Grundseiten statt fünf: Jedes sitzt in der Lücke
+       seiner Nachbarn. Das Wort steht auf der Grundseite, also
+       der Spitze gegenüber - dort ist das Dreieck am breitesten.
+       Gerechnet auf einem schmalen Telefon von 320 px: vorher
+       52,4 px je Wort, jetzt 76,7. "Brennstoff" braucht 66,2 und
+       passte vorher auf keinem Gerät unter 390 px. */
+    var knoepfe = teile.map(function (t, nr) {
+      return '<button type="button" class="leistenknopf ' +
+        (nr % 2 ? 'abwaerts' : 'aufwaerts') +
         (t.schl === jetzt ? ' an' : '') + (t.dringend ? ' dringend' : '') +
-        '" data-feld="' + esc(t.schl) + '"' +
+        '" style="--platz:' + (nr + 1) + '" data-feld="' + esc(t.schl) + '"' +
         (t.schl === jetzt ? ' aria-current="page"' : '') + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
           'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +

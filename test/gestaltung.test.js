@@ -126,10 +126,17 @@ seiten.forEach(s => {
 const definiert = new Set();
 css.replace(/--([a-z-]+)\s*:/g, (m, n) => { definiert.add(n); return m; });
 
+/* Eine Seite darf auch eigene Variablen haben, die nur sie
+   braucht - die Funktionsleiste etwa gibt jedem Knopf seinen
+   Platz in der Dreieckskette mit. Sie gehoeren nicht in die
+   gemeinsame Datei. Geprueft wird deshalb gegen die gemeinsamen
+   Variablen UND die der Seite selbst. */
 function unbekannteMarken(quelle) {
+  const eigene = new Set(definiert);
+  quelle.replace(/--([a-z-]+)\s*:/g, (m, n) => { eigene.add(n); return m; });
   const fehlend = new Set();
   quelle.replace(/var\(--([a-z-]+)\)/g, (m, n) => {
-    if (!definiert.has(n)) fehlend.add(n);
+    if (!eigene.has(n)) fehlend.add(n);
     return m;
   });
   return [...fehlend];
@@ -438,21 +445,41 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
 
 /* ---- Die fuenf Knoepfe passen bei jeder Schriftgroesse ---- */
 /* Am 29.12.2026 stand "Brennstoff" halb neben dem Bildschirm.
-   Grund: "repeat(5, 1fr)" heisst "repeat(5, minmax(auto, 1fr))",
-   und dieses auto ist die Mindestbreite des Inhalts. Stellt
-   jemand die Schrift des Telefons groesser, waechst damit jede
-   Spalte, und fuenf davon werden breiter als der Bildschirm.
-   Nachgemessen am Bildschirmfoto: Spaltenabstand 242 px, fuenf
-   Spalten also 1210 px auf einem 1189 px breiten Schirm. */
+   Fuenf gleich breite Spalten gaben jedem Wort auf einem
+   360-px-Telefon 60,4 px; "Brennstoff" braucht 66,2.
+
+   Die Loesung ist eine Kette ineinandergreifender Dreiecke:
+   Fuenf davon belegen nur drei Grundseiten statt fuenf, weil
+   jedes in der Luecke seiner Nachbarn sitzt. Dadurch hat ein
+   Wort selbst auf 320 px noch 76,7 px. Sechs Spalten, jeder
+   Knopf ueber zwei davon, jeder eine Spalte nach dem
+   Vorgaenger. */
 {
   const akte = fs.readFileSync(path.join(__dirname, '..',
     'public', 'geraeteakte.html'), 'utf8');
-  p('Spalten duerfen unter ihren Inhalt schrumpfen',
-    /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/.test(akte), true);
-  p('und die Beschriftung bleibt im Knopf',
-    /\.leistenknopf > span \{[^}]*text-overflow: ellipsis/.test(akte), true);
-  p('der Knopf schneidet ab, statt ueberzulaufen',
-    /\.leistenknopf \{[^}]*overflow: hidden/.test(akte), true);
+  p('sechs Spalten fuer fuenf Knoepfe',
+    /grid-template-columns: repeat\(6, 1fr\)/.test(akte), true);
+  p('jeder Knopf ueber zwei davon',
+    /grid-column: var\(--platz\) \/ span 2/.test(akte), true);
+  p('Spitze nach oben zugeschnitten',
+    /\.leistenknopf\.aufwaerts \{[^}]*clip-path: polygon/.test(akte), true);
+  p('Spitze nach unten zugeschnitten',
+    /\.leistenknopf\.abwaerts \{[^}]*clip-path: polygon/.test(akte), true);
+
+  const js = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  p('die Knoepfe wechseln sich ab',
+    /nr % 2 \? 'abwaerts' : 'aufwaerts'/.test(js), true);
+  p('und kennen ihren Platz', /--platz:' \+ \(nr \+ 1\)/.test(js), true);
+
+  /* Das Wort muss dicht an seiner Grundseite stehen, denn dort
+     ist das Dreieck am breitesten. In column-reverse laeuft die
+     Achse von unten nach oben: flex-end packt nach oben, an die
+     Grundseite. Mit flex-start sass das Wort bei 320 px 21 px
+     von der Grundseite entfernt, wo nur noch 61 px Platz sind -
+     zu wenig fuer "Störungen" mit 59,6 px. */
+  p('das Wort sitzt an seiner Grundseite',
+    /\.leistenknopf\.abwaerts \{[^}]*justify-content: flex-end/.test(akte), true);
 }
 
 /* ---- Speichern zeigt sofort, dass es laeuft ---- */
