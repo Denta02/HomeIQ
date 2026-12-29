@@ -183,16 +183,38 @@ const warte = () => new Promise(r => setTimeout(r, 40));
   /* Dokumente mit Datei lassen sich öffnen und löschen */
   {
     const u = bau(o => {
-      o.geraete[0].dokumente.push({ id: 'dok_pdf', titel: 'Anleitung', typ: 'handbuch',
+      /* Kein Handbuch: Das erscheint zusaetzlich in der
+         Handbuchzeile mit eigenem "öffnen", und dann misst der
+         Test zwei Dinge auf einmal. */
+      o.geraete[0].dokumente.push({ id: 'dok_pdf', titel: 'Anleitung', typ: 'kaufbeleg',
         dateiname: 'x.pdf', mime: 'application/pdf', erstellt: '2026-08-20', ocrText: '' });
     });
     await warte();
-    p('Datei öffnen angeboten', /data-beleg-oeffnen="dok_pdf"/.test(u.html()), true);
-    p('Löschen angeboten', /data-loeschen-frage="beleg"/.test(u.html()), true);
+    /* Geschlossen zeigt die Zeile keine Handlungen: "öffnen" und
+       "löschen" standen vorher an jeder Zeile, bei vier
+       Dokumenten also achtmal. Jetzt zeigt sie nur die Zeile,
+       die angetippt wurde. */
+    p('zu: nichts zu tun angeboten',
+      /data-beleg-oeffnen="dok_pdf"/.test(u.html()), false);
+    p('aber die Zeile ist ein Griff',
+      /data-dok-auf="dok_pdf"/.test(u.html()), true);
+
+    u.klick('data-dok-auf', 'dok_pdf');
+    await warte();
+    p('offen: Datei öffnen angeboten',
+      /data-beleg-oeffnen="dok_pdf"/.test(u.html()), true);
+    p('offen: Löschen angeboten',
+      /data-loeschen-frage="beleg"/.test(u.html()), true);
 
     u.klick('data-loeschen-frage', 'beleg', { 'data-id': 'dok_pdf' });
     await warte();
     p('erst Rückfrage', /data-loeschen-ja/.test(u.html()), true);
+
+    /* Noch einmal auf den Griff schliesst wieder. */
+    u.klick('data-dok-auf', 'dok_pdf');
+    await warte();
+    p('zugetippt ist wieder zu',
+      /data-beleg-oeffnen="dok_pdf"/.test(u.html()), false);
   }
 
   /* Eine Serie: vier Aufnahmen eines Handbuchs als ein Eintrag.
