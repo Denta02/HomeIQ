@@ -436,6 +436,25 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('Leiste und Inhalt haben denselben Seitenrand', leiste, huelle);
 }
 
+/* ---- Die fuenf Knoepfe passen bei jeder Schriftgroesse ---- */
+/* Am 29.12.2026 stand "Brennstoff" halb neben dem Bildschirm.
+   Grund: "repeat(5, 1fr)" heisst "repeat(5, minmax(auto, 1fr))",
+   und dieses auto ist die Mindestbreite des Inhalts. Stellt
+   jemand die Schrift des Telefons groesser, waechst damit jede
+   Spalte, und fuenf davon werden breiter als der Bildschirm.
+   Nachgemessen am Bildschirmfoto: Spaltenabstand 242 px, fuenf
+   Spalten also 1210 px auf einem 1189 px breiten Schirm. */
+{
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  p('Spalten duerfen unter ihren Inhalt schrumpfen',
+    /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/.test(akte), true);
+  p('und die Beschriftung bleibt im Knopf',
+    /\.leistenknopf > span \{[^}]*text-overflow: ellipsis/.test(akte), true);
+  p('der Knopf schneidet ab, statt ueberzulaufen',
+    /\.leistenknopf \{[^}]*overflow: hidden/.test(akte), true);
+}
+
 /* ---- Speichern zeigt sofort, dass es laeuft ---- */
 /* Ein Geraet mit drei Aufnahmen braucht spuerbar Zeit: Jedes Bild
    wird erst verkleinert und dann einzeln hochgeladen. Vorher
