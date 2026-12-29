@@ -3030,22 +3030,46 @@
       '</div>';
   }
 
+  /**
+   * Eine Zeile in der Dokumentenliste.
+   *
+   * Vorher brauchte ein Dokument fünf Zeilen: eine farbige
+   * Plakette, der Titel, ein grünes Datum, drei Zeilen
+   * Maschinentext aus der Texterkennung und darunter zwei
+   * Knöpfe. Bei vier Dokumenten standen vier verschiedene
+   * Plakettenfarben untereinander, und nichts davon half beim
+   * Suchen.
+   *
+   * Jetzt zwei Zeilen: oben Titel und Datum, darunter leise die
+   * Art, die Datei und die beiden Knöpfe. Die Farbe ist weg -
+   * die Art steht als Wort da, und das liest sich schneller als
+   * ein Farbcode, den man erst lernen muss.
+   *
+   * Der erkannte Text ist nicht mehr zu sehen. Er bleibt
+   * gespeichert und durchsuchbar; hingeschrieben war er nur
+   * Lärm, weil ihn niemand liest - "Dell XPS 15 9530
+   * Seriennummer CN0X7K…" beantwortet keine Frage.
+   */
   function dokumentZeile(d) {
     var hatDatei = !!(d.dateiname || d.mime);
-    return '<li><span><span class="marke ' + esc(d.typ) + '">' +
-           esc(TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ)) + '</span>' +
-           '<span class="titel">' + esc(d.titel) +
-           (d.seite ? ' <span class="zusatz">Seite ' + d.seite + '</span>' : '') + '</span><br>' +
-           '<span class="zusatz">' +
-             (d.ocrText ? esc(d.ocrText.slice(0, 70)) + '…' : esc(d.dateiname || 'keine Datei')) +
-           '</span>' +
-           '<span class="zeilenknoepfe">' +
-             (hatDatei
-               ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
-               : '') +
-             loeschKnoepfe('beleg', d.id) +
-           '</span></span>' +
-           '<span class="wert">' + deDatum(d.erstellt) + '</span></li>';
+    var art = TYPTEXT[d.typ] || DOKUMENTTEXT(d.typ);
+    return '<li class="dokzeile">' +
+      '<span class="dokkopf">' +
+        '<span class="doktitel">' + esc(d.titel) +
+          (d.seite ? ' <span class="dokzart">Seite ' + d.seite + '</span>' : '') +
+        '</span>' +
+        '<span class="dokdatum">' + deDatum(d.erstellt) + '</span>' +
+      '</span>' +
+      '<span class="dokfuss">' +
+        '<span class="dokzart">' + esc(art) +
+          (d.dateiname ? ' · ' + esc(d.dateiname) : '') + '</span>' +
+        '<span class="zeilenknoepfe">' +
+          (hatDatei
+            ? '<button type="button" class="knopf zart" data-beleg-oeffnen="' + esc(d.id) + '">öffnen</button> '
+            : '') +
+          loeschKnoepfe('beleg', d.id) +
+        '</span>' +
+      '</span></li>';
   }
 
   /**
@@ -3061,11 +3085,13 @@
   function serienZeile(serieId, seiten) {
     var erste = seiten[0];
     var offen = serienOffen[serieId];
-    return '<li class="serie"><span>' +
-      '<span class="marke ' + esc(erste.typ) + '">' +
-        esc(TYPTEXT[erste.typ] || DOKUMENTTEXT(erste.typ)) + '</span>' +
-      '<span class="titel">' + esc(erste.titel) + '</span><br>' +
-      '<span class="zusatz">' + seiten.length + ' Seiten</span>' +
+    return '<li class="serie dokzeile"><span class="dokkopf">' +
+      '<span class="doktitel">' + esc(erste.titel) + '</span>' +
+      '<span class="dokdatum">' + deDatum(erste.erstellt) + '</span>' +
+      '</span><span class="dokfuss">' +
+      '<span class="dokzart">' +
+        esc(TYPTEXT[erste.typ] || DOKUMENTTEXT(erste.typ)) +
+        ' · ' + seiten.length + ' Seiten</span>' +
       '<span class="zeilenknoepfe">' +
         '<button type="button" class="knopf zart" data-serie-auf="' + esc(serieId) + '">' +
           (offen ? 'zuklappen' : 'Seiten zeigen') + '</button> ' +
@@ -3080,7 +3106,7 @@
               loeschKnoepfe('beleg', s.id) + '</li>';
           }).join('') + '</ul>'
         : '') +
-      '</span><span class="wert">' + deDatum(erste.erstellt) + '</span></li>';
+      '</span></li>';
   }
 
   /* Ohne Suchfeld ohne Filter: Das Feld stand ganz oben, filterte
@@ -4216,7 +4242,11 @@
     /* Das Formular muss dort erscheinen, wo es angefordert wurde.
        Vorher wurde nur der Zustand gesetzt und nirgends gezeichnet –
        der Knopf tat scheinbar nichts. */
-    return teile.join(' · ') +
+    /* Leere Teile vorher heraus: direkt() und handbuchSuche()
+       geben je nach Lage eine leere Zeichenkette zurück, und das
+       Verketten machte daraus sichtbare Trenner - in der Zeile
+       stand "· ·" ohne etwas dazwischen. */
+    return teile.filter(function (t) { return String(t).trim() !== ''; }).join(' · ') +
       (belegFormular === 'handbuch' ? belegFormularHtml('handbuch') : '');
   }
 

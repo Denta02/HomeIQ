@@ -1080,6 +1080,51 @@
   .folgen li.hinweis { border-left-color: var(--linie); color: var(--tinte-leise); }
 
 
+  /* Eine Dokumentzeile: oben Titel und Datum, darunter leise
+     Art, Datei und die zwei Knöpfe.
+     ------------------------------------------------------------
+     Vorher brauchte ein Dokument fünf Zeilen - farbige Plakette,
+     Titel, grünes Datum, drei Zeilen erkannter Text, darunter
+     zwei Knöpfe. Bei vier Dokumenten standen vier verschiedene
+     Plakettenfarben untereinander, und keine davon half beim
+     Suchen. Jetzt trägt nur der Titel Gewicht; alles andere
+     tritt zurück. */
+  /* ".liste li" ist spezifischer als ".dokzeile" und setzt
+     display:flex - deshalb hier mit demselben Gewicht. */
+  .liste li.dokzeile { display: block; }
+  .dokkopf {
+    display: flex; align-items: baseline; gap: 10px;
+    justify-content: space-between;
+  }
+  .doktitel { color: var(--text); font-weight: 600; min-width: 0; }
+  /* Das Datum stand in Grün und fett, so laut wie der Titel.
+     Es beantwortet aber die zweite Frage, nicht die erste. */
+  .dokdatum {
+    flex: 0 0 auto;
+    font-family: var(--schmal); font-size: 12px; color: var(--stumm);
+  }
+  .dokfuss {
+    display: flex; align-items: baseline; gap: 10px;
+    justify-content: space-between; margin-top: 3px;
+  }
+  .dokzart {
+    font-family: var(--schmal); font-size: 12px; color: var(--stumm);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    min-width: 0;
+  }
+  /* "löschen" war nach dem Aufräumen das Lauteste in der Zeile:
+     ein gerahmter Kasten neben leisem Grau. Es ist aber die
+     seltenste Handlung von allen. Jetzt so leise wie die Angaben
+     daneben - und erst beim Antippen wird es ernst, denn dann
+     kommt die Rückfrage. */
+  .dokfuss .zeilenknoepfe { flex: 0 0 auto; margin-top: 0; }
+  .dokfuss .zeilenknoepfe .knopf {
+    background: none; border: none; padding: 0 2px;
+    font-size: 12px; color: var(--stumm);
+    text-decoration: underline; text-underline-offset: 2px;
+  }
+  .dokfuss .zeilenknoepfe .knopf:hover { color: var(--text); }
+
   .zeilenknoepfe { display: block; margin-top: 6px; }
   .zeilenknoepfe .knopf { margin-right: 4px; }
   .loeschfrage {
