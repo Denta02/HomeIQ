@@ -156,10 +156,21 @@
   }
   .rueckstand span { flex: 1; min-width: 12ch; }
 
+  /* Der Kopf sah aus wie eine Überschrift, nicht wie etwas zum
+     Antippen - also hat niemand ihn angetippt. Jetzt ein Rahmen,
+     eine Fläche und ein Pfeil: Das liest sich als Schalter, auch
+     ohne dass jemand erklärt, dass man klicken kann. */
   details.anstehend > summary {
     display: flex; align-items: center; gap: 10px;
-    margin: 0 2px 12px; padding: 6px 0;
+    margin: 0 2px 12px; padding: 9px 12px;
     cursor: pointer; list-style: none;
+    background: var(--karte);
+    border: 1px solid var(--linie);
+    border-radius: 9px;
+  }
+  details.anstehend > summary:hover { background: var(--erhoben); }
+  details.anstehend > summary:focus-visible {
+    outline: 2px solid var(--akzent); outline-offset: 2px;
   }
   details.anstehend > summary::-webkit-details-marker { display: none; }
   details.anstehend .atitel {
@@ -173,9 +184,12 @@
   }
   /* Der Pfeil dreht sich beim Aufklappen. Ohne ihn sieht der Kopf
      aus wie eine gewöhnliche Überschrift, und niemand tippt
-     darauf. */
+     darauf - den Rahmen darum gab es am 29.12.2026 aus genau
+     diesem Grund dazu. Der Pfeil steht rechts außen, wo man ihn
+     bei einem Aufklapper sucht; vorher klebte er an der Zahl. */
   details.anstehend > summary::after {
     content: "▾"; color: var(--stumm); font-size: 12px;
+    margin-left: auto; flex: 0 0 auto;
     transition: transform 150ms ease;
   }
   details.anstehend[open] > summary::after { transform: rotate(180deg); }

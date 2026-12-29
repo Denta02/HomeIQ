@@ -422,5 +422,29 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /connect-src[^;]*homeiq-258276716536\.europe-west1\.run\.app/.test(inhalt), true);
 });
 
+/* ---- Der Weg aus dem Betrachter liegt links ---- */
+/* Rechts aussen war "Schliessen" auf dem Telefon angeschnitten:
+   Ist die Seite hineingezoomt, wird die Leiste fuer die breitere
+   Layoutflaeche gebaut, und was rechts klebt, liegt neben dem
+   Bildschirm. Links beginnt die Leiste immer sichtbar.
+   Der Betrachter wird von Hand in den Baum gehaengt und von
+   keinem Klicktest erreicht, darum prueft diese Regel die
+   Reihenfolge im Quelltext. */
+{
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  const i = akte.indexOf('betrachterkopf');
+  const stueck = akte.slice(i, i + 700);
+  const knopf = stueck.indexOf('data-schau-zu');
+  const titel = stueck.indexOf('betrachtertitel');
+  p('Betrachter: Schliessen steht vor dem Dateinamen',
+    knopf > -1 && titel > -1 && knopf < titel, true);
+
+  const seite = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  p('und der Knopf gibt seine Breite nicht her',
+    /\.betrachterkopf \.knopf \{ flex: 0 0 auto; \}/.test(seite), true);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

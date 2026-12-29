@@ -156,6 +156,9 @@ function pruefeHtml(name, html) {
     /* Auch das Formular: dort stehen die Werte in Attributen. */
     const a = bau('geraeteakte.html', '?neu=1');
     await new Promise(r => setTimeout(r, 250));
+    /* Im Assistenten steht Fenster 1 offen; die Felder der
+       anderen prueft derselbe Durchlauf beim Blaettern nicht -
+       dafuer gibt es klick.test.js. */
     const html = a.mach('huelle').innerHTML;
     p('Formular: wirklich gezeichnet', /Start fehlgeschlagen/.test(html), false);
     p('Formular: Nutzlast nicht roh enthalten', html.indexOf(GIFT), -1);

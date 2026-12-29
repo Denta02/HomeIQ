@@ -157,6 +157,24 @@ const p=(n,i,s)=>{if(JSON.stringify(i)===JSON.stringify(s))ok++;
   const lang = c.mach('huelle').innerHTML;
 
   p('Suchfeld bei langer Liste', /id="geraetSuche"/.test(lang), true);
+
+  /* Nach Namen sortiert.
+     --------------------------------------------------------
+     Vorher standen die Geraete in der Reihenfolge, in der sie
+     angelegt wurden. Die kennt nur, wer dabei war; wer ein
+     Geraet sucht, geht nach dem Namen. Die Namen oben sind
+     absichtlich durcheinander eingetragen - sonst wuerde der
+     Test auch ohne Sortierung gruen. */
+  {
+    const namen = [];
+    const re = /<span class="name">([^<]+)</g;
+    let m;
+    while ((m = re.exec(lang))) namen.push(m[1].trim());
+    const sortiert = namen.slice().sort((a, b) =>
+      a.localeCompare(b, 'de', { numeric: true, sensitivity: 'base' }));
+    p('Geraeteliste steht alphabetisch', namen.join('|'), sortiert.join('|'));
+    p('und enthaelt ueberhaupt Geraete', namen.length > 4, true);
+  }
   p('Suchfeld ist ein Suchfeld', /type="search"/.test(lang), true);
   p('Suchfeld links vom Plus',
     lang.indexOf('id="geraetSuche"') < lang.indexOf('class="plus"'), true);
