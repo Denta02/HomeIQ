@@ -728,6 +728,24 @@
   /* 18 px Seitenrand wie .huelle. Vorher waren es 12, und die
      Leiste stand damit beidseitig 6 px weiter aussen als jede
      Karte darueber - sie sah breiter aus, weil sie es war. */
+  /* Der Platz unter dem Inhalt.
+     ------------------------------------------------------------
+     Er muss so hoch sein wie die Leiste, sonst liegt der letzte
+     Satz der Seite dahinter. Die Zahl hier ist nur der Anfangswert
+     fürs erste Zeichnen; danach trägt leistenhoeheMerken() die
+     gemessene Höhe ein. Eine Zahl, die jemand bei jeder Änderung
+     nachziehen muss, ist eine Zahl, die irgendwann falsch ist -
+     am 29.12.2026 stand sie auf 56 px, während die Leiste 88 px
+     hoch war, und die letzte Zeile der Fussnote verschwand. */
+  :root {
+    --leistenhoehe: 88px;
+    /* Zwölf Pixel Luft, damit der letzte Satz die Leiste nicht
+       berührt. Der Platz kommt aus einer Quelle: dem Polster der
+       Hülle. Ein zweites Element daneben müsste mitgepflegt
+       werden und wäre irgendwann uneins mit dem ersten. */
+    --inhaltsluft: calc(var(--leistenhoehe) + 12px);
+  }
+
   .funktionsleiste {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 300;
     padding: 8px 18px calc(8px + env(safe-area-inset-bottom, 0px));

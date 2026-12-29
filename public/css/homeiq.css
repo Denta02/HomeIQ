@@ -103,7 +103,10 @@ a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
 .huelle {
   max-width: 640px; margin: 0 auto;
   padding: 0 18px;
-  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  /* Der Platz unter dem Inhalt. Wo eine Leiste darüber liegt,
+     setzt die Seite --inhaltsluft auf deren gemessene Höhe; ohne
+     Leiste bleibt es beim Wert hier. */
+  padding-bottom: var(--inhaltsluft, calc(56px + env(safe-area-inset-bottom, 0px)));
 }
 
 /* ---------- Marke: Zeichen und Wort ---------- */

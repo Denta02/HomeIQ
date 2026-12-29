@@ -538,6 +538,32 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /\.plushinweis \{|\.knopf\.rund \{/.test(akte), false);
 }
 
+/* ---- Unter der Leiste bleibt genau so viel Platz, wie sie braucht ---- */
+/* Bis zum 29.12.2026 stand dafuer eine feste Zahl: 56 px. Dann
+   wurde die Leiste zur Dreieckskette und 88 px hoch, die Zahl
+   blieb stehen, und die letzte Zeile der Fussnote lag dahinter.
+   Eine Zahl, die jemand bei jeder Aenderung nachziehen muss, ist
+   eine Zahl, die irgendwann falsch ist. */
+{
+  const basis = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'css', 'homeiq.css'), 'utf8');
+  p('das Polster kommt aus einer Variablen',
+    /padding-bottom: var\(--inhaltsluft/.test(basis), true);
+  p('mit Rueckfallwert fuer Seiten ohne Leiste',
+    /var\(--inhaltsluft, calc\(/.test(basis), true);
+
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  p('die Akte leitet sie aus der Leistenhoehe ab',
+    /--inhaltsluft: calc\(var\(--leistenhoehe\)/.test(akte), true);
+
+  const js = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'js', 'seite-geraeteakte.js'), 'utf8');
+  p('und die Hoehe wird gemessen, nicht geraten',
+    /function leistenhoeheMerken\(\)/.test(js), true);
+  p('bei jedem Zeichnen', /leistenhoeheMerken\(\);/.test(js), true);
+}
+
 /* ---- Verstecktes bleibt versteckt ---- */
 /* Am 29.12.2026 war ".versteckt" wirkungslos, sobald das Feld in
    einem Abschnitt stand: ".feld input" ist spezifischer und setzt
