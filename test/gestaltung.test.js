@@ -538,6 +538,27 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /\.plushinweis \{|\.knopf\.rund \{/.test(akte), false);
 }
 
+/* ---- Verstecktes bleibt versteckt ---- */
+/* Am 29.12.2026 war ".versteckt" wirkungslos, sobald das Feld in
+   einem Abschnitt stand: ".feld input" ist spezifischer und setzt
+   width: 100%. Die versteckten Dateifelder waren so breit wie die
+   Seite und standen 54 px ueber den rechten Rand hinaus - die
+   ganze Seite liess sich seitlich schieben, und jede feste Leiste
+   richtete sich nach dieser zu breiten Flaeche statt nach dem
+   Bildschirm. Nachgemessen: Feld im Abschnitt 500 px statt 1 px,
+   Scrollbreite 554 bei 500 px Sicht. */
+{
+  const akte = fs.readFileSync(path.join(__dirname, '..',
+    'public', 'geraeteakte.html'), 'utf8');
+  const regel = (akte.match(/\.versteckt \{[^}]*\}/) || [''])[0];
+  p('es gibt die Regel', regel !== '', true);
+  ['position', 'width', 'height', 'max-width'].forEach(function (eig) {
+    p(eig + ' ist unueberschreibbar',
+      new RegExp(eig + ':[^;]*!important').test(regel), true);
+  });
+  p('und sie bleibt bei 1px', /width: 1px !important/.test(regel), true);
+}
+
 /* ---- Handlungen zeigt nur die angetippte Zeile ---- */
 /* "öffnen" und "löschen" standen an jeder Zeile - bei vier
    Dokumenten achtmal, obwohl Löschen die seltenste Handlung von
