@@ -195,11 +195,36 @@ function eigenerUrsprung(anfrage) {
   return ohneSchema.toLowerCase() === String(host).toLowerCase();
 }
 
-/** Absenderkennung: hinter einem Proxy steht die echte Adresse vorn. */
+/**
+ * Absenderkennung - die echte Adresse steht hinten.
+ *
+ * Hier stand der *erste* Eintrag aus x-forwarded-for, und das war
+ * falsch herum. Der Kopf ist eine Kette: Jeder Vermittler hängt
+ * hinten an, wen er gesehen hat. Schickt der Anrufer selbst schon
+ * einen solchen Kopf mit, bleibt dessen Inhalt vorn stehen -
+ * Cloud Run hängt die tatsächliche Adresse nur dahinter. Vorn
+ * steht also genau das, was sich frei erfinden lässt.
+ *
+ * Damit hatte jede Anfrage eine neue Kennung, sobald jemand den
+ * Kopf mitschickte, und die Sperre "sechs pro Minute" war keine.
+ * Das Tageslimit zählt global und hat gehalten - aber es war
+ * dann in Minuten leer statt in Stunden.
+ *
+ * VehicleIQ nimmt an derselben Stelle den letzten Eintrag. Beide
+ * Dienste laufen auf Cloud Run, also gilt hier dasselbe.
+ *
+ * Ohne Vermittler (lokal) gibt es den Kopf nicht, dann zählt die
+ * Adresse der Verbindung.
+ */
 function absenderVon(anfrage) {
   var kopf = (anfrage && anfrage.headers) || {};
   var weiter = kopf['x-forwarded-for'];
-  if (weiter) return String(weiter).split(',')[0].trim();
+  if (weiter) {
+    var kette = String(weiter).split(',')
+      .map(function (t) { return t.trim(); })
+      .filter(Boolean);
+    if (kette.length) return kette[kette.length - 1];
+  }
   return (anfrage && anfrage.socket && anfrage.socket.remoteAddress) || 'unbekannt';
 }
 
