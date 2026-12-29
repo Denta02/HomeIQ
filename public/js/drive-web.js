@@ -565,6 +565,24 @@ function erzeugeDriveWeb(optionen) {
       });
   }
 
+  /**
+   * Nur den Namen ändern, sonst nichts.
+   *
+   * Die Datei bleibt dieselbe - gleiche Kennung, gleicher Inhalt,
+   * gleiche Zuordnung. Wer schon einen Verweis darauf hat,
+   * behält ihn. Deshalb ein PATCH auf das Feld `name` und nicht
+   * etwa neu hochladen.
+   */
+  function belegUmbenennen(driveId, name) {
+    if (!driveId || !name) return Promise.resolve(false);
+    return driveHole('https://www.googleapis.com/drive/v3/files/' + driveId +
+      '?fields=id', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: String(name) })
+      }).then(function () { return true; });
+  }
+
   function belegHolen(driveId) {
     return driveHole('https://www.googleapis.com/drive/v3/files/' + driveId + '?alt=media')
       .then(function (a) { return a.blob ? a.blob() : a.text(); });
@@ -768,6 +786,7 @@ function erzeugeDriveWeb(optionen) {
     belegListe: belegListe,
     belegSuchen: belegSuchen,
     belegSichern: belegSichern,
+    belegUmbenennen: belegUmbenennen,
     belegHolen: belegHolen,
     belegEntfernen: belegEntfernen,
     alleEntfernen: alleEntfernen,

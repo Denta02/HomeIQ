@@ -38,7 +38,7 @@ var MAX_FAKTOR = 8;
    Schönheitsfehler, sondern ein Fehler: Alle Seitenskripte laufen
    im selben Gültigkeitsbereich, die zweite überschriebe die
    erste. test/umgebung.test.js wacht darüber. */
-var ZuschnittRechnung = (typeof module !== 'undefined' && module.exports)
+var ZuschnittRechnung = (typeof require === 'function')
   ? require('./zuschnitt.js')
   : (typeof window !== 'undefined' ? window.Zuschnitt : null);
 

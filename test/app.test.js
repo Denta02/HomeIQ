@@ -18,7 +18,7 @@ function fenster(lager) {
     setTimeout, clearTimeout, document: { addEventListener(){} }
   };
   ['fristen','hersteller','selbsthilfe','intervalle','brennstoff','objekt',
-   'speicher','sync','drive','drive-web','belege','belege-drive','erinnerungen','app',
+   'speicher','sync','drive','drive-web','belege','belegname','belege-drive','erinnerungen','app',
    'i18n','menue','belegleser','typenschild'].forEach(m => {
     new Function('window','module','document',
       fs.readFileSync(P+'js/'+m+'.js','utf8'))(win, {exports:{}}, win.document);
