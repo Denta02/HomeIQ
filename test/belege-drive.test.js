@@ -305,6 +305,58 @@ function standMit(dokumente) {
   p('nichts anzufordern', r.grund, 'nichtsAnzufordern');
 }
 
+/* ---------- Die Kennung heilen ----------
+   Am 26.12.2026 gingen zehn Fotos nach Drive und die Kennungen
+   dazu unterwegs verloren. Danach war der Fall "liegt hier und
+   liegt dort" erreicht - und der hatte keinen Zweig. Also blieb
+   driveFileId fuer immer leer, obwohl die Datei oben lag, und das
+   zweite Geraet fand sie nicht. */
+{
+  const dok = { id: 'a', driveFileId: null };
+  const p1 = BD.plan([dok], ['a'], [{ driveId: 'dr-a', beleg: 'a' }]);
+  p('nichts hochzuladen', p1.hoch.length, 0);
+  p('nichts herunterzuladen', p1.runter.length, 0);
+  p('aber zu merken', p1.merken.map(x => x.driveId), ['dr-a']);
+}
+
+{
+  /* Stimmt die Kennung schon, gibt es nichts zu tun - sonst
+     meldete jeder Abgleich eine Aenderung und schriebe den
+     ganzen Stand neu nach Drive. */
+  const dok = { id: 'a', driveFileId: 'dr-a' };
+  const p2 = BD.plan([dok], ['a'], [{ driveId: 'dr-a', beleg: 'a' }]);
+  p('nichts zu merken', p2.merken.length, 0);
+}
+
+{
+  /* Und im Ablauf: ohne eine einzige Uebertragung. */
+  const sp = speicher([{ id: 'a', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([{ driveId: 'dr-a', beleg: 'a' }]);
+  const stand = { objekte: [{ geraete: [{ dokumente: [{ id: 'a', driveFileId: null }] }] }] };
+
+  const r = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('nichts hochgeladen', r.hochgeladen, 0);
+  p('nichts geholt', r.geladen, 0);
+  p('nichts geloescht', dr._tat.weg.length, 0);
+  p('aber der Stand hat sich geaendert', r.standGeaendert, true);
+  p('und die Kennung steht drin', stand.objekte[0].geraete[0].dokumente[0].driveFileId, 'dr-a');
+}
+
+{
+  /* Die Kennungen kommen zusaetzlich als Liste zurueck.
+     Ein Abgleich mit zehn Dateien dauert eine halbe Minute; in
+     dieser Zeit kann der Datenabgleich den ganzen Stand
+     austauschen. Dann zeigen die Dokumente hier ins Leere, und
+     wer speichert, braucht die Kennungen ohne den Verweis. */
+  const sp = speicher([{ id: 'b', inhalt: 'bytes' }]);
+  const dr = driveAttrappe([]);
+  const stand = { objekte: [{ geraete: [{ dokumente: [{ id: 'b' }] }] }] };
+
+  const r = await BD.abgleichen({ belege: sp, drive: dr, stand: stand });
+  p('hochgeladen', r.hochgeladen, 1);
+  p('Kennung auch als Liste', r.kennungen, [{ id: 'b', driveFileId: 'dr-b' }]);
+}
+
 /* ---------- nachladen ohne Kennung ----------
    Der Fall vom 26.12.2026: Am Telefon ging das Handbuch auf, im
    Browser nicht - die Dateien lagen in Drive, nur kannte dieser

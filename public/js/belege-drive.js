@@ -77,7 +77,7 @@ function plan(dokumente, lokaleIds, fern) {
   });
 
   var gebraucht = {};
-  var hoch = [], runter = [], verwaist = [];
+  var hoch = [], runter = [], verwaist = [], merken = [];
 
   (dokumente || []).forEach(function (d) {
     gebraucht[d.id] = true;
@@ -87,13 +87,28 @@ function plan(dokumente, lokaleIds, fern) {
     if (istHier && !istDort) hoch.push(d);
     else if (!istHier && istDort) runter.push({ dokument: d, driveId: dort[d.id] });
     else if (!istHier && !istDort) verwaist.push(d);
+    else if (d.driveFileId !== dort[d.id]) {
+      /* Liegt hier und dort - und bisher passierte dann gar nichts.
+         --------------------------------------------------------
+         Genau das war am 26.12.2026 die Falle: Zehn Fotos gingen
+         nach Drive, die Kennungen dazu gingen unterwegs verloren,
+         und von da an war der Fall "hier und dort" erreicht. Der
+         hatte keinen Zweig. Also blieb driveFileId für immer leer,
+         obwohl die Datei oben lag - und das zweite Gerät fand sie
+         nicht, weil es die Kennung nicht kannte.
+
+         Hier wird nichts übertragen, nur notiert. Das heilt einen
+         verlorenen Stand beim nächsten Abgleich, ohne ein Byte zu
+         bewegen. */
+      merken.push({ dokument: d, driveId: dort[d.id] });
+    }
   });
 
   var weg = (fern || []).filter(function (f) {
     return f && f.beleg && !gebraucht[f.beleg];
   }).map(function (f) { return f.driveId; });
 
-  return { hoch: hoch, runter: runter, weg: weg, verwaist: verwaist };
+  return { hoch: hoch, runter: runter, weg: weg, verwaist: verwaist, merken: merken };
 }
 
 /**
@@ -143,8 +158,31 @@ function abgleichen(o) {
 
   var ergebnis = {
     hochgeladen: 0, geladen: 0, entfernt: 0,
-    verwaist: [], fehler: [], standGeaendert: false, nichtGeloescht: 0
+    verwaist: [], fehler: [], standGeaendert: false, nichtGeloescht: 0,
+    /* Die Kennungen auch als Liste, nicht nur als Änderung am
+       übergebenen Stand.
+       ------------------------------------------------------------
+       Ein Abgleich mit zehn Dateien dauert eine halbe Minute. In
+       dieser Zeit kann der Datenabgleich den ganzen Stand gegen
+       eine frisch aus Drive gelesene Fassung tauschen - dann
+       zeigen die Dokumente hier ins Leere, und jedes
+       `d.driveFileId = ...` schreibt in ein Objekt, das niemand
+       mehr speichert. Genau so sind am 26.12.2026 zehn Kennungen
+       verschwunden, während die Dateien oben ankamen.
+
+       Deshalb nennt der Abgleich seine Ergebnisse beim Namen; wer
+       speichert, trägt sie in den Stand ein, der dann gilt. */
+    kennungen: []
   };
+
+  function kennungMerken(dokument, driveId) {
+    if (!driveId) return;
+    ergebnis.kennungen.push({ id: dokument.id, driveFileId: driveId });
+    if (dokument.driveFileId !== driveId) {
+      dokument.driveFileId = driveId;
+      ergebnis.standGeaendert = true;
+    }
+  }
 
   if (!belege || !drive || !stand) {
     ergebnis.fehler.push('Abgleich ohne Speicher, Drive oder Daten angefordert.');
@@ -191,14 +229,15 @@ function abgleichen(o) {
               mime: d.mime || eintrag.mime
             }), 'Das Sichern', o).then(function (driveId) {
               ergebnis.hochgeladen++;
-              if (driveId && d.driveFileId !== driveId) {
-                d.driveFileId = driveId;
-                ergebnis.standGeaendert = true;
-              }
+              kennungMerken(d, driveId);
             });
           });
         });
       });
+
+      /* Liegt schon beidseits: nichts übertragen, nur die Kennung
+         festhalten. Das heilt die Stände, in denen sie fehlt. */
+      p.merken.forEach(function (x) { kennungMerken(x.dokument, x.driveId); });
 
       p.runter.forEach(function (x) {
         schritte.push(function () {
@@ -215,10 +254,7 @@ function abgleichen(o) {
                 return;
               }
               ergebnis.geladen++;
-              if (x.dokument.driveFileId !== x.driveId) {
-                x.dokument.driveFileId = x.driveId;
-                ergebnis.standGeaendert = true;
-              }
+              kennungMerken(x.dokument, x.driveId);
             });
           });
         });
