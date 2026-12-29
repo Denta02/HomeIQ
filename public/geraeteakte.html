@@ -505,13 +505,6 @@
   .lage.fluechtig { border-left-color: var(--bald); color: var(--bald); }
   .lage.abgeschaltet { border-left-color: var(--bald); }
 
-  .knopf.rund {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 38px; height: 38px; padding: 0;
-    border-radius: 50%;
-    font-size: 21px; line-height: 1; font-weight: 500;
-    vertical-align: middle;
-  }
   .handbuchoeffnen, .handbuchplus {
     font: inherit; font-size: 14px;
     background: none; border: 0; padding: 0; cursor: pointer;
@@ -533,10 +526,6 @@
   }
   .handbuchlink a:hover { border-bottom-color: var(--akzent); }
 
-  .plushinweis {
-    font-family: var(--schmal); font-size: 13px;
-    color: var(--tinte-leise); margin-left: 9px; vertical-align: middle;
-  }
   .belegformular {
     margin-top: 12px; padding: 13px;
     background: var(--flaeche); border-left: 4px solid var(--akzent);
@@ -1089,6 +1078,25 @@
      Plakettenfarben untereinander, und keine davon half beim
      Suchen. Jetzt trägt nur der Titel Gewicht; alles andere
      tritt zurück. */
+  /* Kopfzeile der Dokumente: links "Handbuch", rechts der Weg
+     hinein. Der Knopf stand vorher als rundes Plus unter der
+     Liste - bei vier Einträgen also ausserhalb des Bildschirms,
+     genau dann, wenn man ihn braucht. */
+  .dokkopfzeile {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin: 18px 0 8px;
+  }
+  /* Der Trennstrich gehört der ganzen Kopfzeile, nicht mehr der
+     Überschrift: In der Reihe ist die Überschrift nur noch so
+     breit wie ihr Wort, und der Strich hing als Stummel daneben. */
+  .dokkopfzeile {
+    padding-top: 12px; border-top: 1px solid var(--linie-fein);
+  }
+  .dokkopfzeile .ablaufkopf {
+    margin: 0; padding-top: 0; border-top: none;
+  }
+  .plusknopf { flex: 0 0 auto; white-space: nowrap; }
+
   /* ".liste li" ist spezifischer als ".dokzeile" und setzt
      display:flex - deshalb hier mit demselben Gewicht. */
   .liste li.dokzeile { display: block; }

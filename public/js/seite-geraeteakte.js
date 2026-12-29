@@ -2978,15 +2978,32 @@
 
   /* Ein Formular, zwei Einstiege: aus den Rechnungen und aus dem
      Handbuch. Der Bereich bestimmt nur die Vorauswahl der Art. */
+  /**
+   * Der Knopf, mit dem ein Beleg hereinkommt.
+   *
+   * Vorher ein rundes Plus unter der Liste, daneben der Satz
+   * "Beleg hinzufügen" als eigener Text - zwei Dinge für eine
+   * Handlung, und das Plus allein sagte nicht, wofür es gilt.
+   * Jetzt ein Knopf mit beidem darin, oben rechts in der
+   * Kopfzeile: dort wird er gesucht, nicht am Ende einer langen
+   * Liste.
+   */
+  function belegPlus(bereich) {
+    var meiner = bereich || 'rechnung';
+    if (belegFormular === meiner) return '';
+    var beschriftung = meiner === 'handbuch' ? 'Handbuch hinzufügen' : 'Beleg hinzufügen';
+    return '<button type="button" class="knopf zart plusknopf" data-beleg-neu="' +
+      esc(meiner) + '"><span aria-hidden="true">+</span> ' + esc(beschriftung) + '</button>';
+  }
+
   function belegFormularHtml(bereich) {
     var meiner = bereich || 'rechnung';
     var beschriftung = meiner === 'handbuch' ? 'Handbuch hinzufügen' : 'Beleg hinzufügen';
 
-    if (belegFormular !== meiner) {
-      return '<button type="button" class="knopf rund" data-beleg-neu="' + esc(meiner) + '" ' +
-        'aria-label="' + esc(beschriftung) + '">+</button>' +
-        '<span class="plushinweis">' + esc(beschriftung) + '</span>';
-    }
+    /* Geschlossen steht hier nichts mehr: Der Knopf sitzt oben in
+       der Kopfzeile neben "Handbuch", nicht unter der Liste.
+       Siehe belegPlus(). */
+    if (belegFormular !== meiner) return '';
 
     /* Läuft eine Serie, steht Art und Titel schon fest - gefragt
        wird nur noch nach der nächsten Seite. Die Felder noch
@@ -3130,7 +3147,10 @@
        hingen vier Knöpfe und ein Verweis. Ein Handbuch ist ein
        Dokument - also steht es bei den Dokumenten. */
     var kasten = '<div class="handbuchkasten">' +
-      '<h3 class="ablaufkopf">Handbuch</h3>' + handbuchZelle() + '</div>';
+      '<div class="dokkopfzeile">' +
+        '<h3 class="ablaufkopf">Handbuch</h3>' +
+        belegPlus('rechnung') +
+      '</div>' + handbuchZelle() + '</div>';
 
     if (!treffer.length) {
       /* Zwei verschiedene Lagen, bisher mit demselben Satz: Eine
