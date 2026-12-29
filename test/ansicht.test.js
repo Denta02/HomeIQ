@@ -132,7 +132,11 @@ const p=(n,i,s)=>{ if(JSON.stringify(i)===JSON.stringify(s)) ok++;
   /* Die Demo-Dokumente sind nur Beschreibungen ohne hinterlegte Datei.
      Dann darf auch kein "öffnen" angeboten werden. */
   p('ohne Datei kein Oeffnen', /data-beleg-oeffnen/.test(voll), false);
-  p('loeschen trotzdem moeglich', /data-loeschen-frage="beleg"/.test(voll), true);
+  /* Handlungen zeigt nur die angetippte Zeile. Geschlossen ist
+     jede Zeile ein Griff - das ist der Weg zu "öffnen" und
+     "löschen". */
+  p('jede Zeile ist ein Griff', /data-dok-auf="/.test(voll), true);
+  p('und zeigt zu nichts an', /data-loeschen-frage="beleg"/.test(voll), false);
 
   p('Werte anklickbar', /data-direkt="name"/.test(voll), true);
   p('Hersteller anklickbar', /data-direkt="hersteller"/.test(voll), true);
