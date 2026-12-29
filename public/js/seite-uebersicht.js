@@ -298,6 +298,31 @@
       '</div>';
   }
 
+  /**
+   * Was noch nicht in Drive ist, gehört gesagt.
+   *
+   * Drei Kaufbelege lagen drei Wochen lang auf genau einem Gerät,
+   * ohne dass es jemand merkte: Die App zeigte sie an, also schien
+   * alles in Ordnung. Sichtbar wurde es erst, als jemand in Drive
+   * nachzählte.
+   *
+   * Der Hinweis steht nur da, wenn es etwas zu sagen gibt, und er
+   * bietet gleich den Weg an - eine Meldung ohne Knopf wäre eine
+   * Hausaufgabe.
+   */
+  function rueckstandHinweis() {
+    if (!window.App.offeneBelege) return '';
+    var offen = window.App.offeneBelege();
+    if (!offen.length) return '';
+
+    return '<div class="rueckstand">' +
+      '<span>' + offen.length + (offen.length === 1
+        ? ' Beleg liegt nur auf diesem Gerät.'
+        : ' Belege liegen nur auf diesem Gerät.') + '</span> ' +
+      '<button type="button" class="knopf zart" data-offene-nachholen="1">Jetzt hochladen</button>' +
+      '</div>';
+  }
+
   /* ---------- Agenda ---------- */
 
   function agenda(liste) {
@@ -389,6 +414,7 @@
          kann, ohne die ganze Seite neu zu zeichnen - im Suchfeld
          ginge sonst die Schreibmarke verloren. */
       '<div id="anmeldeBalken">' + anmeldeHinweis() + '</div>' +
+      rueckstandHinweis() +
       (meldung ? '<p class="meldung hinweis">' + esc(meldung) + '</p>' : '') +
       (leer ? '' : brennpunkt(liste) + bilanz(liste)) +
 
@@ -1097,6 +1123,37 @@
    * drüben. Ausgeschaltet wird er nie: Diese Seite ist gleich
    * weg, und die neue bringt ihren eigenen mit.
    */
+  /**
+   * Der Knopf am Rückstands-Hinweis.
+   *
+   * Als Horcher am Dokument, nicht am Knopf: Der Hinweis
+   * erscheint und verschwindet mit jedem Neuzeichnen, ein Horcher
+   * am Element wäre nach dem ersten Mal weg.
+   */
+  function nachholenHorchen() {
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest || !e.target.closest('[data-offene-nachholen]')) return;
+      if (!window.App.offeneNachholen) return;
+
+      var b = lb();
+      var marke = b ? b.an('nachholen') : null;
+      function fertig() { if (b && marke) { b.aus(marke); marke = null; } }
+
+      window.App.offeneNachholen().then(function (bericht) {
+        fertig();
+        meldung = bericht.geschafft === bericht.versucht
+          ? bericht.geschafft + ' Belege hochgeladen.'
+          : bericht.geschafft + ' von ' + bericht.versucht +
+            ' hochgeladen. Der Rest wartet auf die nächste Gelegenheit.';
+        zeichnen();
+      }, function (f) {
+        fertig();
+        meldung = 'Hochladen fehlgeschlagen: ' + ((f && f.message) || 'unbekannter Grund');
+        zeichnen();
+      });
+    });
+  }
+
   function wechselZeigen() {
     document.addEventListener('click', function (e) {
       var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -1178,6 +1235,7 @@
         menueBauen();
         zurueckAnmelden();
         wechselZeigen();
+        nachholenHorchen();
         zeichnen();
         driveHorcher();
         return driveErstfrage();

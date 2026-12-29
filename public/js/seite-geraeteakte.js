@@ -1224,7 +1224,15 @@
    */
   function sofortHinauf(dokument) {
     if (!window.App.belegHochladen || !dokument) return Promise.resolve(null);
-    return window.App.belegHochladen(dokument).catch(function () { return null; });
+    return window.App.belegHochladen(dokument).then(function (r) {
+      /* Bei dieser Gelegenheit mitnehmen, was beim letzten Mal
+         liegen geblieben ist. Kein eigener Anlass, kein längerer
+         Start - nur das, was ohnehin gerade läuft, nutzt die
+         bestehende Verbindung. */
+      if (!window.App.offeneNachholen) return r;
+      return window.App.offeneNachholen().then(function () { return r; },
+        function () { return r; });
+    }).catch(function () { return null; });
   }
 
   function bildAufnehmen(datei) {

@@ -141,6 +141,21 @@
      Pfeil, damit man sieht, dass sich etwas dahinter verbirgt.
      Die Zahl ist der Grund, warum Zuklappen hier geht: Sie sagt,
      ob sich das Aufklappen lohnt. */
+  /* Was nur auf diesem Gerät liegt, gehört gesagt - auffällig
+     genug, um es zu bemerken, ruhig genug, um nicht zu
+     erschrecken. Es ist nichts kaputt, es ist nur noch nicht
+     fertig. */
+  .rueckstand {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin: 12px 0 0; padding: 10px 12px;
+    border: 1px solid var(--linie);
+    border-left: 3px solid var(--akzent);
+    border-radius: 8px;
+    background: var(--karte);
+    font-family: var(--schmal); font-size: 13.5px;
+  }
+  .rueckstand span { flex: 1; min-width: 12ch; }
+
   details.anstehend > summary {
     display: flex; align-items: center; gap: 10px;
     margin: 0 2px 12px; padding: 6px 0;

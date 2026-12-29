@@ -965,14 +965,89 @@
       var geaendert = r && r.erfolg
         ? kennungenEintragen([{ id: dokument.id, driveFileId: r.driveFileId }])
         : false;
+      if (vermerkSetzen(dokument.id, r)) geaendert = true;
       if (geaendert || (r && r.standGeaendert)) {
         return speichernTechnisch().then(function () { return r; });
       }
       return r;
     }).catch(function (e) {
-      return { erfolg: false, grund: 'fehler',
+      var r = { erfolg: false, grund: 'fehler',
         fehler: (e && e.message) ? e.message : String(e) };
+      if (vermerkSetzen(dokument.id, r)) {
+        return speichernTechnisch().then(function () { return r; });
+      }
+      return r;
     });
+  }
+
+  /**
+   * Hält fest, dass ein Beleg noch nicht oben ist - oder dass er es
+   * jetzt ist.
+   *
+   * Ohne diesen Vermerk versuchte es niemand ein zweites Mal. Wer
+   * im Heizungskeller ohne Netz eine Rechnung fotografiert, hat
+   * sie danach auf genau einem Gerät, und die App zeigt sie an,
+   * als wäre alles in Ordnung. Gemerkt hat man es erst, wenn das
+   * Telefon weg war.
+   *
+   * Der Vermerk steht am Dokument und geht damit auch zum zweiten
+   * Gerät. Das ist Absicht: Dort kann man wenigstens sehen, dass
+   * etwas fehlt - versuchen wird es nur das Gerät, auf dem die
+   * Datei liegt.
+   *
+   * Gibt zurück, ob sich etwas geändert hat.
+   */
+  function vermerkSetzen(id, r) {
+    if (!window.BelegeDrive || !id) return false;
+    /* "Nicht möglich" und "nicht lokal" sind keine Fehlschläge,
+       sondern Zustände: ohne Drive-Anbindung oder ohne Datei gibt
+       es nichts nachzuholen. */
+    var ruhig = { nichtMoeglich: true, nichtLokal: true, keinDrive: true, schonDort: true };
+    var offen = !!(r && !r.erfolg && !ruhig[r.grund]);
+
+    var geaendert = false;
+    window.BelegeDrive.dokumenteAus(zustand.bestand || {}).forEach(function (d) {
+      if (d.id !== id) return;
+      if (offen && !d.hochOffen) { d.hochOffen = true; geaendert = true; }
+      if (!offen && r && r.erfolg && d.hochOffen) { delete d.hochOffen; geaendert = true; }
+    });
+    return geaendert;
+  }
+
+  /** Welche Belege noch auf ihren Weg nach Drive warten. */
+  function offeneBelege() {
+    if (!window.BelegeDrive) return [];
+    return window.BelegeDrive.dokumenteAus(zustand.bestand || {})
+      .filter(function (d) { return d.hochOffen; });
+  }
+
+  /**
+   * Holt nach, was liegen geblieben ist.
+   *
+   * Läuft nicht beim Start - das würde jeden Start um eine
+   * Drive-Abfrage verlängern, für einen Fall, der selten eintritt.
+   * Stattdessen bei Gelegenheiten, die ohnehin stattfinden: nach
+   * der nächsten Aufnahme und beim Sichern von Hand.
+   *
+   * Nacheinander, nicht alles auf einmal: Wer mit dem Telefon aus
+   * dem Funkloch kommt, soll nicht zehn gleichzeitige
+   * Übertragungen starten.
+   */
+  function offeneNachholen() {
+    var offen = offeneBelege();
+    if (!offen.length) return Promise.resolve({ versucht: 0, geschafft: 0 });
+
+    var bericht = { versucht: 0, geschafft: 0 };
+    var kette = Promise.resolve();
+    offen.forEach(function (d) {
+      kette = kette.then(function () {
+        bericht.versucht++;
+        return belegHochladen(d).then(function (r) {
+          if (r && r.erfolg) bericht.geschafft++;
+        });
+      });
+    });
+    return kette.then(function () { return bericht; });
   }
 
   /**
@@ -1034,7 +1109,13 @@
     var geaendert = false;
     window.BelegeDrive.dokumenteAus(zustand.bestand || {}).forEach(function (d) {
       var neu = nach[d.id];
-      if (neu && d.driveFileId !== neu) { d.driveFileId = neu; geaendert = true; }
+      if (!neu) return;
+      if (d.driveFileId !== neu) { d.driveFileId = neu; geaendert = true; }
+      /* Oben angekommen heißt: nichts mehr nachzuholen. Auch wenn
+         es der große Abgleich war und nicht das sofortige
+         Hochladen - sonst bliebe der Vermerk ewig stehen und die
+         Übersicht meldete einen Rückstand, den es nicht gibt. */
+      if (d.hochOffen) { delete d.hochOffen; geaendert = true; }
     });
     return geaendert;
   }
@@ -1101,6 +1182,8 @@
     belegeAbgleichen: belegeAbgleichen,
     belegHochladen: belegHochladen,
     belegBesorgen: belegBesorgen,
+    offeneBelege: offeneBelege,
+    offeneNachholen: offeneNachholen,
     belegeAufraeumen: belegeAufraeumen,
     erinnerungenPflegen: erinnerungenPflegen,
     loeschHindernis: loeschHindernis,

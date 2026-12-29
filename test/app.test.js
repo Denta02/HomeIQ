@@ -646,6 +646,57 @@ function fenster(lager) {
     p('und wirklich nur einmal gesendet', hoch.length, 1);
   }
 
+  /* ---------- Liegengebliebene Belege ---------- */
+
+  {
+    /* Wer im Heizungskeller ohne Netz eine Rechnung fotografiert,
+       hat sie danach auf genau einem Geraet - und die App zeigt
+       sie an, als waere alles in Ordnung. Versucht hat es bis zum
+       29.12.2026 niemand ein zweites Mal. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+
+    let scheitert = true;
+    z.driveArt = 'android';
+    z.objekt.geraete = [{ id: 'g1', dokumente: [{ id: 'dok_k', typ: 'kaufbeleg' }] }];
+    await z.belege.ablegen('dok_k', 'bytes', { dateiname: 'r.pdf' });
+    z.drive = {
+      status: () => ({ angemeldet: true }),
+      belegListe: () => Promise.resolve([]),
+      belegSichern: () => scheitert
+        ? Promise.reject(new Error('kein Netz'))
+        : Promise.resolve('dr-k')
+    };
+
+    const dok = z.objekt.geraete[0].dokumente[0];
+    await w.App.belegHochladen(dok);
+    p('der Fehlschlag ist vermerkt', w.App.offeneBelege().length, 1);
+    p('und zwar am Dokument', !!dok.hochOffen, true);
+
+    /* Beim naechsten Anlass - nicht beim Start, der soll kurz
+       bleiben. */
+    scheitert = false;
+    const bericht = await w.App.offeneNachholen();
+    p('nachgeholt', bericht.geschafft, 1);
+    p('nichts bleibt offen', w.App.offeneBelege().length, 0);
+    p('und die Kennung steht', dok.driveFileId, 'dr-k');
+  }
+
+  {
+    /* Ohne Drive-Anbindung oder ohne Datei ist nichts
+       liegengeblieben - das sind Zustaende, keine Fehlschlaege.
+       Sonst meldete die Uebersicht einen Rueckstand, den es nicht
+       gibt. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+    z.objekt.geraete = [{ id: 'g1', dokumente: [{ id: 'dok_n', typ: 'kaufbeleg' }] }];
+
+    await w.App.belegHochladen(z.objekt.geraete[0].dokumente[0]);
+    p('kein Vermerk ohne Drive', w.App.offeneBelege().length, 0);
+  }
+
   /* ---------- Kennungen ueberleben den Austausch des Standes ---------- */
 
   {
