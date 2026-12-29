@@ -156,8 +156,25 @@
    * zeigen weiter den ganzen Haushalt: Eine Frist, die abläuft,
    * läuft auch dann ab, wenn man gerade nach etwas anderem sucht.
    */
+  /**
+   * Die Geräte der Liste - nach Namen sortiert.
+   *
+   * Vorher standen sie in der Reihenfolge, in der sie angelegt
+   * wurden. Die kennt nur, wer dabei war; wer ein Gerät sucht,
+   * geht nach dem Namen. Mit zwanzig Geräten wird die
+   * Anlegereihenfolge zur Suche im Heuhaufen, und das Suchfeld
+   * hilft nur dem, der den Namen schon weiß.
+   *
+   * localeCompare mit "de": Sonst käme "Ö" nach "Z", und
+   * "Ölheizung" stünde hinter "Waschmaschine". sensitivity
+   * "base" stellt "APPLE" zu "Apple" statt vor alle
+   * Kleinbuchstaben, die Zahlenoption "Gerät 2" vor "Gerät 10".
+   */
   function sichtbareGeraete() {
-    return OB.suche(objekt.geraete, suchText);
+    return OB.suche(objekt.geraete, suchText).slice().sort(function (a, b) {
+      return String(a.name || '').localeCompare(String(b.name || ''), 'de',
+        { numeric: true, sensitivity: 'base' });
+    });
   }
 
   function geraeteListe(liste) {

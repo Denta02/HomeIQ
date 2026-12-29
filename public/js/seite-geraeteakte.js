@@ -933,7 +933,8 @@
   var ANLEGE_SCHRITTE = [
     { nr: 1, name: 'Grunddaten' },
     { nr: 2, name: 'Typenschild' },
-    { nr: 3, name: 'Kauf' }
+    { nr: 3, name: 'Kauf' },
+    { nr: 4, name: 'Dokumente' }
   ];
 
   /**
@@ -972,6 +973,22 @@
       '</div>';
   }
 
+  /**
+   * Ein Platz, der schon belegt ist.
+   *
+   * Sieht aus wie fotoFeld, fragt aber nichts: Der Scan hat die
+   * Datei bereits. Ohne diese Zeile wuerde dieselbe Aufnahme ein
+   * zweites Mal verlangt - und wer sie gibt, haengt sie doppelt
+   * an das Geraet.
+   */
+  function erledigtFeld(beschriftung, name, hinweis) {
+    return '<div class="fotofeld">' +
+      '<span class="fotowort">' + esc(beschriftung) + '</span>' +
+      '<span class="fotoda">✓ ' + esc(name || 'Aufnahme') + '</span>' +
+      '<p class="fotohinweis">' + esc(hinweis) + '</p>' +
+      '</div>';
+  }
+
   function geraetFormular(g) {
     if (bearbeiteGeraet === 'neu') return anlegeAssistent(g);
     return geraetFormularGanz(g);
@@ -996,6 +1013,13 @@
 
     if (anlegeSchritt === 1) {
       teil =
+        /* Der Rechnungsscan steht ganz vorn, weil er die Arbeit
+           abkürzt: Was auf der Rechnung steht - Name, Hersteller,
+           Modell, Preis, Kaufdatum -, muss danach niemand mehr
+           tippen. Ohne erreichbare KI fällt der Block weg, dann
+           beginnt das Fenster mit den Feldern. */
+        (kiDa ? '<p class="assistenttext">Schneller geht es mit der Rechnung: ' +
+          'fotografieren, und was darauf steht, trägt sich selbst ein.</p>' : '') +
         scanBlock() +
         '<div class="felder">' +
           '<label class="feld weit"><span>Name</span><input type="text" id="ge_name" value="' +
@@ -1005,9 +1029,7 @@
             esc(g.standort) + '" placeholder="Raum, Gebäude"></label>' +
           feldText('ge_hersteller', 'Hersteller', g.identitaet.hersteller, 'z. B. Bosch') +
           feldText('ge_modell', 'Modell', g.identitaet.modell, '') +
-        '</div>' +
-        fotoFeld('bild', 'Bild vom Gerät',
-          'Steht später in der Liste und in der Akte. Ein Foto von vorn genügt.');
+        '</div>';
 
     } else if (anlegeSchritt === 2) {
       teil =
@@ -1019,12 +1041,9 @@
             nummernFelder(g.identitaet.hersteller, g.identitaet.nummern) +
           '</div>' +
           schildBlock() +
-        '</div>' +
-        fotoFeld('typenschild', 'Foto vom Typenschild',
-          'Bleibt als Dokument beim Gerät – dann musst du nie wieder hinter die ' +
-          'Maschine kriechen.');
+        '</div>';
 
-    } else {
+    } else if (anlegeSchritt === 3) {
       teil =
         '<div class="felder">' +
           feldWahl('ge_kaufart', 'Gekauft als', (g.kauf && g.kauf.art) || 'neu',
@@ -1049,10 +1068,37 @@
             'Gewährleistung und Widerrufsfrist.</p>' +
           '<p>Im Laden ist beides derselbe Tag. Beim Versand liegen oft Tage ' +
             'dazwischen; kennst du nur eines, trag das ein und lass das andere leer.</p>' +
-        '</div>' +
-        fotoFeld('kaufbeleg', 'Kaufbeleg',
-          'Rechnung oder Kassenbon, fotografiert oder als PDF. Ohne Beleg wird ' +
-          'jede Gewährleistung zur Diskussion.');
+        '</div>';
+
+    } else {
+      /* Viertes Fenster: alles, was kein Feld ist.
+         ------------------------------------------------------
+         Die Fotos standen vorher verstreut in den ersten drei
+         Fenstern - eines unter den Grunddaten, eines unter den
+         Nummern, eines unter dem Kaufdatum. Dadurch hatte jedes
+         Fenster zwei Aufgaben, und wer nur tippen wollte,
+         stolperte dreimal über eine Kamera.
+         Hier liegen sie beisammen, und wer sie überspringt,
+         überspringt ein Fenster statt dreier Felder.
+         Was der Scan schon aufgenommen hat, wird als erledigt
+         gezeigt statt ein zweites Mal verlangt. */
+      teil =
+        '<p class="assistenttext">Bilder und Belege kannst du jetzt aufnehmen ' +
+          'oder später in der Akte nachtragen.</p>' +
+        fotoFeld('bild', 'Bild vom Gerät',
+          'Steht später in der Liste und in der Akte. Ein Foto von vorn genügt.') +
+        (schildScan && schildScan.datei
+          ? erledigtFeld('Foto vom Typenschild', schildScan.datei.name,
+              'Kommt aus dem Scan in Fenster 2.')
+          : fotoFeld('typenschild', 'Foto vom Typenschild',
+              'Bleibt als Dokument beim Gerät – dann musst du nie wieder hinter ' +
+              'die Maschine kriechen.')) +
+        (scan && scan.datei
+          ? erledigtFeld('Kaufbeleg', scan.datei.name,
+              'Kommt aus dem Rechnungsscan in Fenster 1.')
+          : fotoFeld('kaufbeleg', 'Kaufbeleg',
+              'Rechnung oder Kassenbon, fotografiert oder als PDF. Ohne Beleg wird ' +
+              'jede Gewährleistung zur Diskussion.'));
     }
 
     var letzter = anlegeSchritt === ANLEGE_SCHRITTE.length;
@@ -4281,11 +4327,17 @@
     var an = sy ? sy.istAktiv() : false;
     var verbunden = sy && sy.zustand().drive !== 'aus';
 
+    /* "Abgleich abschalten" stand hier neben dem Gerätenamen.
+       Das ist eine Einstellung für das ganze Haus, kein Knopf
+       für ein Gerät - und ein Fehlgriff kostet den Abgleich
+       aller Objekte. Er steht jetzt nur noch in der Übersicht.
+       Das Einschalten bleibt: Ist der Abgleich aus, soll die
+       Akte keine Sackgasse sein. */
     return '<p class="lage' + (dauerhaft ? '' : ' fluechtig') + (an ? '' : ' abgeschaltet') + '">' +
       esc(window.App.lageText()) +
-      (verbunden
-        ? ' <button type="button" class="knopf zart" data-abgleich="' +
-          (an ? 'aus' : 'an') + '">Abgleich ' + (an ? 'abschalten' : 'einschalten') + '</button>'
+      (verbunden && !an
+        ? ' <button type="button" class="knopf zart" data-abgleich="an">' +
+          'Abgleich einschalten</button>'
         : '') +
       '</p>' +
       (abgleichMeldung

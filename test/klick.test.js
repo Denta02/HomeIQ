@@ -266,7 +266,7 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     p('und es steht da, was war', /3 hochgeladen, 24 umbenannt/.test(u.html()), true);
   }
 
-  /* Der Assistent zum Anlegen: drei Fenster statt einer langen
+  /* Der Assistent zum Anlegen: vier Fenster statt einer langen
      Liste.
      ------------------------------------------------------------
      Vorher stand alles auf einer Seite, und darunter die
@@ -278,14 +278,16 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     await warte();
     const eins = u.html();
 
-    p('drei Fenster', (eins.match(/class="(?:hier|fertig|offen)"/g) || []).length, 3);
+    p('vier Fenster', (eins.match(/class="(?:hier|fertig|offen)"/g) || []).length, 4);
     p('das erste steht offen', /<li class="hier"><span class="nr">1/.test(eins), true);
     /* Keine Leiste und keine fremden Daten darunter. */
     p('keine Funktionsleiste beim Anlegen', /class="funktionsleiste"/.test(eins), false);
     p('und kein Abschnitt eines anderen Geraets', /data-feldteil=/.test(eins), false);
 
     p('Fenster 1: Grunddaten', /id="ge_name"/.test(eins), true);
-    p('mit Bild vom Geraet', /data-foto-neu="bild"/.test(eins), true);
+    /* Die Fotos stehen gesammelt im vierten Fenster, nicht
+       verstreut zwischen den Feldern. */
+    p('ohne Foto dazwischen', /data-foto-neu=/.test(eins), false);
     p('Fenster 2 noch nicht', /id="ge_nummern"/.test(eins), false);
 
     /* Was eingetippt wurde, muss das Blaettern ueberleben: Jedes
@@ -297,7 +299,7 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     await warte();
     const zwei = u.html();
     p('Fenster 2: Typenschild', /id="ge_nummern"/.test(zwei), true);
-    p('mit Foto vom Typenschild', /data-foto-neu="typenschild"/.test(zwei), true);
+    p('auch hier kein Foto dazwischen', /data-foto-neu=/.test(zwei), false);
     p('Grunddaten sind weg vom Bildschirm', /id="ge_name"/.test(zwei), false);
 
     u.klick('data-anl-weiter', '1');
@@ -309,10 +311,19 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     p('mit Erklaerung dazu', /class="erklaerkasten"/.test(drei), true);
     p('Vertragsschluss erklaert', /bestellt oder/.test(drei), true);
     p('Uebergabe erklaert', /Lieferung oder Abholung/.test(drei), true);
-    p('und dem Kaufbeleg', /data-foto-neu="kaufbeleg"/.test(drei), true);
-    p('am Ende wird angelegt', /data-ge-speichern/.test(drei), true);
-    p('und nicht weitergeblaettert', /data-anl-weiter/.test(drei), false);
+    p('und noch nicht angelegt', /data-ge-speichern/.test(drei), false);
 
+    u.klick('data-anl-weiter', '1');
+    await warte();
+    const vier = u.html();
+    p('Fenster 4: Dokumente und Bilder', /data-foto-neu="bild"/.test(vier), true);
+    p('mit Typenschildfoto', /data-foto-neu="typenschild"/.test(vier), true);
+    p('und dem Kaufbeleg', /data-foto-neu="kaufbeleg"/.test(vier), true);
+    p('am Ende wird angelegt', /data-ge-speichern/.test(vier), true);
+    p('und nicht weitergeblaettert', /data-anl-weiter/.test(vier), false);
+
+    u.klick('data-anl-zurueck', '1');
+    await warte();
     u.klick('data-anl-zurueck', '1');
     await warte();
     u.klick('data-anl-zurueck', '1');
@@ -325,12 +336,39 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     u.klick('data-anl-weiter', '1'); await warte();
     u.klick('data-anl-weiter', '1'); await warte();
     u.tippe('ge_verkaeufer', 'Media Markt');
+    u.klick('data-anl-weiter', '1'); await warte();
     u.klick('data-ge-speichern', '1');
     await warte();
     const neu = u.geraete().filter(g => g.name === 'Spülmaschine')[0];
     p('Geraet angelegt', !!neu, true);
     p('mit Hersteller aus Fenster 1', neu && neu.identitaet.hersteller, 'Bosch');
     p('und Verkaeufer aus Fenster 3', neu && neu.kauf.verkaeufer, 'Media Markt');
+  }
+
+  /* Kein Abschalt-Knopf in der Geraeteakte.
+     --------------------------------------------------------
+     Der Abgleich gilt fuer alle Objekte. Ein Knopf dafuer neben
+     dem Namen eines einzelnen Geraets laedt zum Fehlgriff ein;
+     er steht nur noch in der Uebersicht. Das Einschalten bleibt,
+     damit eine Akte bei abgeschaltetem Abgleich keine Sackgasse
+     ist. */
+  {
+    const u = bau();
+    await warte();
+    /* Ohne verbundenes Drive zeichnet die Lagezeile ueberhaupt
+       keinen Knopf - der Test waere dann blind und auch mit dem
+       alten Stand gruen. Also erst verbinden. */
+    const echt = u.win.App.zustand.sync || {};
+    u.win.App.zustand.sync = Object.assign(Object.create(echt), {
+      istAktiv: () => true,
+      zustand: () => ({ drive: 'an' })
+    });
+    u.klick('data-feld', 'dokumente');
+    await warte();
+    const h = u.html();
+    p('die Lagezeile steht da', /class="lage/.test(h), true);
+    p('kein Abschalten in der Akte', /data-abgleich="aus"/.test(h), false);
+    p('und der Wortlaut auch nicht', /Abgleich abschalten/.test(h), false);
   }
 
   /* Felder der Funktionsleiste wechseln */
