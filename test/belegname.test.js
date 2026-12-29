@@ -40,6 +40,28 @@ p('Gerätebild',
     dateiname: 'beleg_7873789648239000841.jpg' }, 'Xiaomi Sound Play'),
   'Xiaomi Sound Play – Gerätebild 27.12.2026.jpg');
 
+/* ---------- Seitenzahl aus dem Titel ----------
+   Acht Handbuchseiten stammen von vor der Serien-Funktion und
+   haben kein Seitenfeld. Ohne Rueckgriff auf den Titel hiessen
+   vier Aufnahmen desselben Handbuchs in Drive alle gleich - und
+   genau das sollte der neue Name abstellen. */
+
+p('Grossschreibung im Titel',
+  N.dateinameFuer({ typ: 'handbuch', titel: 'SEITE 1', erstellt: '2026-12-26',
+    mime: 'image/jpeg' }, 'Interaktives Video-Fernglas'),
+  'Interaktives Video-Fernglas – Handbuch Seite 1 26.12.2026.jpg');
+
+p('ohne Leerzeichen',
+  N.dateinameFuer({ typ: 'handbuch', titel: 'Seite4', erstellt: '2026-12-26',
+    mime: 'image/jpeg' }, 'Teleskop'),
+  'Teleskop – Handbuch Seite 4 26.12.2026.jpg');
+
+p('das Feld schlaegt den Titel', N.seiteVon({ seite: 2, titel: 'Seite 9' }), 2);
+
+/* Jede Zahl im Titel zu nehmen waere zu gierig. */
+p('Rechnung 2026 ist keine Seite', N.seiteVon({ titel: 'Rechnung 2026' }), 0);
+p('kein Titel, keine Seite', N.seiteVon({}), 0);
+
 /* ---------- Was fehlen darf ---------- */
 
 p('ohne Gerät trotzdem ein Name',
