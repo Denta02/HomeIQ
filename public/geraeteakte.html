@@ -21,7 +21,34 @@
 
   /* ---------- Rechnungsscan ---------- */
 
-  .versteckt { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  /* Diese Klasse nimmt ein Feld aus dem Layout. Sie muss aus
+     jedem Zusammenhang gewinnen, sonst versteckt sie nichts.
+     ------------------------------------------------------------
+     Am 29.12.2026 tat sie das nicht: ".feld input" weiter unten
+     ist spezifischer und setzt width: 100%. Die versteckten
+     Dateifelder im Abschnitt "Dokumente" waren dadurch so breit
+     wie die Seite und standen 54 px über den rechten Rand hinaus.
+     Folge: Die ganze Seite liess sich seitlich schieben, und jede
+     feste Leiste richtete sich nach dieser zu breiten Fläche
+     statt nach dem Bildschirm.
+
+     Der Konflikt entsteht, weil "feld" im Projekt zweierlei
+     heisst - das Formularfeld und der Seitenabschnitt
+     <section class="feld" data-feldteil="...">. Die Regel fürs
+     Formular trifft deshalb jedes Eingabefeld im ganzen
+     Abschnitt.
+
+     Darum hier !important. Bei einer Klasse, deren einzige
+     Aufgabe das Verstecken ist, ist das der richtige Ort: Jede
+     Ausnahme wäre ein Fehler. */
+  .versteckt {
+    position: absolute !important;
+    width: 1px !important; height: 1px !important;
+    min-width: 0 !important; max-width: 1px !important;
+    padding: 0 !important; border: 0 !important;
+    opacity: 0; pointer-events: none;
+    overflow: hidden; clip-path: inset(50%);
+  }
 
   .scanblock {
     background: var(--papier); border: 1px dashed var(--linie-fein);
