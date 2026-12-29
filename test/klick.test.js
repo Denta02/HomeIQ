@@ -28,7 +28,7 @@ function seitenSkript(seite) {
 /* Bis zum 27.12.2026 nahm diese Funktion als erstes Argument die
    Ansicht ("einfach" oder "alles") und jede Pruefung lief zweimal.
    Es gibt nur noch eine Ansicht. */
-function bau(anpassen) {
+function bau(anpassen, suche) {
   const objekt = JSON.parse(JSON.stringify(B.OBJEKT));
   objekt.schemaVersion = 1;
   if (anpassen) anpassen(objekt);
@@ -64,7 +64,7 @@ function bau(anpassen) {
       setItem: (k, v) => { lager[k] = String(v); },
       removeItem: k => { delete lager[k]; }
     },
-    location: { search: '', reload() {}, href: '' },
+    location: { search: suche || '', reload() {}, href: '' },
     setTimeout, clearTimeout,
     /* Gescrollt wird nur mitgeschrieben, nicht ausgefuehrt. Dass
        beim Feldwechsel der Abschnitt und nicht der Seitenanfang
@@ -264,6 +264,73 @@ const warte = () => new Promise(r => setTimeout(r, 40));
     /* Ein Knopf, der sich nur entsperrt, laesst offen, ob er
        etwas getan hat. */
     p('und es steht da, was war', /3 hochgeladen, 24 umbenannt/.test(u.html()), true);
+  }
+
+  /* Der Assistent zum Anlegen: drei Fenster statt einer langen
+     Liste.
+     ------------------------------------------------------------
+     Vorher stand alles auf einer Seite, und darunter die
+     Funktionsleiste mit Schutz, Wartung und Dokumenten - vom
+     zuletzt geoeffneten Geraet. Wer ein neues anlegt, sah also
+     die Fristen eines anderen. */
+  {
+    const u = bau(null, '?neu=1');
+    await warte();
+    const eins = u.html();
+
+    p('drei Fenster', (eins.match(/class="(?:hier|fertig|offen)"/g) || []).length, 3);
+    p('das erste steht offen', /<li class="hier"><span class="nr">1/.test(eins), true);
+    /* Keine Leiste und keine fremden Daten darunter. */
+    p('keine Funktionsleiste beim Anlegen', /class="funktionsleiste"/.test(eins), false);
+    p('und kein Abschnitt eines anderen Geraets', /data-feldteil=/.test(eins), false);
+
+    p('Fenster 1: Grunddaten', /id="ge_name"/.test(eins), true);
+    p('mit Bild vom Geraet', /data-foto-neu="bild"/.test(eins), true);
+    p('Fenster 2 noch nicht', /id="ge_nummern"/.test(eins), false);
+
+    /* Was eingetippt wurde, muss das Blaettern ueberleben: Jedes
+       Fenster zeigt nur seine eigenen Felder, ein Auslesen ueber
+       alle laese fuer die anderen leere Zeichenketten zurueck. */
+    u.tippe('ge_name', 'Spülmaschine');
+    u.tippe('ge_hersteller', 'Bosch');
+    u.klick('data-anl-weiter', '1');
+    await warte();
+    const zwei = u.html();
+    p('Fenster 2: Typenschild', /id="ge_nummern"/.test(zwei), true);
+    p('mit Foto vom Typenschild', /data-foto-neu="typenschild"/.test(zwei), true);
+    p('Grunddaten sind weg vom Bildschirm', /id="ge_name"/.test(zwei), false);
+
+    u.klick('data-anl-weiter', '1');
+    await warte();
+    const drei = u.html();
+    p('Fenster 3: Kauf', /id="ge_verkaeufer"/.test(drei), true);
+    /* Uebergabe und Vertragsschluss werden staendig verwechselt
+       und entscheiden ueber verschiedene Fristen. */
+    p('mit Erklaerung dazu', /class="erklaerkasten"/.test(drei), true);
+    p('Vertragsschluss erklaert', /bestellt oder/.test(drei), true);
+    p('Uebergabe erklaert', /Lieferung oder Abholung/.test(drei), true);
+    p('und dem Kaufbeleg', /data-foto-neu="kaufbeleg"/.test(drei), true);
+    p('am Ende wird angelegt', /data-ge-speichern/.test(drei), true);
+    p('und nicht weitergeblaettert', /data-anl-weiter/.test(drei), false);
+
+    u.klick('data-anl-zurueck', '1');
+    await warte();
+    u.klick('data-anl-zurueck', '1');
+    await warte();
+    p('der Name hat das Blaettern ueberlebt',
+      /id="ge_name" value="Spülmaschine"/.test(u.html()), true);
+    p('der Hersteller auch', /id="ge_hersteller"[^>]*value="Bosch"/.test(u.html()), true);
+
+    /* Und das Anlegen selbst. */
+    u.klick('data-anl-weiter', '1'); await warte();
+    u.klick('data-anl-weiter', '1'); await warte();
+    u.tippe('ge_verkaeufer', 'Media Markt');
+    u.klick('data-ge-speichern', '1');
+    await warte();
+    const neu = u.geraete().filter(g => g.name === 'Spülmaschine')[0];
+    p('Geraet angelegt', !!neu, true);
+    p('mit Hersteller aus Fenster 1', neu && neu.identitaet.hersteller, 'Bosch');
+    p('und Verkaeufer aus Fenster 3', neu && neu.kauf.verkaeufer, 'Media Markt');
   }
 
   /* Felder der Funktionsleiste wechseln */

@@ -927,8 +927,159 @@
     });
   }
 
+  /* Welches Fenster des Anlege-Assistenten offen steht. */
+  var anlegeSchritt = 1;
+
+  var ANLEGE_SCHRITTE = [
+    { nr: 1, name: 'Grunddaten' },
+    { nr: 2, name: 'Typenschild' },
+    { nr: 3, name: 'Kauf' }
+  ];
+
+  /**
+   * Fotos, die vor dem Gerät da sind.
+   *
+   * Im Assistenten kann man fotografieren, bevor das Gerät
+   * existiert - und ein Dokument braucht ein Gerät, zu dem es
+   * gehört. Die Aufnahmen warten deshalb hier, bis gespeichert
+   * wird; bricht jemand ab, verschwinden sie mit dem Formular.
+   * Der umgekehrte Weg - erst ein leeres Gerät anlegen, dann
+   * fotografieren - hinterliesse bei jedem Abbruch eine Leiche
+   * im Datenstand und in Drive.
+   */
+  var anlegeFotos = { bild: null, typenschild: null, kaufbeleg: null };
+
+  function anlegeFortschritt() {
+    return '<ol class="schrittleiste">' + ANLEGE_SCHRITTE.map(function (s) {
+      return '<li class="' + (s.nr === anlegeSchritt ? 'hier'
+        : (s.nr < anlegeSchritt ? 'fertig' : 'offen')) + '">' +
+        '<span class="nr">' + s.nr + '</span>' +
+        '<span class="wort">' + esc(s.name) + '</span></li>';
+    }).join('') + '</ol>';
+  }
+
+  /** Ein Platz für ein Foto, das noch auf sein Gerät wartet. */
+  function fotoFeld(welche, beschriftung, hinweis) {
+    var da = anlegeFotos[welche];
+    return '<div class="fotofeld">' +
+      '<span class="fotowort">' + esc(beschriftung) + '</span>' +
+      (da
+        ? '<span class="fotoda">✓ ' + esc(da.name || 'Aufnahme') + '</span> ' +
+          '<button type="button" class="knopf zart" data-foto-weg="' + esc(welche) + '">entfernen</button>'
+        : '<button type="button" class="knopf zart" data-foto-neu="' + esc(welche) + '">Foto oder Datei</button>') +
+      '<input type="file" id="anl_' + esc(welche) + '" accept="image/*,application/pdf" hidden>' +
+      (hinweis ? '<p class="fotohinweis">' + hinweis + '</p>' : '') +
+      '</div>';
+  }
+
   function geraetFormular(g) {
-    var neu = bearbeiteGeraet === 'neu';
+    if (bearbeiteGeraet === 'neu') return anlegeAssistent(g);
+    return geraetFormularGanz(g);
+  }
+
+  /**
+   * Der Assistent zum Anlegen - drei Fenster nacheinander.
+   *
+   * Vorher stand alles auf einer Seite: Name, Kategorie,
+   * Standort, Hersteller, Modell, fünf Nummern vom Typenschild,
+   * Kaufart, zwei Daten, Verkäufer, Preis, Handbuch, Notiz. Das
+   * ist viel für ein Gerät, das man gerade erst ausgepackt hat,
+   * und das meiste davon weiß man in dem Moment noch nicht.
+   *
+   * Drei Fenster machen dasselbe Formular beantwortbar: Was
+   * heißt das Ding und wo steht es - was steht auf dem Schild -
+   * wann und wo gekauft. Jedes einzeln überspringbar, denn
+   * fehlende Angaben sind in HomeIQ immer erlaubt.
+   */
+  function anlegeAssistent(g) {
+    var teil = '';
+
+    if (anlegeSchritt === 1) {
+      teil =
+        scanBlock() +
+        '<div class="felder">' +
+          '<label class="feld weit"><span>Name</span><input type="text" id="ge_name" value="' +
+            esc(g.name) + '" placeholder="z. B. Waschmaschine Küche"></label>' +
+          feldWahl('ge_kategorie', 'Kategorie', g.kategorie, KATEGORIEN) +
+          '<label class="feld weit"><span>Standort</span><input type="text" id="ge_standort" value="' +
+            esc(g.standort) + '" placeholder="Raum, Gebäude"></label>' +
+          feldText('ge_hersteller', 'Hersteller', g.identitaet.hersteller, 'z. B. Bosch') +
+          feldText('ge_modell', 'Modell', g.identitaet.modell, '') +
+        '</div>' +
+        fotoFeld('bild', 'Bild vom Gerät',
+          'Steht später in der Liste und in der Akte. Ein Foto von vorn genügt.');
+
+    } else if (anlegeSchritt === 2) {
+      teil =
+        '<p class="assistenttext">Das Typenschild klebt meist hinten, unten oder ' +
+          'innen an der Tür. Die Nummern dort entscheiden später, ob ein Ersatzteil ' +
+          'passt und ob eine Rückrufaktion dein Gerät betrifft.</p>' +
+        '<div class="schildzeile">' +
+          '<div class="felder schildfelder" id="ge_nummern">' +
+            nummernFelder(g.identitaet.hersteller, g.identitaet.nummern) +
+          '</div>' +
+          schildBlock() +
+        '</div>' +
+        fotoFeld('typenschild', 'Foto vom Typenschild',
+          'Bleibt als Dokument beim Gerät – dann musst du nie wieder hinter die ' +
+          'Maschine kriechen.');
+
+    } else {
+      teil =
+        '<div class="felder">' +
+          feldWahl('ge_kaufart', 'Gekauft als', (g.kauf && g.kauf.art) || 'neu',
+            KAUFART_LABEL) +
+          feldDatum('ge_vertrag', 'Vertragsschluss', g.kauf.vertragsDatum) +
+          feldDatum('ge_kaufdatum', 'Übergabe', g.kauf.datum) +
+          '<label class="feld weit"><span>Verkäufer</span><input type="text" id="ge_verkaeufer" value="' +
+            esc(g.kauf.verkaeufer) + '"></label>' +
+          feldText('ge_preis', 'Preis in Euro',
+            g.kauf.preisCent ? (g.kauf.preisCent / 100).toFixed(2).replace('.', ',') : '', '0,00') +
+        '</div>' +
+        /* Die beiden Daten werden ständig verwechselt, und sie
+           entscheiden über verschiedene Fristen: Das Widerrufs-
+           recht hängt am Erhalt, die Gewährleistung ebenfalls -
+           der Vertrag dagegen sagt, welches Recht überhaupt gilt
+           und was vereinbart war. */
+        '<div class="erklaerkasten">' +
+          '<p><b>Vertragsschluss</b> ist der Tag, an dem du bestellt oder ' +
+            'unterschrieben hast – das Datum auf der Bestellbestätigung.</p>' +
+          '<p><b>Übergabe</b> ist der Tag, an dem du das Gerät in der Hand ' +
+            'hattest – Lieferung oder Abholung. Von diesem Tag an laufen ' +
+            'Gewährleistung und Widerrufsfrist.</p>' +
+          '<p>Im Laden ist beides derselbe Tag. Beim Versand liegen oft Tage ' +
+            'dazwischen; kennst du nur eines, trag das ein und lass das andere leer.</p>' +
+        '</div>' +
+        fotoFeld('kaufbeleg', 'Kaufbeleg',
+          'Rechnung oder Kassenbon, fotografiert oder als PDF. Ohne Beleg wird ' +
+          'jede Gewährleistung zur Diskussion.');
+    }
+
+    var letzter = anlegeSchritt === ANLEGE_SCHRITTE.length;
+    return '<div class="schildScan bearbeiten assistent">' +
+      '<h2 class="formularkopf">Neues Gerät</h2>' +
+      anlegeFortschritt() +
+      teil +
+      (geraetMeldung
+        ? '<p class="meldung ' + esc(geraetMeldung.art) + '">' + esc(geraetMeldung.text) + '</p>'
+        : '') +
+      '<div class="assistentfuss">' +
+        (anlegeSchritt > 1
+          ? '<button type="button" class="knopf zart" data-anl-zurueck="1">Zurück</button> '
+          : '<button type="button" class="knopf zart" data-ge-abbrechen="1">Abbrechen</button> ') +
+        (letzter
+          ? '<button type="button" class="knopf" data-ge-speichern="1">Gerät anlegen</button>'
+          : '<button type="button" class="knopf" data-anl-weiter="1">Weiter</button>') +
+      '</div>' +
+      /* Später nachtragen ist immer erlaubt - das muss man
+         sehen, sonst füllt man Felder aus, die man nicht kennt. */
+      (letzter ? '' : '<p class="assistentzart">Was du nicht weißt, lässt du leer ' +
+        'und trägst es später nach.</p>') +
+      '</div>';
+  }
+
+  function geraetFormularGanz(g) {
+    var neu = false;
     var urteil = SH.bewerteAnliegen(g.kategorie, '');
 
     return '<div class="schildScan bearbeiten">' +
@@ -984,6 +1135,57 @@
       '</div>';
   }
 
+  /**
+   * Rettet, was im offenen Fenster steht, in den Entwurf.
+   *
+   * Der Assistent zeigt je Fenster nur seine eigenen Felder. Ein
+   * `geraetAusFeldern` über alle Felder läse für die anderen
+   * leere Zeichenketten zurück und löschte damit beim Blättern,
+   * was man gerade eingetippt hat. Deshalb wird nur übernommen,
+   * was auch wirklich auf dem Bildschirm steht.
+   */
+  function entwurfSichern(entwurf) {
+    var g = entwurf || leeresGeraet();
+    function nimm(id, setzen) {
+      var e = document.getElementById(id);
+      if (e) setzen(String(e.value));
+    }
+
+    nimm('ge_name', function (v) { g.name = v; });
+    nimm('ge_kategorie', function (v) { g.kategorie = v; });
+    nimm('ge_standort', function (v) { g.standort = v; });
+    nimm('ge_notiz', function (v) { g.notiz = v; });
+    nimm('ge_hersteller', function (v) { g.identitaet.hersteller = v; });
+    nimm('ge_modell', function (v) { g.identitaet.modell = v; });
+    nimm('ge_handbuch', function (v) { g.handbuch.url = adresseOrdnen(v).url || ''; });
+
+    nimm('ge_kaufart', function (v) { g.kauf.art = v || 'neu'; });
+    nimm('ge_kaufdatum', function (v) { g.kauf.datum = v; });
+    nimm('ge_vertrag', function (v) { g.kauf.vertragsDatum = v; });
+    nimm('ge_verkaeufer', function (v) { g.kauf.verkaeufer = v; });
+    nimm('ge_preis', function (v) {
+      var c = zuHundertstel(v);
+      if (c !== null) g.kauf.preisCent = c;
+    });
+
+    /* Die Nummern nur, wenn ihr Block offen steht - sonst stünde
+       nach einem Blättern keine einzige mehr da. */
+    if (document.getElementById('ge_nummern')) {
+      var nummern = [];
+      var felder = document.querySelectorAll('.ge_nummer');
+      for (var i = 0; i < felder.length; i++) {
+        var wert = felder[i].value;
+        if (!wert || !String(wert).trim()) continue;
+        var eintrag = { art: felder[i].getAttribute('data-art'), wert: String(wert).trim() };
+        var besch = felder[i].getAttribute('data-beschriftung');
+        if (besch) eintrag.beschriftung = besch;
+        nummern.push(eintrag);
+      }
+      g.identitaet.nummern = nummern;
+    }
+    return g;
+  }
+
   function geraetAusFeldern(vorlage) {
     var nummern = [];
     var felder = document.querySelectorAll('.ge_nummer');
@@ -1035,6 +1237,91 @@
     };
   }
 
+  /**
+   * Macht aus dem Entwurf ein vollständiges Gerät.
+   *
+   * Der Entwurf trägt nur, was jemand eingetippt hat; alles
+   * Übrige (Kennung, Listen, Zeitstempel) kommt aus der Vorlage.
+   */
+  function geraetAusEntwurf(entwurf, vorlage) {
+    var g = entwurf;
+    g.id = vorlage.id;
+    g.status = g.status || vorlage.status || 'aktiv';
+    g.identitaet.eprelId = g.identitaet.eprelId
+      || (vorlage.identitaet ? vorlage.identitaet.eprelId : null);
+    g.identitaet.typenschildFotoId = g.identitaet.typenschildFotoId
+      || (vorlage.identitaet ? vorlage.identitaet.typenschildFotoId : null);
+    g.kauf.belegDokumentId = g.kauf.belegDokumentId
+      || (vorlage.kauf ? vorlage.kauf.belegDokumentId : null);
+    g.ansprueche = g.ansprueche || vorlage.ansprueche || [];
+    g.stoerungen = g.stoerungen || vorlage.stoerungen || [];
+    g.aufgaben = g.aufgaben || vorlage.aufgaben || [];
+    g.dokumente = g.dokumente || vorlage.dokumente || [];
+    if (g.lieferungen === undefined) g.lieferungen = vorlage.lieferungen;
+    g.geaendert = new Date().toISOString();
+    return g;
+  }
+
+  /**
+   * Legt die im Assistenten gesammelten Fotos beim Gerät ab.
+   *
+   * Erst jetzt, nach dem Anlegen: Vorher gibt es keine
+   * Gerätekennung, zu der ein Dokument gehören könnte, und ein
+   * Abbruch hinterliesse Dateien ohne Besitzer.
+   *
+   * Nacheinander, und jedes für sich: Scheitert eines, sind die
+   * anderen trotzdem da. Ein Gerät ohne Bild ist ärgerlich, ein
+   * Gerät ohne Kaufbeleg wäre teuer - keines davon ist ein Grund,
+   * das ganze Anlegen rückgängig zu machen.
+   */
+  function anlegeFotosAblegen(g) {
+    var belege = window.App.zustand.belege;
+    if (!belege) return Promise.resolve(0);
+
+    var arten = [
+      { welche: 'bild', typ: 'bild', titel: 'Gerätebild', kante: 1280, guete: 0.82 },
+      { welche: 'typenschild', typ: 'typenschild', titel: 'Typenschild', kante: 2000, guete: 0.88 },
+      { welche: 'kaufbeleg', typ: 'kaufbeleg', titel: 'Kaufbeleg', kante: 2000, guete: 0.85 }
+    ].filter(function (a) { return !!anlegeFotos[a.welche]; });
+
+    var gezaehlt = 0;
+    var kette = Promise.resolve();
+    arten.forEach(function (a) {
+      kette = kette.then(function () {
+        var datei = anlegeFotos[a.welche];
+        var id = 'dok_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+        var vorbereiten = (window.Bild && /^image\//.test(String(datei.type || '')))
+          ? window.Bild.verkleinern(datei, { maxKante: a.kante, guete: a.guete })
+          : Promise.resolve({ datei: datei, name: datei.name, mime: datei.type,
+              groesse: datei.size, verkleinert: false });
+
+        return vorbereiten.then(function (fassung) {
+          return belege.ablegen(id, fassung.datei || datei, {
+            dateiname: fassung.name, mime: fassung.mime, groesseBytes: fassung.groesse
+          }).then(function (r) {
+            if (!r.erfolg) return null;
+            var d = {
+              id: id, titel: a.titel, typ: a.typ,
+              dateiname: fassung.name, mime: fassung.mime,
+              groesseBytes: fassung.groesse, driveFileId: null, ocrText: '',
+              bezug: { art: 'geraet', id: g.id },
+              erstellt: g.kauf.datum || stichtagStand
+            };
+            g.dokumente = (g.dokumente || []).concat([d]);
+            if (a.welche === 'bild') g.bildId = id;
+            if (a.welche === 'typenschild') g.identitaet.typenschildFotoId = id;
+            if (a.welche === 'kaufbeleg') g.kauf.belegDokumentId = id;
+            gezaehlt++;
+            return sofortHinauf(d);
+          });
+        }).catch(function () { return null; });
+      });
+    });
+
+    return kette.then(function () { return gezaehlt; });
+  }
+
   function geraetPruefen(g) {
     var fehler = [];
     if (!String(g.name).trim()) fehler.push('Ohne Namen ist das Gerät in der Übersicht nicht zu finden.');
@@ -1055,7 +1342,13 @@
       : geraete.filter(function (x) { return x.id === bearbeiteGeraet; })[0];
     if (!vorlage) { bearbeiteGeraet = null; zeichnen(); return; }
 
-    var g = geraetAusFeldern(vorlage);
+    /* Im Assistenten steht nur das letzte Fenster auf dem
+       Bildschirm. Gespeichert wird deshalb der Entwurf, in den
+       jedes Fenster beim Verlassen hineingeschrieben hat - und
+       zuletzt dieses hier. */
+    var g = neu
+      ? geraetAusEntwurf(entwurfSichern(scanGeraet || leeresGeraet()), vorlage)
+      : geraetAusFeldern(vorlage);
     var fehler = geraetPruefen(g);
     if (fehler.length) {
       geraetMeldung = { art: 'fehler', text: fehler.join(' ') };
@@ -1098,7 +1391,16 @@
           : '. Ohne Gewährleistungsanspruch.')
       : 'Gerät geändert.' };
     var erstes = neu && geraete.length === 1;
-    sichern().then(function () {
+    var fotos = neu ? anlegeFotosAblegen(g) : Promise.resolve(0);
+    fotos.then(function (anzahl) {
+      if (anzahl) {
+        geraetMeldung.text += ' ' + anzahl +
+          (anzahl === 1 ? ' Aufnahme übernommen.' : ' Aufnahmen übernommen.');
+      }
+      anlegeFotos = { bild: null, typenschild: null, kaufbeleg: null };
+      anlegeSchritt = 1;
+      zeichnen();
+    }).then(sichern).then(function () {
       /* Beim allerersten Gerät zurück zur Übersicht – dort sieht man,
          dass tatsächlich etwas entstanden ist. */
       if (erstes) window.location.href = 'index.html';
@@ -4123,7 +4425,22 @@
       lagezeile() +
       (bearbeiteGeraet
         ? geraetFormular(bearbeiteGeraet === 'neu' ? (scanGeraet || leeresGeraet()) : geraet)
-        : schild()) +
+        : schild());
+
+    /* Beim Anlegen endet die Seite hier.
+       -------------------------------------------------------
+       Darunter standen bisher Schutz, Wartung, Störungen,
+       Dokumente und Brennstoff - vom zuletzt geöffneten Gerät.
+       Wer ein neues Gerät anlegt, sieht also die Fristen eines
+       anderen und die Leiste lädt ein, dorthin zu wechseln,
+       mitten im Ausfüllen. */
+    if (bearbeiteGeraet === 'neu') {
+      zeichneHtml(html + fussnote() +
+        '<div class="leistenluft" aria-hidden="true"></div>');
+      return;
+    }
+
+    html +=
       leisteHtml([
       /* Dokumente zuerst, und beim Öffnen gleich offen:
          Rechnung, Handbuch und Garantiekarte sind das, wofür die
@@ -4185,6 +4502,22 @@
   }
 
   function nachZeichnen(huelle) {
+    /* Die drei Dateifelder des Assistenten. Sie sammeln nur -
+       gespeichert wird erst beim Anlegen, wenn das Gerät eine
+       Kennung hat, zu der ein Dokument gehören kann. */
+    ['bild', 'typenschild', 'kaufbeleg'].forEach(function (welche) {
+      var f = huelle.querySelector('#anl_' + welche);
+      if (!f) return;
+      f.addEventListener('change', function () {
+        var d = this.files && this.files[0];
+        this.value = '';
+        if (!d) return;
+        scanGeraet = entwurfSichern(scanGeraet || leeresGeraet());
+        anlegeFotos[welche] = d;
+        zeichnen();
+      });
+    });
+
     /* Das Dateifeld fuer den Rechnungsscan. Es wird bei jedem
        Neuaufbau ersetzt, also hier und nicht einmalig verdrahtet. */
     var bildfeld = huelle.querySelector('#ge_bilddatei');
@@ -4632,6 +4965,32 @@
       scan = null; schildScan = null; scanGeraet = null;
       zeichnen(); return;
     }
+    var anlWeiter = e.target.closest('[data-anl-weiter]');
+    var anlZurueck = e.target.closest('[data-anl-zurueck]');
+    if (anlWeiter || anlZurueck) {
+      /* Erst retten, was im Fenster steht, dann blättern. */
+      scanGeraet = entwurfSichern(scanGeraet || leeresGeraet());
+      anlegeSchritt += anlWeiter ? 1 : -1;
+      if (anlegeSchritt < 1) anlegeSchritt = 1;
+      if (anlegeSchritt > ANLEGE_SCHRITTE.length) anlegeSchritt = ANLEGE_SCHRITTE.length;
+      geraetMeldung = null;
+      if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (x) { } }
+      zeichnen(); return;
+    }
+
+    var fotoNeu = e.target.closest('[data-foto-neu]');
+    if (fotoNeu) {
+      var feld = document.getElementById('anl_' + fotoNeu.getAttribute('data-foto-neu'));
+      if (feld) feld.click();
+      return;
+    }
+    var fotoWeg = e.target.closest('[data-foto-weg]');
+    if (fotoWeg) {
+      scanGeraet = entwurfSichern(scanGeraet || leeresGeraet());
+      anlegeFotos[fotoWeg.getAttribute('data-foto-weg')] = null;
+      zeichnen(); return;
+    }
+
     if (e.target.closest('[data-ge-speichern]')) { alleSchliessen(null); geraetSpeichern(); return; }
     if (e.target.closest('[data-ge-abbrechen]')) {
       alleSchliessen(null);
@@ -4643,6 +5002,10 @@
       scan = null;
       schildScan = null;
       scanGeraet = null;
+      /* Die Aufnahmen verschwinden mit dem Formular - sie waren
+         nie irgendwo gespeichert, genau dafür warten sie hier. */
+      anlegeFotos = { bild: null, typenschild: null, kaufbeleg: null };
+      anlegeSchritt = 1;
       geraetMeldung = { art: 'hinweis', text: 'Abgebrochen, nichts geändert.' };
       zeichnen(); return;
     }
