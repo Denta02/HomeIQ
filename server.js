@@ -229,6 +229,7 @@ function faehigkeiten(antwort, anfrage) {
     ki: k.an,
     kiZwecke: k.zwecke,
     kiLogin: k.login,
+    pro: pro.an,
     version: process.env.K_REVISION || 'lokal'
   }, anfrage);
 }

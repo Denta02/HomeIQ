@@ -109,6 +109,49 @@
   }
 
   /**
+   * Der Pro-Stand für die Anzeige, siehe prostatus.js.
+   *
+   * Hier wird nur aufgebaut, nichts gefragt: Der Start wartet auf
+   * keinen Server. Gefragt wird, wenn jemand das Menü öffnet oder
+   * die Geräteakte schon steht.
+   */
+  function proAufbauen() {
+    if (!window.ProStatus) return;
+    function lage() {
+      try { return (zustand.drive && zustand.drive.status && zustand.drive.status()) || {}; }
+      catch (e) { return {}; }
+    }
+    zustand.pro = window.ProStatus.erzeuge({
+      angemeldet: function () { return !!lage().angemeldet; },
+      konto: function () { return lage().konto; },
+      token: function () {
+        return zustand.drive && zustand.drive.tokenLesen ? zustand.drive.tokenLesen() : null;
+      },
+      lesen: function () { return einstellungLesen('pro', null); },
+      setzen: function (m) { return einstellungSetzen('pro', m); },
+      hole: !window.fetch ? null : function (token) {
+        var ruf = window.fetch(serverUrl('api/pro/check'),
+          { method: 'POST', headers: { 'x-id-token': token } });
+        return window.Zeitlimit ? window.Zeitlimit.um(ruf, 10000, 'Der Pro-Stand') : ruf;
+      }
+    });
+  }
+
+  function proStand() { return zustand.pro ? zustand.pro.stand() : { lage: 'aus' }; }
+
+  function proVorbereiten() {
+    return zustand.pro ? zustand.pro.vorbereiten() : Promise.resolve(proStand());
+  }
+
+  function proLaden(frischReicht) {
+    return zustand.pro ? zustand.pro.laden(frischReicht) : Promise.resolve(proStand());
+  }
+
+  function proKeinMerken() {
+    return zustand.pro ? zustand.pro.keinMerken() : Promise.resolve();
+  }
+
+  /**
    * Startet die App. Liefert ein Promise auf den Zustand.
    * Wirft nicht – Fehler stehen im Zustand und werden angezeigt.
    */
@@ -234,6 +277,8 @@
         zustand.driveArt = 'web';
       }
     }
+
+    proAufbauen();
 
     zustand.sync = window.Sync.erzeuge({
       speicher: zustand.speicher,
@@ -1238,6 +1283,10 @@
     einstellungLesen: einstellungLesen,
     einstellungSetzen: einstellungSetzen,
     speichern: speichern,
+    proStand: proStand,
+    proVorbereiten: proVorbereiten,
+    proLaden: proLaden,
+    proKeinMerken: proKeinMerken,
     zuruecksetzen: zuruecksetzen,
     lageText: lageText,
     zustand: zustand
