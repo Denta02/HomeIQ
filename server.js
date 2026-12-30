@@ -19,9 +19,12 @@ const fs = require('fs');
 const path = require('path');
 
 const KI = require('./ki.js');
+const Pro = require('./pro.js');
 
 const WURZEL = path.join(__dirname, 'public');
-const ki = KI.erzeuge();
+/* Aus, solange PRO_AN nicht gesetzt ist. Dann läuft alles wie vorher. */
+const pro = Pro.erzeuge({ antworte: antwortJson });
+const ki = KI.erzeuge({ pro: pro });
 const PORT = Number(process.env.PORT) || 8080;
 
 const TYPEN = {
@@ -233,7 +236,10 @@ function faehigkeiten(antwort, anfrage) {
 const ENDPUNKTE = {
   '/api/gesundheit': gesundheit,
   '/api/faehigkeiten': faehigkeiten,
-  '/api/ki': (antwort, anfrage) => ki.bearbeite(antwort, anfrage)
+  '/api/ki': (antwort, anfrage) => ki.bearbeite(antwort, anfrage),
+  '/api/pro/check': pro.check,
+  '/api/pro/add': pro.add,
+  '/api/pro/list': pro.list
 };
 
 /* ================================================================

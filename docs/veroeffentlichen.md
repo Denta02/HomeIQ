@@ -175,6 +175,36 @@ weiter, taugt aber nicht als Nachweis. Der Server antwortet dann mit
 `code: "ANMELDUNG"`, und die App bietet an derselben Stelle „Mit
 Google anmelden" an – einmal neu anmelden genügt.
 
+### Pro-Zugang (Firestore)
+
+Ist **standardmäßig aus**. Solange `PRO_AN` fehlt, ändert sich nichts.
+
+Einmalig in der Cloud Console, im Projekt von HomeIQ:
+
+1. Firestore-Datenbank `(default)`, Standard-Edition, nativer Modus,
+   `europe-west1`, restriktive Regeln. Die Sammlung `proUsers` legt
+   der Server selbst an.
+2. Dem Dienstkonto des Cloud-Run-Dienstes die Rolle **Cloud
+   Datastore-Nutzer** (`roles/datastore.user`) geben.
+3. Ein Secret `ADMIN_SECRET` mit mindestens 20 Zeichen anlegen und
+   dem Dienst als Umgebungsvariable geben. Ein **anderer** Wert als
+   bei VehicleIQ. Ohne das Secret bleibt der Admin-Zugang zu.
+
+```
+PRO_AN=an             # schaltet Pro ein
+PRO_KONTINGENT=200    # KI-Aktionen je Konto und Monat
+ADMIN_SECRET=…        # als Secret, nicht als Klartext
+```
+
+**Achtung, zwei Variablen bekommen mit `PRO_AN=an` eine andere
+Bedeutung:**
+
+- `KI_KONTEN` ist dann die Liste der **Freikonten** (Pro ohne Eintrag
+  und ohne Kontingent). Leer heißt dann „niemand", nicht mehr „jeder".
+- `KI_TAGESLIMIT` ist nur noch die Notbremse für alle zusammen. Die
+  Vorgabe steigt auf 3000. Steht dort noch ein kleiner Wert, gilt
+  der – also löschen oder hochsetzen.
+
 ### Die Region muss zum Modell passen
 
 Das ist die Stelle, an der es beim ersten Mal hakt. Die

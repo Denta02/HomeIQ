@@ -22,7 +22,12 @@
  *   KI_THINKING      leer, "low" oder "high"
  *   KI_LOGIN         "an" verlangt ein angemeldetes Google-Konto
  *   KI_KONTEN        Komma-getrennte E-Mails; leer = jedes Konto
- *   KI_TAGESLIMIT    Anfragen pro Tag über alle Nutzer. Vorgabe 200.
+ *                    Mit PRO_AN=an ändert sich die Bedeutung: Dann
+ *                    sind es Freikonten, siehe pro.js
+ *   KI_TAGESLIMIT    Anfragen pro Tag über alle Nutzer zusammen.
+ *                    Vorgabe 200, mit PRO_AN=an 3000: Dann zählt
+ *                    jedes Konto für sich, und das hier ist nur noch
+ *                    die Notbremse
  *   HOMEIQ_CLIENT_ID Eine oder mehrere OAuth-Client-IDs, durch
  *                    Komma getrennt. Leer heißt: nicht prüfen,
  *                    wessen App das Token ausgestellt hat
@@ -43,6 +48,12 @@ function einstellungen(umgebung) {
   var denken = ['low', 'high'].indexOf(String(u.KI_THINKING || '')) !== -1
     ? String(u.KI_THINKING) : '';
   var limit = parseInt(u.KI_TAGESLIMIT, 10);
+  /* 200 am Tag für alle zusammen reichen, solange nur einer die KI
+     benutzt. Mit zahlenden Konten wäre es eine Falle: 300 Leute mit
+     je einer Rechnung, und ab dem 201. bekäme jemand für sein Geld
+     "Für heute aufgebraucht". Mit Pro begrenzt das eigene
+     Monatskontingent; diese Zahl fängt nur noch Ausreißer ab. */
+  var vorgabeLimit = String(u.PRO_AN || '').trim().toLowerCase() === 'an' ? 3000 : 200;
   return {
     an: String(u.KI_AN || '').toLowerCase() === 'an',
     modell: u.KI_MODELL || 'gemini-3.1-flash-lite',
@@ -65,7 +76,7 @@ function einstellungen(umgebung) {
     clientIds: String(u.HOMEIQ_CLIENT_ID || '').split(',')
       .map(function (x) { return x.trim(); })
       .filter(Boolean),
-    tagesLimit: Number.isFinite(limit) && limit > 0 ? limit : 200
+    tagesLimit: Number.isFinite(limit) && limit > 0 ? limit : vorgabeLimit
   };
 }
 
@@ -563,7 +574,9 @@ function pruefeAnmeldung(token, einst, hole) {
       if (einst.konten.length && einst.konten.indexOf(email) === -1) {
         return { ok: false, fehler: 'Dieses Konto ist nicht freigeschaltet.' };
       }
-      return { ok: true, email: email };
+      /* `aud` reist mit: pro.js prüft damit, ob das Token aus unserem
+         Google-Projekt stammt. */
+      return { ok: true, email: email, aud: d.aud };
     })
     .catch(function () { return { ok: false, fehler: 'Die Anmeldung ließ sich nicht prüfen.' }; });
 }
@@ -622,7 +635,7 @@ function metadaten(hole, jetzt) {
   var uhr = jetzt || function () { return Date.now(); };
   var BASIS = 'http://metadata.google.internal/computeMetadata/v1/';
   var KOPF = { headers: { 'Metadata-Flavor': 'Google' } };
-  var token = null, gueltigBis = 0, projekt = null;
+  var token = null, gueltigBis = 0, projekt = null, nummer = null;
 
   function hol(pfad) {
     return hole(BASIS + pfad, KOPF).then(function (a) {
@@ -635,6 +648,13 @@ function metadaten(hole, jetzt) {
     if (projekt) return Promise.resolve(projekt);
     return hol('project/project-id').then(function (a) { return a.text(); })
       .then(function (t) { projekt = String(t).trim(); return projekt; });
+  }
+
+  /** Die Projektnummer – sie steht vorn in jeder eigenen Client-ID. */
+  function projektNummer() {
+    if (nummer) return Promise.resolve(nummer);
+    return hol('project/numeric-project-id').then(function (a) { return a.text(); })
+      .then(function (t) { nummer = String(t).trim(); return nummer; });
   }
 
   function zugriffToken() {
@@ -650,9 +670,10 @@ function metadaten(hole, jetzt) {
       });
   }
 
-  function zuruecksetzen() { token = null; gueltigBis = 0; projekt = null; }
+  function zuruecksetzen() { token = null; gueltigBis = 0; projekt = null; nummer = null; }
 
-  return { projektId: projektId, zugriffToken: zugriffToken, zuruecksetzen: zuruecksetzen };
+  return { projektId: projektId, projektNummer: projektNummer,
+    zugriffToken: zugriffToken, zuruecksetzen: zuruecksetzen };
 }
 
 /** Holt den Text aus der Vertex-Antwort. Denk-Teile zählen nicht mit. */
@@ -779,6 +800,10 @@ function erzeuge(optionen) {
   var meta = o.metadaten || (hole ? metadaten(hole, uhr) : null);
   var abbruch = o.abbruch ||
     (typeof AbortController === 'function' ? function () { return new AbortController(); } : null);
+  /* Der Pro-Zugang aus pro.js. Hereingereicht statt geladen: pro.js
+     braucht seinerseits Teile von hier. Ist er nicht da oder nicht
+     eingeschaltet, gilt der bisherige Weg unverändert. */
+  var pro = o.pro && o.pro.an ? o.pro : null;
 
   function antwortJson(antwort, status, daten, anfrage) {
     var text = JSON.stringify(daten);
@@ -802,7 +827,7 @@ function erzeuge(optionen) {
     return {
       an: einst.an && !!hole,
       modell: einst.an ? einst.modell : null,
-      login: einst.loginNoetig,
+      login: einst.loginNoetig || !!pro,
       zwecke: einst.an ? ERLAUBTE_ZWECKE.slice() : [],
       rest: Math.max(einst.tagesLimit - grenze.stand().anzahl, 0)
     };
@@ -836,14 +861,16 @@ function erzeuge(optionen) {
       }, anfrage);
     }
 
-    var anmeldung = einst.loginNoetig
-      ? pruefeAnmeldung(anfrage.headers && anfrage.headers['x-id-token'], einst, hole)
-      : Promise.resolve({ ok: true, email: null });
+    var tokenKopf = anfrage.headers && anfrage.headers['x-id-token'];
+    var anmeldung = pro ? pro.anmeldung(tokenKopf)
+      : einst.loginNoetig ? pruefeAnmeldung(tokenKopf, einst, hole)
+        : Promise.resolve({ ok: true, email: null });
 
     return anmeldung.then(function (a) {
       if (!a.ok) {
         grenze.erstatten();
-        antwortJson(antwort, 401, { fehler: a.fehler, code: 'ANMELDUNG' }, anfrage);
+        antwortJson(antwort, a.status || 401,
+          { fehler: a.fehler, code: a.code || 'ANMELDUNG' }, anfrage);
         return;
       }
 
@@ -854,12 +881,27 @@ function erzeuge(optionen) {
           antwortJson(antwort, geprueft.status, { fehler: geprueft.fehler }, anfrage);
           return;
         }
-        return frageVertex(geprueft.body, einst, { hole: hole, metadaten: meta, abbruch: abbruch })
-          .then(function (r) {
-            console.log('KI ' + geprueft.body.zweck + ' | ' + r.modell +
-                        ' | rest heute ' + erlaubt.rest);
-            antwortJson(antwort, 200, { text: r.text, modell: r.modell }, anfrage);
-          });
+        /* Erst nach der Prüfung des Inhalts: Eine Anfrage, die gar
+           nicht bis zur KI kommt, soll auch nichts kosten. */
+        var buchung = pro ? pro.buchen(a.email) : Promise.resolve({ erlaubt: true });
+        return buchung.then(function (b) {
+          if (!b.erlaubt) {
+            grenze.erstatten();
+            antwortJson(antwort, b.status, { fehler: b.fehler, code: b.code }, anfrage);
+            return;
+          }
+          return frageVertex(geprueft.body, einst, { hole: hole, metadaten: meta, abbruch: abbruch })
+            .then(function (r) {
+              console.log('KI ' + geprueft.body.zweck + ' | ' + r.modell +
+                          ' | rest heute ' + erlaubt.rest);
+              antwortJson(antwort, 200, { text: r.text, modell: r.modell }, anfrage);
+            }, function (e) {
+              /* Nichts geliefert, also nichts berechnet. Danach geht
+                 der Fehler denselben Weg wie bisher. */
+              var zurueck = pro ? pro.erstatten(a.email, b) : Promise.resolve();
+              return zurueck.then(function () { throw e; });
+            });
+        });
       });
     }).catch(function (e) {
       grenze.erstatten();
