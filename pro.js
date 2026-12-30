@@ -242,6 +242,16 @@ function datenbank(hole, meta) {
     });
   }
 
+  /** Entfernt den Eintrag. Gab es keinen, ist das auch recht. */
+  function entfernen(email) {
+    return nameVon(email).then(function (name) {
+      return rufe(':commit', { body: { writes: [{ delete: name }] } });
+    }).then(function (r) {
+      if (!r.ok) throw fehlerAus(r, 'entfernen');
+      return true;
+    });
+  }
+
   function alle() {
     var liste = [];
     function seite(marke, n) {
@@ -258,7 +268,7 @@ function datenbank(hole, meta) {
     return seite(null, 1);
   }
 
-  return { lesen: lesen, schreiben: schreiben, alle: alle };
+  return { lesen: lesen, schreiben: schreiben, entfernen: entfernen, alle: alle };
 }
 
 /* ================================================================
@@ -321,19 +331,25 @@ function erzeuge(optionen) {
       fehler: 'Dein Pro-Status lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.' };
   }
 
-  /** Stand eines Kontos für die Anzeige. Wirft bei Datenbankfehlern. */
+  /**
+   * Stand eines Kontos für die Anzeige. Wirft bei Datenbankfehlern.
+   * `gespeichert` sagt, ob zu diesem Konto etwas bei uns liegt – das
+   * will die Konto-löschen-Seite wissen, auch wenn Pro abgelaufen
+   * ist oder das Konto den Eintrag gar nicht braucht.
+   */
   function status(email) {
     var monat = monatVon(uhr());
-    if (istFrei(email)) {
-      return Promise.resolve({ pro: true, frei: true, gueltigBis: null, kontingent: null });
-    }
     return db.lesen(email).then(function (d) {
+      if (istFrei(email)) {
+        return { pro: true, frei: true, gespeichert: !!d, gueltigBis: null, kontingent: null };
+      }
       var f = d ? d.felder : null;
       var pro = eintragIstPro(f, uhr());
       var weg = verbrauchtIm(f, monat);
       return {
         pro: pro,
         frei: false,
+        gespeichert: !!d,
         gueltigBis: pro && f.gueltigBis ? f.gueltigBis.zeit : null,
         kontingent: pro ? {
           monat: monat, gesamt: einst.kontingent, verbraucht: weg,
@@ -451,6 +467,30 @@ function erzeuge(optionen) {
     }).catch(function (e) { stoerung(antwort, anfrage, 'check', e); });
   }
 
+  /**
+   * /api/konto/loeschen – entfernt, was zu einem Konto bei uns liegt.
+   *
+   * Welches Konto, sagt allein das geprüfte Token. Eine Adresse aus
+   * der Anfrage wird nicht einmal gelesen: Sonst könnte jeder
+   * Angemeldete fremde Einträge löschen.
+   */
+  function kontoLoeschen(antwort, anfrage) {
+    if (!eingang(antwort, anfrage, 'loeschen ', 5)) return Promise.resolve();
+    return anmeldung(anfrage.headers['x-id-token']).then(function (a) {
+      if (!a.ok) {
+        antworte(antwort, a.status, { fehler: a.fehler, code: a.code }, anfrage);
+        return;
+      }
+      return db.entfernen(a.email).then(function () {
+        antworte(antwort, 200, { geloescht: true }, anfrage);
+      });
+    }).catch(function (e) {
+      melde('Konto loeschen', e);
+      antworte(antwort, 503, { code: 'NICHT_GELOESCHT',
+        fehler: 'Der Eintrag ließ sich gerade nicht löschen. Bitte gleich noch einmal versuchen.' }, anfrage);
+    });
+  }
+
   function adminDarf(antwort, anfrage) {
     if (!eingang(antwort, anfrage, 'admin ', 5)) return false;
     if (secretStimmt(anfrage.headers['x-secret'], einst.adminSecret)) return true;
@@ -524,6 +564,7 @@ function erzeuge(optionen) {
     buchen: buchen,
     erstatten: erstatten,
     check: check,
+    kontoLoeschen: kontoLoeschen,
     add: add,
     list: list
   };

@@ -82,6 +82,10 @@ function welt(o) {
       const wurzel = 'projects/homeiq-test/databases/(default)/documents/proUsers/';
       if (/:commit$/.test(url)) {
         const s = JSON.parse(opt.body).writes[0];
+        if (s.delete) {
+          w.konten.delete(s.delete.slice(wurzel.length));
+          return antwort(200, { writeResults: [{}] });
+        }
         const email = s.update.name.slice(wurzel.length);
         if (w.vorSchreiben) { const f = w.vorSchreiben; w.vorSchreiben = null; f(); }
         const da = w.konten.get(email);
@@ -230,13 +234,13 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
     p('fremde Seite', (await ruf(d.pro.check, { origin: 'https://boese.example', host: 'x' })).status, 403);
 
     p('ohne Eintrag kein Pro', (await check('tok-a@b.de')).daten,
-      { pro: false, frei: false, gueltigBis: null, kontingent: null });
+      { pro: false, frei: false, gespeichert: false, gueltigBis: null, kontingent: null });
     p('nachsehen legt nichts an', w.konten.size, 0);
 
     w.setze('a@b.de', { aktiv: true, gueltigBis: new Date('2027-01-30T00:00:00Z'),
       kontingentMonat: '2026-12', kontingentVerbraucht: 54, purchaseToken: 'geheim' });
     const r = await check('tok-a@b.de');
-    p('Pro mit Stand', r.daten, { pro: true, frei: false, gueltigBis: '2027-01-30T00:00:00.000Z',
+    p('Pro mit Stand', r.daten, { pro: true, frei: false, gespeichert: true, gueltigBis: '2027-01-30T00:00:00.000Z',
       kontingent: { monat: '2026-12', gesamt: 200, verbraucht: 54, rest: 146 } });
     p('Freikonto', (await check('tok-chef@b.de')).daten.frei, true);
 
@@ -399,6 +403,33 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
     p('sechster Versuch gebremst', stati, [401, 401, 401, 401, 401, 429]);
   }
 
+  /* ---------- Eintrag löschen ---------- */
+  {
+    const w = welt(); const d = dienst(w, { KI_KONTEN: 'chef@b.de' });
+    const weg = (t, koerper) => ruf(d.pro.kontoLoeschen, t ? { 'x-id-token': t } : {}, koerper);
+    w.setze('a@b.de', { aktiv: true, gueltigBis: null });
+    w.setze('opfer@b.de', { aktiv: true, gueltigBis: null });
+    w.setze('chef@b.de', { aktiv: true });
+
+    p('löschen ohne Anmeldung', (await weg('')).status, 401);
+    w.tokens.fremd = { aud: '999-x.apps.googleusercontent.com', email: 'a@b.de', email_verified: 'true' };
+    p('löschen mit fremdem Token', (await weg('fremd')).status, 401);
+    p('nichts passiert', w.konten.size, 3);
+
+    p('löschen', (await weg('tok-a@b.de', JSON.stringify({ email: 'opfer@b.de' }))).daten, { geloescht: true });
+    p('nur der eigene, egal was in der Anfrage steht', [...w.konten.keys()], ['opfer@b.de', 'chef@b.de']);
+    p('danach kein Pro mehr', (await kiRuf(d, 'a@b.de')).daten.code, 'PRO_NOETIG');
+    p('zweimal löschen ist kein Fehler', (await weg('tok-a@b.de')).status, 200);
+    p('Freikonto sieht seinen Eintrag',
+      (await ruf(d.pro.check, { 'x-id-token': 'tok-chef@b.de' })).daten.gespeichert, true);
+
+    w.dbFehler = true;
+    const r = await weg('tok-opfer@b.de');
+    p('Störung wird nicht als gelöscht gemeldet', [r.status, r.daten.code], [503, 'NICHT_GELOESCHT']);
+    w.dbFehler = false;
+    p('und der Eintrag steht noch', w.konten.has('opfer@b.de'), true);
+  }
+
   /* ---------- Am echten Server ---------- */
   {
     const { server } = require('../server.js');
@@ -407,6 +438,10 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
     for (const n of ['check', 'add', 'list']) {
       const r = await fetch(basis + '/api/pro/' + n, { method: 'POST' });
       p('Server: ' + n + ' ist aus', [r.status, (await r.json()).code], [503, 'AUS']);
+    }
+    {
+      const r = await fetch(basis + '/api/konto/loeschen', { method: 'POST' });
+      p('Server: löschen ist angeschlossen', [r.status, (await r.json()).code], [503, 'AUS']);
     }
     /* Der Admin-Kopf wird keiner Webseite freigegeben, auch der App nicht. */
     const v = await fetch(basis + '/api/pro/add', { method: 'OPTIONS',

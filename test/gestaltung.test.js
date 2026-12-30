@@ -356,7 +356,15 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
      aus VehicleIQ waere genau das passiert. */
   p('keine Werbung behauptet', /AdMob/.test(recht), false);
   p('kein OBD behauptet', /OBD/.test(recht), false);
-  p('keine Pro-Version behauptet', /Pro-Version/.test(recht), false);
+  p('kein Kauf behauptet, den es nicht gibt', /noch nicht/.test(
+    (recht.match(/Kaufen lässt sich Pro[^.]*\./) || [''])[0]), true);
+  /* Seit dem 30.12.2026 liegt mit Pro etwas auf dem Server. */
+  p('Pro-Eintrag beschrieben', /HomeIQ Pro: Eintrag auf unserem Server/.test(recht), true);
+  p('E-Mail genannt', /E-Mail-Adresse deines Google-Kontos/.test(recht), true);
+  p('Ort genannt', /Firestore\) in Belgien/.test(recht), true);
+  p('nicht mehr "liegt nichts"', /liegt nichts, was zu löschen/.test(recht), false);
+  p('alle vier KI-Funktionen genannt', ['Rechnung scannen:', 'Typenschild lesen:',
+    'Handbuch suchen:', 'KI-Hilfe bei Störungen:'].every(x => recht.indexOf(x) !== -1), true);
 }
 
 /* ---------- Die Wolke hat eine Grundgroesse ---------- */
@@ -412,7 +420,13 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('Papierkorb erklaert', /Papierkorb/.test(seite), true);
   p('30 Tage genannt', /30 Tage/.test(seite), true);
   p('sagt, was es NICHT anfasst', /nur\s+Dateien, die es selbst angelegt/.test(seite), true);
-  p('Serverlage benannt', /Dort liegt nichts/.test(seite), true);
+  /* "Dort liegt nichts" stand hier bis zum 30.12.2026 - und stimmte
+     mit dem ersten Pro-Eintrag nicht mehr. */
+  p('behauptet nicht mehr, der Server sei leer', /Dort liegt nichts/.test(seite), false);
+  p('Serverlage benannt', /Auf unserem Server/.test(seite)
+    && /Pro-Status/.test(seite), true);
+  p('zwei getrennte Knöpfe', /id="loeschen"/.test(seite) && /id="serverloeschen"/.test(seite), true);
+  p('Serveradresse geladen', /js\/server-adresse\.js/.test(seite), true);
 }
 
 
