@@ -41,7 +41,7 @@ p('public wird kopiert', liste.some(k => k.von === 'public'), true);
 
 /* Was der Server lädt, muss mitkommen. */
 const eigeneModule = [];
-['server.js', 'ki.js'].forEach(datei => {
+['server.js', 'ki.js', 'pro.js'].forEach(datei => {
   const voll = path.join(WURZEL, datei);
   if (!fs.existsSync(voll)) return;
   const quelle = fs.readFileSync(voll, 'utf8');

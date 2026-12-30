@@ -13,6 +13,7 @@ WORKDIR /app
 COPY package.json ./
 COPY server.js ./
 COPY ki.js ./
+COPY pro.js ./
 COPY public ./public
 
 ENV NODE_ENV=production
