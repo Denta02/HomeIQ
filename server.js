@@ -230,6 +230,7 @@ function faehigkeiten(antwort, anfrage) {
     kiZwecke: k.zwecke,
     kiLogin: k.login,
     pro: pro.an,
+    proSchranken: pro.schranken,
     version: process.env.K_REVISION || 'lokal'
   }, anfrage);
 }

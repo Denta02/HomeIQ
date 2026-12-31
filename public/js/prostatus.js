@@ -46,16 +46,39 @@ function proErzeuge(einst) {
     if (aus) return { lage: 'aus' };
     if (!angemeldet()) return { lage: 'abgemeldet' };
     if (!passt()) return { lage: 'unbekannt' };
-    if (merk.frei) return { lage: 'frei' };
-    if (!merk.pro) return { lage: 'kein' };
+    if (merk.frei) return mitSchranken({ lage: 'frei' });
+    if (!merk.pro) return mitSchranken({ lage: 'kein' });
     /* Inzwischen abgelaufen, und der Server hat sich noch nicht dazu
        geäußert: vielleicht verlängert, vielleicht nicht. */
     if (merk.gueltigBis && Date.parse(merk.gueltigBis) <= uhr()) return { lage: 'unbekannt' };
     /* Der Rest vom letzten Monat sagt nichts über diesen. */
     var monat = new Date(uhr()).toISOString().slice(0, 7);
     var k = merk.kontingent && merk.kontingent.monat === monat ? merk.kontingent : null;
-    return { lage: 'pro', gueltigBis: merk.gueltigBis || null, kontingent: k };
+    return mitSchranken({ lage: 'pro', gueltigBis: merk.gueltigBis || null, kontingent: k });
   }
+
+  /** Gehören auch Drive und mehrere Haushalte zu Pro? Sagt der Server. */
+  function mitSchranken(s) {
+    if (merk && merk.schranken) s.schranken = true;
+    return s;
+  }
+
+  /**
+   * Sind Drive und mehrere Haushalte hier nachweislich zu?
+   *
+   * Auch bei abgelaufener Anmeldung, solange das Konto bekannt ist:
+   * Sonst bäte die App stündlich um eine Anmeldung für einen
+   * Abgleich, den dieses Konto gar nicht hat. Jeder Zweifel zählt
+   * für den Menschen – eine Sicherung, die wegen einer Störung
+   * ausbleibt, fehlt genau dann, wenn man sie braucht.
+   */
+  function gesperrt() {
+    return !aus && passt() && (angemeldet() || !!konto()) &&
+      !merk.pro && !merk.frei && !!merk.schranken;
+  }
+
+  /** Wie alt die letzte Antwort ist, in Millisekunden. */
+  function alter() { return merk && merk.zeit ? uhr() - merk.zeit : Infinity; }
 
   function sichern() {
     if (!o.setzen) return Promise.resolve();
@@ -95,7 +118,7 @@ function proErzeuge(einst) {
         if (a.status !== 200 || !d || typeof d.pro !== 'boolean') return null;
         aus = false;
         merk = { konto: wer, pro: d.pro, frei: !!d.frei, gueltigBis: d.gueltigBis || null,
-          kontingent: d.kontingent || null, zeit: uhr() };
+          kontingent: d.kontingent || null, schranken: !!d.schranken, zeit: uhr() };
         return sichern();
       });
     }).then(function () { laeuft = null; return stand(); },
@@ -107,11 +130,12 @@ function proErzeuge(einst) {
   function keinMerken() {
     aus = false;
     merk = { konto: konto(), pro: false, frei: false, gueltigBis: null,
-      kontingent: null, zeit: uhr() };
+      kontingent: null, schranken: !!(merk && merk.schranken), zeit: uhr() };
     return sichern();
   }
 
-  return { stand: stand, vorbereiten: vorbereiten, laden: laden, keinMerken: keinMerken };
+  return { stand: stand, vorbereiten: vorbereiten, laden: laden,
+    keinMerken: keinMerken, gesperrt: gesperrt, alter: alter };
 }
 
 var ProStatus = { erzeuge: proErzeuge, FRISCH_MS: PRO_FRISCH_MS };

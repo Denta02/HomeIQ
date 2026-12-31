@@ -709,6 +709,8 @@
     var z = sy.zustand ? sy.zustand() : {};
     var an = sy.istAktiv ? sy.istAktiv() : false;
     if (!an && !z.anmeldungFehlt) return '';
+    /* Wer den Abgleich nicht hat, braucht dafür keine Anmeldung. */
+    if (z.drive === 'pro') return '';
 
     return '<div class="anmeldebalken">' +
       '<span>' + esc(T('drive.sitzungAbgelaufen', { konto: st.konto })) + '</span>' +
@@ -1045,6 +1047,11 @@
         meldung = T('drive.anmeldungNoetig');
         zeichnen();
       });
+    });
+
+    einmal(document.querySelector('[data-drive="pro"]'), 'click', function () {
+      if (driveBlatt && driveBlatt.istOffen()) driveBlatt.schliessen();
+      if (menue) menue.fuehreAus('pro');
     });
 
     einmal(document.getElementById('driveSchalter'), 'change', function () {

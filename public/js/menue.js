@@ -83,7 +83,7 @@ function lageAus(app, sprache) {
  * `zustand` ist der Wert aus sync.zustand().drive.
  */
 var DRIVE_FARBE = {
-  aus: 'grau', abgeschaltet: 'grau', aktuell: 'gut',
+  aus: 'grau', abgeschaltet: 'grau', pro: 'grau', aktuell: 'gut',
   wartet: 'warte', laeuft: 'warte', fehler: 'schlecht'
 };
 
@@ -95,8 +95,8 @@ function driveLage(zustand, t) {
     /* Nur wo es etwas zu schalten gibt: Ohne Verbindung schaltet
        der Schalter nichts, und ein Schalter, der nichts tut, ist
        schlimmer als keiner. */
-    schaltbar: z !== 'aus',
-    an: z !== 'aus' && z !== 'abgeschaltet',
+    schaltbar: z !== 'aus' && z !== 'pro',
+    an: z !== 'aus' && z !== 'pro' && z !== 'abgeschaltet',
     text: t('drive.' + z)
   };
 }
@@ -152,6 +152,10 @@ function driveBlattHtml(st, t) {
   var koerper;
   if (!s.eingerichtet) {
     koerper = '<p class="drive-erklaerung">' + esc(t('drive.nichtEingerichtet')) + '</p>';
+  } else if (L.zustand === 'pro') {
+    koerper = '<p class="drive-erklaerung">' + esc(t('drive.proText')) + '</p>' +
+      '<button type="button" class="knopf gross" data-drive="pro">' +
+        esc(t('pro.lage.unbekannt')) + '</button>';
   } else if (!L.schaltbar) {
     koerper = '<p class="drive-erklaerung">' + esc(t('drive.was')) + '</p>' +
       '<p class="drive-erklaerung leise">' + esc(t('drive.erstAnmelden')) + '</p>';
@@ -294,8 +298,10 @@ function proZeigen(stand) { return !!stand && stand.lage !== 'aus'; }
  * Genannt wird nur, was heute gilt. Ein Vorteil, den es noch nicht
  * gibt, wäre ein Versprechen – und ein Kaufknopf, der nirgendwohin
  * führt, das Gegenteil von einem.
+ *
+ * `anlass` ist der Satz, warum sich das Blatt gerade öffnet.
  */
-function proBlattHtml(stand, t) {
+function proBlattHtml(stand, t, anlass) {
   var s = stand || {};
   var hat = s.lage === 'pro' || s.lage === 'frei';
   function liste(schluesselListe) {
@@ -307,6 +313,7 @@ function proBlattHtml(stand, t) {
 
   return blattHtml(t('pro.titel'),
     '<div class="pro-koerper">' +
+      (anlass ? '<p class="pro-anlass">' + esc(anlass) + '</p>' : '') +
       '<p class="pro-lage' + (hat ? ' an' : '') + '">' + esc(proZeile(s, t)) + '</p>' +
       (k ? '<progress class="pro-rest" max="' + esc(k.gesamt) + '" value="' +
         esc(k.verbraucht) + '" aria-label="' + esc(t('pro.verbraucht',
@@ -315,7 +322,8 @@ function proBlattHtml(stand, t) {
         ? '<button type="button" class="knopf gross" data-menue="anmelden">' +
           esc(t('drive.jetztAnmelden')) + '</button>' : '') +
       '<h3>' + esc(t('pro.mit')) + '</h3>' +
-      liste(['pro.mit.rechnung', 'pro.mit.schild', 'pro.mit.handbuch', 'pro.mit.hilfe']) +
+      liste((s.schranken ? ['pro.mit.drive', 'pro.mit.haushalte'] : [])
+        .concat(['pro.mit.rechnung', 'pro.mit.schild', 'pro.mit.handbuch', 'pro.mit.hilfe'])) +
       '<h3>' + esc(t('pro.ohne')) + '</h3>' +
       liste(['pro.ohne.geraete', 'pro.ohne.belege', 'pro.ohne.datei']) +
       (hat ? '' : '<p class="pro-kauf">' + esc(t('pro.kaufFolgt')) + '</p>') +
@@ -976,6 +984,17 @@ function erzeugeMenue(einst) {
 
   function haushaltAnlegen() {
     if (!app || !app.haushaltAnlegen) return Promise.resolve();
+    if (!app.haushaltErlaubt) return haushaltAnlegenJetzt();
+    return app.haushaltErlaubt().then(function (ja) {
+      if (ja) return haushaltAnlegenJetzt();
+      /* Hier gilt die Schranke, also gehört sie auch ins Blatt –
+         selbst wenn ohne Anmeldung noch niemand gefragt hat. */
+      var s = Object.assign({}, app.proStand(), { schranken: true });
+      blatt.zeige(proBlattHtml(s, t, t('haushalt.proText')), fuehreAus);
+    });
+  }
+
+  function haushaltAnlegenJetzt() {
     var name = frage('haushalt.anlegen.frage', '');
     if (name === null) return Promise.resolve();
     return app.haushaltAnlegen(name).then(function (h) {

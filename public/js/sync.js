@@ -101,6 +101,30 @@ function erzeugeSync(optionen) {
     versuch: 0
   };
 
+  /**
+   * Gehört der Abgleich zu Pro, und fehlt es?
+   *
+   * `darf` fragt nach und darf dafür warten, `gesperrt` sagt, was
+   * schon bekannt ist. Beide kommen von app.js; fehlen sie, ist
+   * alles offen und dieser Weg kostet nichts.
+   *
+   * Gesperrt heißt: Es geht nichts hinauf und nichts herunter. Es
+   * wird nichts gelöscht, weder hier noch dort, und der Vermerk über
+   * Ungesichertes bleibt stehen – kommt Pro zurück, führt der hiesige
+   * Stand und wird zusammengeführt statt überschrieben.
+   */
+  function durchlass(ruf) {
+    if (typeof o.darf !== 'function') return ruf();
+    return Promise.resolve(o.darf()).then(function (ja) {
+      if (ja) return ruf();
+      var e = new Error('Die Drive-Sicherung gehört zu HomeIQ Pro.');
+      e.proNoetig = true;
+      throw e;
+    });
+  }
+
+  function gesperrt() { return typeof o.gesperrt === 'function' && !!o.gesperrt(); }
+
   function melden() {
     var kopie = JSON.parse(JSON.stringify(lage));
     horcher.forEach(function (fn) {
@@ -234,12 +258,25 @@ function erzeugeSync(optionen) {
        Ein Fehler beim lokalen Speichern ist etwas anderes und wird
        deshalb ausdrücklich außerhalb dieses Fangnetzes behandelt. */
     return Promise.resolve()
-      .then(function () { return mitLimit(drive.laden(), LIMIT_LESEN_MS, 'Drive'); })
+      .then(function () {
+        return durchlass(function () { return mitLimit(drive.laden(), LIMIT_LESEN_MS, 'Drive'); });
+      })
       .then(
         function (fern) { return { fern: fern, fehler: null }; },
         function (e) { return { fern: null, fehler: e }; }
       )
       .then(function (ergebnis) {
+        if (ergebnis.fehler && ergebnis.fehler.proNoetig) {
+          lage.drive = 'pro';
+          lage.letzterFehler = null;
+          lage.offenSeit = vermerk.offen ? vermerk.seit : null;
+          melden();
+          return {
+            daten: lokal, quelle: 'nur lokal (Abgleich gehört zu Pro)', konflikte: [],
+            defekt: lokalErgebnis.defekt, offenerVermerk: vermerk.offen
+          };
+        }
+
         if (ergebnis.fehler) {
           /* Nicht angemeldet ist kein Ausfall. Beim Start versucht
              die App still ein Token zu bekommen; dass Google ohne
@@ -482,9 +519,13 @@ function erzeugeSync(optionen) {
       offenerStand = daten;
       vermerkSetzen(true);
       if (!ersteAenderungUm) ersteAenderungUm = jetzt();
-      lage.drive = 'wartet';
       if (!lage.offenSeit) lage.offenSeit = daten.geaendert;
-      planen(false);
+      if (gesperrt()) {
+        lage.drive = 'pro';
+      } else {
+        lage.drive = 'wartet';
+        planen(false);
+      }
     } else if (drive && !aktiv) {
       lage.drive = 'abgeschaltet';
     }
@@ -564,6 +605,13 @@ function erzeugeSync(optionen) {
       return Promise.resolve();
     }
 
+    /* Vermerk und Stand bleiben, es geht nur nichts hinaus. */
+    if (gesperrt()) {
+      lage.drive = 'pro';
+      melden();
+      return Promise.resolve();
+    }
+
     laeuft = true;
     lage.drive = 'laeuft';
     lage.versuch = versuch;
@@ -572,7 +620,11 @@ function erzeugeSync(optionen) {
     var stand = offenerStand;
 
     return Promise.resolve()
-      .then(function () { return mitLimit(drive.sichern(stand), LIMIT_SCHREIBEN_MS, 'Drive'); })
+      .then(function () {
+        return durchlass(function () {
+          return mitLimit(drive.sichern(stand), LIMIT_SCHREIBEN_MS, 'Drive');
+        });
+      })
       .then(function () {
         laeuft = false;
         lage.versuch = 0;
@@ -596,6 +648,14 @@ function erzeugeSync(optionen) {
       })
       .catch(function (e) {
         laeuft = false;
+
+        if (e.proNoetig) {
+          lage.drive = 'pro';
+          lage.letzterFehler = null;
+          lage.versuch = 0;
+          melden();
+          return;
+        }
 
         /* Fehlt die Anmeldung, hilft kein Wiederholen: Dreimal mit
            wachsender Pause zu scheitern ändert nichts daran, dass
@@ -739,12 +799,20 @@ function erzeugeSync(optionen) {
 
     return Promise.all([
       speicher.laden(name, null),
-      Promise.resolve().then(function () { return mitLimit(drive.laden(), LIMIT_LESEN_MS, 'Drive'); })
+      Promise.resolve().then(function () {
+        return durchlass(function () { return mitLimit(drive.laden(), LIMIT_LESEN_MS, 'Drive'); });
+      })
         .then(function (f) { return { wert: f, fehler: null }; },
               function (e) { return { wert: null, fehler: e }; })
     ]).then(function (beides) {
       var lokal = beides[0].daten;
       var fern = beides[1].wert;
+
+      if (beides[1].fehler && beides[1].fehler.proNoetig) {
+        lage.drive = 'pro';
+        melden();
+        return { entscheidungNoetig: false, proNoetig: true, fehler: beides[1].fehler.message };
+      }
 
       if (beides[1].fehler) {
         return { entscheidungNoetig: false, fehler:

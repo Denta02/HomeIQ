@@ -178,7 +178,10 @@ function modul(o) {
     const a = await akte(null, { pro: false });
     p('Server ohne Pro: alles wie bisher', [/class="prohinweis"/.test(a.html),
       /data-rechnung-waehlen/.test(a.html)], [false, true]);
-    p('und keine Nachfrage', a.rufe.filter(x => /pro\/check/.test(x)).length, 0);
+    /* Eine Frage stellt der Abgleich, bevor er zum ersten Mal für
+       dieses Konto etwas hochlädt (App.proDriveFragen). Die Seite
+       selbst fragt nicht. */
+    p('nur die eine Frage des Abgleichs', a.rufe.filter(x => /pro\/check/.test(x)).length, 1);
   }
 
   /* ---------- Der Server sagt es, und die App darf fragen ---------- */

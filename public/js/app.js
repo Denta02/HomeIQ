@@ -151,6 +151,52 @@
     return zustand.pro ? zustand.pro.keinMerken() : Promise.resolve();
   }
 
+  /** Ist Drive hier gesperrt, soweit bekannt? Siehe prostatus.js. */
+  function proDriveGesperrt() { return !!zustand.pro && zustand.pro.gesperrt(); }
+
+  var PRO_TAG_MS = 24 * 60 * 60 * 1000;
+
+  /**
+   * Dasselbe, aber mit Nachfragen, wo es etwas ändern kann:
+   *
+   *   noch nie gefragt  → warten, sonst lüde die allererste Anmeldung
+   *                       hoch, bevor die Antwort da ist
+   *   gesperrt          → warten, vielleicht wurde inzwischen gekauft
+   *   sonst             → das Gemerkte gilt, aufgefrischt wird
+   *                       nebenher, höchstens einmal am Tag
+   */
+  function proDriveFragen() {
+    if (!zustand.pro) return Promise.resolve(true);
+    return proVorbereiten().then(function (s) {
+      if (s.lage === 'unbekannt' || proDriveGesperrt()) return proLaden();
+      if (s.lage !== 'abgemeldet' && zustand.pro.alter() > PRO_TAG_MS) proLaden();
+      return s;
+    }).then(function () { return !proDriveGesperrt(); });
+  }
+
+  /**
+   * Darf noch ein Haushalt dazu?
+   *
+   * Einer ist immer frei. Was schon da ist, bleibt benutzbar, auch
+   * wenn Pro endet – gefragt wird nur beim Anlegen.
+   *
+   * Meist reicht das Gemerkte, dann kostet die Frage keine Zeit. Nur
+   * wer nicht angemeldet ist, hat nichts Gemerktes; ob die Schranke
+   * gilt, sagt dann der Server. Antwortet er nicht, ist sie offen.
+   */
+  function haushaltErlaubt() {
+    if (!zustand.pro || !liste().length) return Promise.resolve(true);
+    return proVorbereiten().then(function (s) {
+      if (proDriveGesperrt()) {
+        return proLaden().then(function () { return !proDriveGesperrt(); });
+      }
+      if (s.lage !== 'abgemeldet' || !window.fetch) return true;
+      var frage = window.fetch(serverUrl('api/faehigkeiten')).then(function (a) { return a.json(); });
+      return (window.Zeitlimit ? window.Zeitlimit.um(frage, 3000, 'Der Server') : frage)
+        .then(function (f) { return !(f && f.proSchranken); }, function () { return true; });
+    });
+  }
+
   /**
    * Startet die App. Liefert ein Promise auf den Zustand.
    * Wirft nicht – Fehler stehen im Zustand und werden angezeigt.
@@ -284,6 +330,8 @@
       speicher: zustand.speicher,
       drive: zustand.drive,
       name: NAME,
+      darf: proDriveFragen,
+      gesperrt: proDriveGesperrt,
       zusammenfuehren: window.Speicher.zusammenfuehren
     });
 
@@ -950,6 +998,7 @@
     if (!st || (!st.verbunden && !st.konto)) return null;
 
     var l = sy.zustand();
+    if (l.drive === 'pro') return 'pro';
     if (l.anmeldungFehlt) return 'anmeldung';
     if (l.drive === 'fehler') return 'fehler';
     if (l.drive === 'abgeschaltet') return 'abgeschaltet';
@@ -1000,6 +1049,9 @@
     }
     if (!plattform().belege) return Promise.resolve(nichts);
     if (zustand.defekt) return Promise.resolve(nichts);
+    /* Ohne Pro ändert sich in Drive nichts, auch nicht zum Löschen.
+       Die Warnung davor steht vor der Frage (loeschHindernis). */
+    if (proDriveGesperrt()) return Promise.resolve(nichts);
 
     var st = zustand.drive.status && zustand.drive.status();
     if (!st || !st.angemeldet) return Promise.resolve(nichts);
@@ -1032,6 +1084,13 @@
     if (!zustand.belege || !zustand.drive || !dokument) return Promise.resolve(leer);
     if (!plattform().belege) return Promise.resolve(leer);
     if (zustand.defekt) return Promise.resolve(leer);
+    /* Ohne Pro bleibt der Beleg hier, aber mit Vermerk: Kommt Pro,
+       steht in der Übersicht, was noch hinauf muss. */
+    if (proDriveGesperrt()) {
+      var zu = { erfolg: false, grund: 'pro' };
+      return Promise.resolve(vermerkSetzen(dokument.id, zu) ? speichernTechnisch() : null)
+        .then(function () { return zu; });
+    }
 
     var st = zustand.drive.status && zustand.drive.status();
     if (!st || !st.angemeldet) return Promise.resolve(leer);
@@ -1096,9 +1155,14 @@
     return geaendert;
   }
 
-  /** Welche Belege noch auf ihren Weg nach Drive warten. */
+  /**
+   * Welche Belege noch auf ihren Weg nach Drive warten.
+   *
+   * Ohne Pro keine: Der Hinweis böte sonst einen Knopf an, der
+   * nichts tut. Die Vermerke bleiben und zählen wieder mit Pro.
+   */
   function offeneBelege() {
-    if (!window.BelegeDrive) return [];
+    if (!window.BelegeDrive || proDriveGesperrt()) return [];
     return window.BelegeDrive.dokumenteAus(zustand.bestand || {})
       .filter(function (d) { return d.hochOffen; });
   }
@@ -1208,6 +1272,10 @@
     if (!window.BelegeDrive) return Promise.resolve(leer);
     if (!zustand.belege || !zustand.drive || !zustand.bestand) return Promise.resolve(leer);
     if (!plattform().belege) return Promise.resolve(leer);
+    /* Ansehen bleibt: `belegBesorgen` holt einzelne Dateien weiter
+       aus Drive. Eine Rechnung, die nur dort liegt, darf nicht
+       verschwinden, weil ein Abo endet. */
+    if (proDriveGesperrt()) return Promise.resolve(leer);
 
     var st = zustand.drive.status && zustand.drive.status();
     if (!st || !st.angemeldet) return Promise.resolve(leer);
@@ -1287,6 +1355,7 @@
     proVorbereiten: proVorbereiten,
     proLaden: proLaden,
     proKeinMerken: proKeinMerken,
+    haushaltErlaubt: haushaltErlaubt,
     zuruecksetzen: zuruecksetzen,
     lageText: lageText,
     zustand: zustand
