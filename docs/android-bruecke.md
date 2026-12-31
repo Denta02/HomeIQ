@@ -30,6 +30,18 @@ Dazu, synchron und freiwillig:
 Der Vermerk dahinter muss von der Android-Sicherung ausgenommen sein,
 siehe `entscheidungen/startfrage-nach-installation.md`.
 
+Für "Als Datei sichern", ebenfalls freiwillig:
+
+```kotlin
+@JavascriptInterface fun dateiTeil(base64: String, neu: Boolean): Boolean
+@JavascriptInterface fun dateiSpeichern(kennung: String, name: String, groesse: Int)
+```
+
+`dateiTeil` sammelt synchron, `neu` beginnt von vorn. `dateiSpeichern`
+öffnet "Speichern unter" und antwortet über `driveAntwort`; bei Abbruch
+beginnt der Fehler mit `abgebrochen:`. Siehe
+`entscheidungen/datei-in-der-app.md`.
+
 ## Rückweg ins WebView
 
 ```kotlin

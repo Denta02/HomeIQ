@@ -760,6 +760,15 @@ function erzeugeMenue(einst) {
       return Promise.resolve();
     }
 
+    /* In der App führt nur die Brücke zu einer Datei. Eine ältere
+       Fassung kann es nicht, und das gehört gesagt: Bis zum 31.12.2026
+       stand hier "Gesichert", und es gab keine Datei. */
+    var ablage = drive() && drive().dateiSpeichern;
+    if (!ablage && app.zustand.driveArt === 'android') {
+      melden(t('datei.appZuAlt'), 'fehler');
+      return Promise.resolve();
+    }
+
     var name = window.Datei.dateiname();
     var dokumente = window.BelegeDrive
       ? window.BelegeDrive.dokumenteAus(bestand) : [];
@@ -789,6 +798,14 @@ function erzeugeMenue(einst) {
         melden(fertig, 'erfolg');
       }
 
+      if (ablage) {
+        return ablage(ergebnis.daten, name).then(function () { melden(fertig, 'erfolg'); },
+          function (e) {
+            if (e && e.grund === 'abgebrochen') melden(t('datei.abgebrochen'), 'hinweis');
+            else melden(fehlerText(e), 'fehler');
+          });
+      }
+
       if (!window.showSaveFilePicker) { ueberVerweis(); return null; }
 
       return window.showSaveFilePicker({
@@ -805,13 +822,15 @@ function erzeugeMenue(einst) {
       }, function (e) {
         /* Abgebrochen ist kein Fehler – dann war es Absicht. Alles
            andere könnte am Browser liegen; dafür der zweite Weg. */
-        if (e && e.name === 'AbortError') return;
+        if (e && e.name === 'AbortError') { melden(t('datei.abgebrochen'), 'hinweis'); return; }
         ueberVerweis();
       });
     }, function (e) {
       melden(fehlerText(e), 'fehler');
     });
   }
+
+  var sicherungsFeld = null;
 
   /**
    * Liest eine gesicherte Datei zurück.
@@ -824,7 +843,10 @@ function erzeugeMenue(einst) {
   function ausDatei() {
     if (!app || !window.Datei) return Promise.resolve();
 
-    var feld = document.createElement('input');
+    /* Festgehalten, bis die Auswahl zurückkommt: Das Feld hängt nicht
+       im Dokument und könnte sonst weggeräumt werden, während der
+       Mensch noch sucht. */
+    var feld = sicherungsFeld = document.createElement('input');
     feld.type = 'file';
     /* Beides: Die alten Sicherungen sind JSON-Dateien, und wer eine
        von letzter Woche hat, soll sie einspielen können. */
