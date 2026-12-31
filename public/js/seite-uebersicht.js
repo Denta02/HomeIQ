@@ -1254,6 +1254,9 @@
         wechselZeigen();
         nachholenHorchen();
         zeichnen();
+        /* Nur das Gemerkte vom Gerät, damit das Menü es beim Öffnen
+           gleich zeigt. Gefragt wird der Server erst dort. */
+        if (window.App.proVorbereiten) window.App.proVorbereiten();
         driveHorcher();
         return driveErstfrage();
       });

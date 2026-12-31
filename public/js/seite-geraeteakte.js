@@ -33,6 +33,7 @@
      Fehlermeldung bringt, gehört nicht auf die Seite. */
   var kiDa = false;
   var kiLogin = false;    // verlangt der Server ein angemeldetes Konto?
+  var kiPro = false;      // gehört die KI auf diesem Server zu Pro?
   var scan = null;        // { lauf, fehler, anmelden, gelesen, datei, gewaehlt }
   var schildScan = null;  // Zustand des Typenschild-Scans
   var scanGeraet = null;  // Formularstand mit den gelesenen Werten
@@ -293,6 +294,45 @@
    * Rechnung lesen
    * ================================================================ */
 
+  /** Angemeldet und nachweislich ohne Pro. Im Zweifel: nein. */
+  function proFehlt() {
+    return !!window.App.proStand && window.App.proStand().lage === 'kein';
+  }
+
+  /**
+   * Steht dort, wo sonst der KI-Knopf stünde. Ein Knopf, der nur
+   * abgewiesen wird, wäre eine Falle: Bei der Rechnung hätte man sie
+   * dafür schon fotografiert.
+   */
+  function proHinweis(was) {
+    return '<div class="prohinweis"><p>' + esc(was) + ' gehört zu <b>HomeIQ Pro</b>.</p>' +
+      '<button type="button" class="knopf zart" data-pro-mehr="1">Was Pro bietet</button></div>';
+  }
+
+  /** Hat die Seite Eingaben, die ein Neuzeichnen verschluckt? */
+  function eingabeOffen() {
+    if (bearbeiteGeraet) return true;
+    var felder = document.querySelectorAll('#huelle input, #huelle textarea, #huelle select');
+    return Array.prototype.some.call(felder || [], function (f) {
+      return f === document.activeElement ||
+        (f.defaultValue !== undefined && f.type !== 'checkbox' && f.type !== 'radio' &&
+          f.value !== f.defaultValue);
+    });
+  }
+
+  /**
+   * Fragt den Pro-Stand nach, wenn die Seite schon steht. Gezeichnet
+   * wird nur neu, wenn sich etwas ändert und niemand gerade tippt –
+   * sonst zeigt es eben das nächste Zeichnen.
+   */
+  function proNachfragen() {
+    if (!kiPro || !istAngemeldet() || !window.App.proLaden) return;
+    var vorher = proFehlt();
+    window.App.proLaden(true).then(function () {
+      if (proFehlt() !== vorher && !eingabeOffen()) zeichnen();
+    });
+  }
+
   /**
    * Der Block über dem Formular. Er zeigt immer, woran man gerade
    * ist: Angebot, Fortschritt, Fehler oder Ergebnis. Ein Knopf, der
@@ -308,6 +348,11 @@
     if (scan && scan.lauf) {
       return '<div class="scanblock">' + kopf + datei +
         '<p class="scanlage">Die Rechnung wird gelesen …</p></div>';
+    }
+
+    if (proFehlt() && !(scan && scan.gelesen)) {
+      return '<div class="scanblock">' + kopf + datei +
+        proHinweis('Das Auslesen von Rechnungen') + '</div>';
     }
 
     if (scan && scan.fehler) {
@@ -593,6 +638,13 @@
     }).then(function (a) {
       return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
                            function () { return { ok: false, daten: null }; });
+    }).then(function (r) {
+      /* Der Server weiß es besser als das Gemerkte: ab jetzt steht
+         an allen vier Stellen der Hinweis. */
+      if (r.daten && r.daten.code === 'PRO_NOETIG' && window.App.proKeinMerken) {
+        window.App.proKeinMerken();
+      }
+      return r;
     }).then(fertig, function (f) { fertig(); throw f; });
   }
 
@@ -688,6 +740,9 @@
    */
   function handbuchSuche() {
     if (!kiDa) return '';
+    if (proFehlt() && !(hbSuche && (hbSuche.laeuft || hbSuche.funde))) {
+      return proHinweis('Die Suche nach Handbüchern');
+    }
     if (!hbSuche) {
       return '<button type="button" class="knopf zart" data-hb-suchen="1">' +
         'Handbuch suchen</button>';
@@ -745,6 +800,9 @@
     if (schildScan && schildScan.lauf) {
       return '<div class="schildfoto">' + datei +
         '<p class="scanlage">Das Schild wird gelesen …</p></div>';
+    }
+    if (proFehlt() && !(schildScan && schildScan.gelesen)) {
+      return '<div class="schildfoto">' + datei + proHinweis('Das Auslesen des Typenschilds') + '</div>';
     }
     if (schildScan && schildScan.fehler) {
       return '<div class="schildfoto">' + datei +
@@ -1022,7 +1080,7 @@
            Modell, Preis, Kaufdatum -, muss danach niemand mehr
            tippen. Ohne erreichbare KI fällt der Block weg, dann
            beginnt das Fenster mit den Feldern. */
-        (kiDa ? '<p class="assistenttext">Schneller geht es mit der Rechnung: ' +
+        (kiDa && !proFehlt() ? '<p class="assistenttext">Schneller geht es mit der Rechnung: ' +
           'fotografieren, und was darauf steht, trägt sich selbst ein.</p>' : '') +
         scanBlock() +
         '<div class="felder">' +
@@ -1832,6 +1890,13 @@
    */
   function nachtragKaesten() {
     if (!kiDa) return '';
+    /* Einmal gesagt genügt, zwei Kästen nebeneinander wären zwei
+       Schilder an derselben Tür. */
+    if (proFehlt() && !scan && !schildScan) {
+      return '<div class="nachtrag">' +
+        '<h3 class="ablaufkopf">Angaben vom Foto ergänzen</h3>' +
+        proHinweis('Das Auslesen von Rechnung und Typenschild') + '</div>';
+    }
     return '<div class="nachtrag">' +
       '<h3 class="ablaufkopf">Angaben vom Foto ergänzen</h3>' +
       '<div class="nachtragzeile">' + schildBlock() + scanBlock() + '</div></div>';
@@ -3486,14 +3551,15 @@
        fragen, und das Modell würde raten. */
     var ratBereit = urteil.darfModellFragen && kiDa
       && String(ablauf.symptom || '').trim().length >= 5;
-    var knopfKI = urteil.darfModellFragen
-      ? '<button type="button" class="knopf zart" data-rat="1"' +
+    var knopfKI = !urteil.darfModellFragen ? ''
+      : kiDa && proFehlt() && !(ablauf.rat && (ablauf.rat.laeuft || ablauf.rat.text))
+      ? proHinweis('Der Rat der KI')
+      : '<button type="button" class="knopf zart" data-rat="1"' +
           (ratBereit && !(ablauf.rat && ablauf.rat.laeuft) ? '' : ' disabled') +
           (!kiDa ? ' title="Auf diesem Server ist die KI nicht eingeschaltet"'
                  : (ratBereit ? '' : ' title="Beschreibe zuerst, was passiert ist"')) +
           '>' + (ablauf.rat && ablauf.rat.laeuft ? 'Wird gelesen …' : 'KI um Rat fragen') +
-          '</button>' + ratAntwort()
-      : '';
+          '</button>' + ratAntwort();
 
     var vorschau = '';
     if (ablauf.ergebnis) {
@@ -5113,6 +5179,7 @@
     }
 
     if (e.target.closest('[data-hb-suchen]')) { handbuchSuchen(); return; }
+    if (e.target.closest('[data-pro-mehr]')) { if (menue) menue.fuehreAus('pro'); return; }
     var hbNehmen = e.target.closest('[data-hb-nehmen]');
     if (hbNehmen) {
       handbuchUebernehmen(hbNehmen.getAttribute('data-hb-nehmen'));
@@ -5512,7 +5579,8 @@
     ).then(function (f) {
       kiDa = !!(f && f.ki && (f.kiZwecke || []).indexOf('rechnung') !== -1);
       kiLogin = !!(f && f.kiLogin);
-    }, function () { kiDa = false; kiLogin = false; });
+      kiPro = !!(f && f.pro);
+    }, function () { kiDa = false; kiLogin = false; kiPro = false; });
 
     try {
       var gemerkt = window.sessionStorage && window.sessionStorage.getItem('ge_feld');
@@ -5521,13 +5589,16 @@
 
     return Promise.all([
       window.App.einstellungLesen('sprache', vorgabe),
-      koennen
+      koennen,
+      /* Nur vom Gerät gelesen, das kostet keine Zeit. */
+      window.App.proVorbereiten ? window.App.proVorbereiten() : null
     ]).then(function (beides) {
       I.setze(beides[0]);
       menueBauen();
       zurueckAnmelden();
       wechselZeigen();
       zeichnen();
+      proNachfragen();
     });
   }
 

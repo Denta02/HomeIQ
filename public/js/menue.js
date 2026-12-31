@@ -51,6 +51,8 @@ function lageAus(app, sprache) {
        Was geht, weiß er, und nicht wir. */
     kontoSteuerbar: z.driveArt === 'web' ||
       !!(drive && typeof drive.kannAbmelden === 'function' && drive.kannAbmelden()),
+    /* Der Pro-Stand. Fehlt er, fehlt auch der Eintrag. */
+    pro: app && typeof app.proStand === 'function' ? app.proStand() : undefined,
     sprache: sprache || 'de'
   };
 }
@@ -272,9 +274,64 @@ function driveWahlHtml(w, t) {
       '</div></div>';
 }
 
+/** Eine Zeile zum Pro-Stand – im Menü und oben im Blatt dieselbe. */
+function proZeile(stand, t) {
+  var s = stand || {};
+  if (s.lage === 'pro' && s.kontingent) {
+    return t('pro.lage.proMitRest',
+      { rest: s.kontingent.rest, gesamt: s.kontingent.gesamt });
+  }
+  return t('pro.lage.' + (s.lage || 'unbekannt'));
+}
+
+/** Kennt der Server Pro überhaupt? Sonst steht nirgends etwas davon. */
+function proZeigen(stand) { return !!stand && stand.lage !== 'aus'; }
+
+/**
+ * Das Blatt hinter "HomeIQ Pro": wo man steht, was Pro bringt, was
+ * ohne bleibt.
+ *
+ * Genannt wird nur, was heute gilt. Ein Vorteil, den es noch nicht
+ * gibt, wäre ein Versprechen – und ein Kaufknopf, der nirgendwohin
+ * führt, das Gegenteil von einem.
+ */
+function proBlattHtml(stand, t) {
+  var s = stand || {};
+  var hat = s.lage === 'pro' || s.lage === 'frei';
+  function liste(schluesselListe) {
+    return '<ul class="pro-liste">' + schluesselListe.map(function (k) {
+      return '<li>' + esc(t(k)) + '</li>';
+    }).join('') + '</ul>';
+  }
+  var k = s.lage === 'pro' ? s.kontingent : null;
+
+  return blattHtml(t('pro.titel'),
+    '<div class="pro-koerper">' +
+      '<p class="pro-lage' + (hat ? ' an' : '') + '">' + esc(proZeile(s, t)) + '</p>' +
+      (k ? '<progress class="pro-rest" max="' + esc(k.gesamt) + '" value="' +
+        esc(k.verbraucht) + '" aria-label="' + esc(t('pro.verbraucht',
+          { verbraucht: k.verbraucht, gesamt: k.gesamt })) + '"></progress>' : '') +
+      (s.lage === 'abgemeldet'
+        ? '<button type="button" class="knopf gross" data-menue="anmelden">' +
+          esc(t('drive.jetztAnmelden')) + '</button>' : '') +
+      '<h3>' + esc(t('pro.mit')) + '</h3>' +
+      liste(['pro.mit.rechnung', 'pro.mit.schild', 'pro.mit.handbuch', 'pro.mit.hilfe']) +
+      '<h3>' + esc(t('pro.ohne')) + '</h3>' +
+      liste(['pro.ohne.geraete', 'pro.ohne.belege', 'pro.ohne.datei']) +
+      (hat ? '' : '<p class="pro-kauf">' + esc(t('pro.kaufFolgt')) + '</p>') +
+    '</div>', t);
+}
+
 function gruppen(lage, t) {
   var L = lage || {};
   var g = [];
+
+  /* ---- Pro ---- */
+  if (proZeigen(L.pro)) {
+    g.push({ key: 'pro', titel: t('menue.gruppe.pro'), eintraege: [
+      { key: 'pro', titel: t('pro.titel'), hilfe: proZeile(L.pro, t), art: 'aktion' }
+    ] });
+  }
 
   /* ---- Daten ---- */
   var daten = [
@@ -620,7 +677,25 @@ function erzeugeMenue(einst) {
 
   function oeffnen() {
     var lage = lageAus(app, i18n ? i18n.aktuell() : 'de');
-    blatt.zeige(markup(lage, t), fuehreAus);
+    var knoten = blatt.zeige(markup(lage, t), fuehreAus);
+
+    /* Das Menü steht sofort, mit dem letzten bekannten Stand. Die
+       frische Antwort tauscht danach nur die eine Zeile aus – ein
+       neu gebautes Menü würde den Fokus verlieren und unter dem
+       Finger wegspringen. */
+    if (!knoten || !app || !app.proLaden) return;
+    app.proLaden().then(function (s) {
+      if (!blatt.istOffen()) return;
+      var zeile = knoten.querySelector('[data-menue="pro"] small');
+      if (zeile && proZeigen(s)) zeile.textContent = proZeile(s, t);
+    });
+  }
+
+  /** Das Pro-Blatt. Den Stand hat das Menü beim Öffnen schon erfragt. */
+  function proOeffnen() {
+    if (!app || !app.proStand) return Promise.resolve();
+    blatt.zeige(proBlattHtml(app.proStand(), t), fuehreAus);
+    return Promise.resolve();
   }
 
   /** Die Haushaltswahl – dasselbe Blatt, anderer Inhalt. */
@@ -950,6 +1025,7 @@ function erzeugeMenue(einst) {
       case 'anmelden':      return anmelden(true);
       case 'kontoWechseln': return anmelden(true);
       case 'abmelden':      return abmelden();
+      case 'pro':           return proOeffnen();
       case 'sprache':       return spracheSetzen(wert);
       case 'kontoLoeschen': return kontoLoeschen();
       default:              return Promise.resolve();
@@ -983,6 +1059,8 @@ var Menue = {
   blattHtml: blattHtml,
   haushalteHtml: haushalteHtml,
   haushaltMarkup: haushaltMarkup,
+  proZeile: proZeile,
+  proBlattHtml: proBlattHtml,
   erzeuge: erzeugeMenue
 };
 
