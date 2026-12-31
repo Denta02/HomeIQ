@@ -85,6 +85,24 @@ function telefon(o) {
     p('im Browser wie bisher', [w.letzte()[0], w.angeklickt], ['erfolg', 1]);
   }
 
+  /* ---------- Laden ---------- */
+  {
+    const w = telefon({ browser: true });
+    let feld; global.document.createElement = () => (feld = { files: [], addEventListener(a, fn) { feld.fn = fn; }, click() {} });
+    const waehle = async (name, bytes) => {
+      global.FileReader = class { readAsArrayBuffer(d) { this.onload({ target: { result: d.bytes } }); } };
+      await w.menue.fuehreAus('ausDatei'); feld.files = [{ name, bytes }]; feld.fn();
+      await new Promise(r => setTimeout(r, 20)); return w.letzte(); };
+    const leer = await waehle('homeiq.zip', new ArrayBuffer(0));
+    p('leer angekommen wird so genannt, mit Name und Größe',
+      [leer[0], /homeiq\.zip \(0 Bytes\)/.test(leer[1]), /leer/.test(leer[1])], ['fehler', true, true]);
+    const falsch = await waehle('foto.jpg', new Uint8Array([255, 216, 1, 2]).buffer);
+    p('die falsche Datei auch', /foto\.jpg \(4 Bytes\).*keine HomeIQ-Sicherung/.test(falsch[1]), true);
+    const halb = (await Datei.packen(w.bestand, [], () => null)).daten.slice(0, 200);
+    const h = await waehle('h.zip', halb.buffer);
+    p('und eine halbe', [h[0], /h\.zip \(200 Bytes\).*unvollständig/.test(h[1])], ['fehler', true]);
+  }
+
   console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
   process.exit(fehler ? 1 : 0);
 })().catch(e => { console.log('FEHLER: Abbruch\n  ' + (e && e.stack)); process.exit(1); });

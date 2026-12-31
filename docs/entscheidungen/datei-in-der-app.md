@@ -28,3 +28,15 @@ auf den Verweis verpuffte, und HomeIQ meldete "Gesichert". Beim Laden
 `homeiq_daten.json` aus Drive lässt sich ebenso einlesen. Das hilft, wenn
 Pro abgelaufen ist und ein neues Handy da ist. Belege stecken in dieser
 Datei nicht, nur in der ZIP-Sicherung.
+
+**Nachtrag 31.12.2026, erster Versuch am Telefon.** Gespeichert wurde,
+beim Laden stand "keine lesbare JSON-Datei". Dieser Satz kam nur, wenn
+gar nichts ankam: Eine halbe oder beschädigte ZIP-Datei meldet sich
+anders. Wahrscheinliche Ursache: Die WebView fragt den Anbieter nach der
+Größe, und kennt er sie nicht, liest sie eine leere Datei.
+
+- Die App holt die gewählte Datei jetzt selbst in ihren Zwischenspeicher
+  und gibt der Seite diese Kopie.
+- Nach dem Sichern liest sie das Geschriebene zurück und vergleicht. Nur
+  dann heißt es "Gesichert".
+- Scheitert das Laden, stehen Name und Größe der Datei dabei.

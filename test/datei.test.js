@@ -43,7 +43,7 @@ p('Endung auf Wunsch',
 /* ---------- Was nicht durchrutschen darf ---------- */
 
 p('kein JSON', D.pruefe('{kaputt').ok, false);
-p('und sagt warum', /lesbare JSON/.test(D.pruefe('{kaputt').fehler), true);
+p('und sagt warum', /keine HomeIQ-Sicherung/.test(D.pruefe('{kaputt').fehler), true);
 p('leerer Text', D.pruefe('').ok, false);
 p('eine Liste ist kein Bestand', D.pruefe('[1,2,3]').ok, false);
 p('fremdes JSON ohne objekte', D.pruefe('{"name":"irgendwas"}').ok, false);
