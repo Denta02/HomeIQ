@@ -659,7 +659,7 @@
              Gerät übernimmt, was in Drive liegt, ohne Rückfrage. War
              der Abgleich vorher aus, muss er erst eingeschaltet
              werden, und dabei entscheidet sich, welcher Stand gilt. */
-          if (pl.android && beides[1]) window.App.anmeldungWiederholen();
+          if (pl.android && beides[1]) menue.anmeldenWieBeimStart();
           else driveAnmeldenUndWaehlen();
         });
       });
@@ -832,6 +832,7 @@
       .then(function () { return d.anmelden ? d.anmelden(true) : null; })
       .then(function () { return sy.einschalten(); })
       .then(function (r) {
+        if (r.proNoetig && menue.proFehlt()) { zeichnen(); return; }
         if (r.fehler) { meldung = r.fehler; zeichnen(); return; }
         if (r.entscheidungNoetig) { driveWahlZeigen(r); return; }
         /* Kein Konflikt. Die Begründung sagt, warum – vor allem im
@@ -1114,6 +1115,7 @@
               driveWahlZeigen(r);
               return null;
             }
+            if (r.proNoetig && menue.proFehlt()) { schalter.checked = false; zeichnen(); return null; }
             meldung = r.fehler ? r.fehler
               : 'Abgleich eingeschaltet. ' + (r.begruendung || '');
             zeichnen();
@@ -1291,7 +1293,7 @@
         if (window.App.proVorbereiten) window.App.proVorbereiten();
         driveHorcher();
         window.App.beiAnmeldeAbbruch(function () {
-          menue.offlineFragen(window.App.anmeldungWiederholen);
+          menue.offlineFragen(menue.anmeldenWieBeimStart);
         });
         return driveErstfrage();
       });

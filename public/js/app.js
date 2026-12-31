@@ -1477,6 +1477,7 @@
     proStand: proStand,
     proVorbereiten: proVorbereiten,
     proLaden: proLaden,
+    proDriveGesperrt: proDriveGesperrt,
     proKeinMerken: proKeinMerken,
     haushaltErlaubt: haushaltErlaubt,
     tokenBesorgen: tokenBesorgen,

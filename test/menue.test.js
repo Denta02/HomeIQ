@@ -252,7 +252,28 @@ I.setze('de');
   /* Kein Wegklicken ohne Entscheidung im Sinne von "frag mich
      wieder": Der Grund schliesst und zaehlt als "nur lokal". */
   p('Grundflaeche schliesst', /data-menue-zu="1"/.test(f), true);
-  p('sagt, dass Drive-Daten nur mit Ja kommen', /nur mit „Ja“ aus Google Drive/.test(f), true);
+  /* Dennis, 31.12.2026: Es standen zwei Fragen da, aber nur Antworten
+     auf eine davon. */
+  p('eine einzige Frage', (f.match(/\?/g) || []).length, 1);
+  p('zwei Antworten, die kostenlose zuerst', (f.match(/data-drive="(\w+)"/g) || []).join(),
+    'data-drive="nurLokal",data-drive="anmelden"');
+  p('Anmelden ist für Pro-Mitglieder und holt vorhandene Daten',
+    /data-drive="anmelden"[^]*Pro-Mitglieder[^]*holt vorhandene Daten/.test(f), true);
+}
+
+let proFehltDok;
+/* ---------- Angemeldet, aber ohne Pro ---------- */
+{
+  const f = M.proFehltHtml('<b>a@b.de', T);
+  p('nennt das Konto, maskiert', [/&lt;b&gt;a@b\.de/.test(f), /<b>a@b/.test(f)], [true, false]);
+  p('mit dem Weg zu Pro und dem kostenlosen', [/data-menue="pro"/.test(f), /data-menue="proWeiter"/.test(f)], [true, true]);
+  p('sagt, dass in Drive nichts gelöscht wird', /nichts gelöscht/.test(f), true);
+  p('auch ohne bekannte Adresse ein ganzer Satz', /Für dieses Konto ist/.test(M.proFehltHtml(null, T)), true);
+
+  const knoten = () => ({ innerHTML: '', addEventListener() {}, querySelector: () => null, parentNode: { removeChild() {} } });
+  const dok = { blaetter: [], activeElement: null, createElement: knoten, addEventListener() {}, removeEventListener() {},
+    body: { appendChild(k) { dok.blaetter.push(k); } } };
+  proFehltDok = dok;
 }
 
 /* ---------- Die Wahl zwischen beiden Staenden ---------- */
@@ -429,5 +450,20 @@ I.setze('de');
   p('die Belege liegen vor dem Stand', belege > 0 && belege < ersetzen, true);
 }
 
-console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
-process.exit(fehler ? 1 : 0);
+(async () => {
+  /* Anmelden, dann die Pro-Prüfung. */
+  const dok = proFehltDok;
+  let zu = false;
+  const app = { zustand: { drive: { status: () => ({ konto: 'a@b.de' }) } }, proDriveGesperrt: () => zu,
+    anmeldungWiederholen: async () => app.geht };
+  const m = M.erzeuge({ dokument: dok, app: app, i18n: I });
+  app.geht = true; await m.anmeldenWieBeimStart();
+  p('mit Pro oder ohne Schranke: kein Blatt', dok.blaetter.length, 0);
+  zu = true; app.geht = false; await m.anmeldenWieBeimStart();
+  p('nicht angemeldet: auch keines', dok.blaetter.length, 0);
+  app.geht = true; await m.anmeldenWieBeimStart();
+  p('angemeldet ohne Pro: das Blatt', [dok.blaetter.length, /a@b\.de/.test(dok.blaetter[0].innerHTML)], [1, true]);
+
+  console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
+  process.exit(fehler ? 1 : 0);
+})().catch(e => { console.log('FEHLER: Abbruch\n  ' + (e && e.stack)); process.exit(1); });
