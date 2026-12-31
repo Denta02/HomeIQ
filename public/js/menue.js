@@ -888,6 +888,15 @@ function erzeugeMenue(einst) {
   function ausDatei() {
     if (!app || !window.Datei) return Promise.resolve();
 
+    var holen = drive() && drive().dateiLaden;
+    if (holen) {
+      return holen().then(function (d) { ausDateiUebernehmen(d.bytes, d.name); },
+        function (e) {
+          /* Nichts gewählt: Dann war es Absicht. */
+          if (!(e && e.grund === 'abgebrochen')) melden(fehlerText(e), 'fehler');
+        });
+    }
+
     /* Festgehalten, bis die Auswahl zurückkommt: Das Feld hängt nicht
        im Dokument und könnte sonst weggeräumt werden, während der
        Mensch noch sucht. */

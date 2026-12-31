@@ -31,6 +31,9 @@ function telefon(o) {
       if (o.abbruch) { antworte(k, null, 'abgebrochen: Nicht gespeichert.'); return; }
       w.abgelegt = w.zwischen; antworte(k, null, null); };
   }
+  b.dateiWaehlen = k => { if (o.abbruch) antworte(k, null, 'abgebrochen: x');
+    else antworte(k, JSON.stringify({ name: 'homeiq.zip', groesse: o.behauptet || w.eingang.length }), null); };
+  b.dateiLesen = (ab, l) => { const t = w.eingang.subarray(ab, ab + l); return t.length ? Buffer.from(t).toString('base64') : null; };
   w.drive = DA.erzeuge({ bruecke: b });
   const foto = new Uint8Array(o.gross || 5000).map((_, i) => (i * 31 + (i >> 8)) & 255);
   const bestand = { schemaVersion: 2, geaendert: '2026-12-31T10:00:00Z', objekte: [{ id: 'h', name: 'Zuhause',
@@ -86,6 +89,28 @@ function telefon(o) {
   }
 
   /* ---------- Laden ---------- */
+  const inDerApp = async (o, bytes) => {
+    const w = telefon(o); w.eingang = bytes; w.fragen = [];
+    global.window.confirm = t => { w.fragen.push(t); return false; };
+    await w.menue.fuehreAus('ausDatei'); await new Promise(r => setTimeout(r, 50));
+    return w; };
+  {
+    const quelle = telefon({ gross: 2500001 });
+    await quelle.menue.fuehreAus('alsDatei');
+    const w = await inDerApp({ frageOffen: true }, new Uint8Array(quelle.abgelegt));
+    p('gesichert und in der App wieder gelesen, ohne Konto', [w.fragen.length, /1 Geräten/.test(w.fragen[0]), w.meldungen.length], [1, true, 0]);
+    p('nicht über das Dateifeld der WebView', w.angeklickt, 0);
+    const roh = await w.drive.dateiLaden();
+    p('Byte für Byte', Buffer.compare(Buffer.from(roh.bytes), quelle.abgelegt), 0);
+  }
+  {
+    const w = await inDerApp({ behauptet: 9000 }, new Uint8Array(5000));
+    p('fehlt ein Stück, wird nichts übernommen', [w.letzte()[0], /unvollständig/.test(w.letzte()[1]), w.fragen.length], ['fehler', true, 0]);
+    const l = await inDerApp({}, new Uint8Array(0));
+    p('eine leere Datei wird so genannt', /homeiq\.zip \(0 Bytes\).*leer/.test(l.letzte()[1]), true);
+    const a = await inDerApp({ abbruch: true }, new Uint8Array(0));
+    p('nichts gewählt: keine Meldung', a.meldungen.length, 0);
+  }
   {
     const w = telefon({ browser: true });
     let feld; global.document.createElement = () => (feld = { files: [], addEventListener(a, fn) { feld.fn = fn; }, click() {} });
