@@ -1168,6 +1168,45 @@ function bau(opts){
   p('nichts nach Drive', dr.schreibVersuche, 0);
 }
 
+/* --- Anhalten, solange ein Beleg hochgeht --- */
+{
+  const {u, sy, dr} = bau();
+  const weiter = sy.anhalten(), zweiter = sy.anhalten();
+  const stand = {name:'Haus', geraete:[], vermerk:true};
+  await sy.aenderung(stand);
+  await u.lauf(5000);
+  p('angehalten: Daten warten auf den Beleg', dr.schreibVersuche, 0);
+  p('und gelten als offen', [sy.offen(), (await sy.vermerkLesen()).offen], [true, true]);
+  delete stand.vermerk; await sy.aenderung(stand, {zeitBehalten:true});
+  weiter(); weiter(); await u.lauf(2000);
+  p('zweimal freigeben zählt einmal, der andere hält noch', dr.schreibVersuche, 0);
+  zweiter(); await u.lauf(2000);
+  p('danach genau einmal, ohne Vermerk', [dr.schreibVersuche, 'vermerk' in dr.stand], [1, false]);
+}
+{
+  const {u, sy, dr} = bau();
+  sy.anhalten();
+  await sy.aenderung({name:'Haus', geraete:[]});
+  await sy.sofortSchreiben();
+  p('Verlassen der Seite wartet nicht', dr.schreibVersuche, 1);
+}
+{
+  const {u, sy, dr} = bau();
+  sy.anhalten();
+  await sy.aenderung({name:'Haus', geraete:[]});
+  await u.lauf(1500); await u.lauf(20000);
+  p('hängt der Beleg, warten die Daten', dr.schreibVersuche, 0);
+  await u.lauf(10000); await u.lauf(10);
+  p('aber höchstens eine halbe Minute', dr.schreibVersuche, 1);
+}
+{
+  const {u, sy, dr} = bau();
+  const weiter = sy.anhalten(); weiter(); await u.lauf(3000);
+  p('ohne Änderung schreibt das Freigeben nichts', dr.schreibVersuche, 0);
+  const w2 = sy.anhalten(); await sy.aenderung({name:'Haus', geraete:[]}); await sy.abschalten(); w2(); await u.lauf(3000);
+  p('abgeschaltet bleibt abgeschaltet', dr.schreibVersuche, 0);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

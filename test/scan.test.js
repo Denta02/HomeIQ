@@ -27,7 +27,7 @@ const RECHNUNG = { positionen: [{ bezeichnung: 'Standmixer X1', hersteller: 'Mus
 async function telefon(o) {
   const objekt = JSON.parse(JSON.stringify(B.OBJEKT)); objekt.schemaVersion = 1;
   if (o.leer) objekt.geraete = [];
-  const w = { hoch: [], tokenGeholt: 0, kopf: [], sitzung: {}, angemeldet: o.angemeldet !== false,
+  const w = { hoch: [], namen: [], daten: [], tokenGeholt: 0, kopf: [], sitzung: {}, angemeldet: o.angemeldet !== false,
     drive: o.drive || 'geht', griffe: {}, horcher: {} };
   const lager = { 'homeiq:objekt': JSON.stringify(objekt), 'homeiq:einstellungen': JSON.stringify({ schemaVersion: 1 }) };
   const knoten = {}; let stand = '';
@@ -65,13 +65,14 @@ async function telefon(o) {
       addEventListener(art, fn) { (w.horcher[art] = w.horcher[art] || []).push(fn); } },
     HomeIQBruecke: {
       driveStatus: () => JSON.stringify({ angemeldet: w.angemeldet, konto: w.angemeldet ? 'a@b.de' : '' }),
-      driveLaden: k => antworte(k, ''), driveSichern: k => antworte(k, null, null), driveAnmelden: () => {},
+      driveLaden: k => antworte(k, ''), driveSichern: (k, t) => { w.daten.push(JSON.parse(t)); antworte(k, null, null); }, driveAnmelden: () => {},
       driveTokenHolen: k => { w.tokenGeholt++;
         if (o.tokenWeg) { antworte(k, null, 'netz: weg'); return; }
         w.sitzung.homeiq_token = 'frisch'; antworte(k, null, null); },
       driveBelegListe: k => antworte(k, '[]'), driveBelegHolen: k => antworte(k, ''), driveBelegEntfernen: k => antworte(k, null, null),
-      driveBelegSichern: (k, id) => { w.hoch.push(id);
+      driveBelegSichern: (k, id, b64, mime, name) => { w.hoch.push(id); w.namen.push(name);
         if (w.drive === 'haengt') return;
+        if (w.drive === 'langsam') { setTimeout(() => antworte(k, 'drv_' + id), 2200); return; }
         if (w.drive === 'geht') antworte(k, 'drv_' + id); else antworte(k, null, 'netz: weg'); } } };
   if (o.altesToken) w.sitzung.homeiq_token = 'abgelaufen';
   global.FileReader = class { readAsDataURL() { this.result = 'data:image/jpeg;base64,AAAA'; setTimeout(() => this.onload(), 1); } };
@@ -121,6 +122,23 @@ async function anlegen(w) {
     p('Beleg geht sofort nach Drive', w.hoch, [g.dokumente[0].id]);
     p('mit Kennung und ohne offenen Vermerk',
       [g.dokumente[0].driveFileId, 'hochOffen' in g.dokumente[0]], ['drv_' + g.dokumente[0].id, false]);
+  }
+  {
+    /* 31.12.2026: Der Beleg war oben, in den Gerätedaten in Drive
+       stand er noch als offen und ohne Kennung. */
+    const w = await telefon({ drive: 'langsam' });
+    await w.scanne(); await anlegen(w); await warte(1900);
+    p('solange der Beleg hochgeht, warten die Daten', [w.hoch.length, w.daten.length], [1, 0]);
+    await warte(2200);
+    const d = w.daten.slice(-1)[0].objekte[0].geraete.slice(-1)[0].dokumente[0];
+    p('dann einmal, mit Kennung und ohne Vermerk', [w.daten.length, d.driveFileId, 'hochOffen' in d], [1, 'drv_' + d.id, false]);
+    p('Name nach dem Gerät', w.namen, ['Standmixer X1 – Kaufbeleg 31.12.2026.jpg']);
+  }
+  {
+    const w = await telefon({ drive: 'weg' });
+    await w.scanne(); await anlegen(w); await warte(1900);
+    const d = w.daten.slice(-1)[0].objekte[0].geraete.slice(-1)[0].dokumente[0];
+    p('Beleg scheitert: Die Daten gehen trotzdem, mit Vermerk', [w.daten.length, d.driveFileId, d.hochOffen], [1, null, true]);
   }
   {
     const w = await telefon({ drive: 'weg' });

@@ -182,6 +182,30 @@ function mitLimit(versprechen, was, werkzeug) {
   return Z.um(versprechen, LIMIT_DATEI_MS, was, werkzeug || {});
 }
 
+/**
+ * Eine Datei hinauf, unter dem Namen, der zu ihrem Gerät passt.
+ *
+ * Die einzige Stelle, die Belege nach Drive schickt: für "Jetzt
+ * sichern" und für den sofortigen Weg nach dem Anlegen. Bis zum
+ * 31.12.2026 waren es zwei, und nur eine kannte die Namensregel – ein
+ * Foto aus der Galerie lag dann als "32586.jpg" in Drive.
+ *
+ * Gibt die Drive-Kennung, oder `undefined`, wenn die Datei auf diesem
+ * Gerät nicht liegt.
+ */
+function dateiHinauf(belege, drive, dok, geraetName, werkzeug) {
+  return Promise.resolve(belege.holen(dok.id)).then(function (eintrag) {
+    /* Zwischen Liste und Zugriff kann die Datei verschwinden – etwa
+       weil ein anderer Tab aufgeräumt hat. */
+    if (!eintrag || !eintrag.inhalt) return undefined;
+    return mitLimit(Promise.resolve(drive.belegSichern(dok.id, eintrag.inhalt, {
+      dateiname: (Namensgebung && Namensgebung.dateinameFuer(dok, geraetName))
+        || dok.dateiname || eintrag.dateiname || dok.id,
+      mime: dok.mime || eintrag.mime
+    })), 'Das Hochladen', werkzeug).then(function (driveId) { return driveId || null; });
+  });
+}
+
 function abgleichen(o) {
   var belege = o.belege;
   var drive = o.drive;
@@ -223,9 +247,10 @@ function abgleichen(o) {
   var paare = dokumenteMitGeraet(stand);
   var dokumente = paare.map(function (x) { return x.dokument; });
 
-  /* Der gewünschte Name je Dokument - einmal berechnet, zweimal
-     gebraucht: beim Hochladen und beim Umbenennen. */
-  var namen = {};
+  /* Der gewünschte Name je Dokument, für das Umbenennen. Beim
+     Hochladen gilt dieselbe Regel, siehe `dateiHinauf`. */
+  var namen = {}, geraetVon = {};
+  paare.forEach(function (x) { geraetVon[x.dokument.id] = x.geraet; });
   if (Namensgebung) {
     paare.forEach(function (x) {
       namen[x.dokument.id] = Namensgebung.dateinameFuer(x.dokument, x.geraet);
@@ -261,17 +286,10 @@ function abgleichen(o) {
 
       p.hoch.forEach(function (d) {
         schritte.push(function () {
-          return belege.holen(d.id).then(function (eintrag) {
-            /* Zwischen Liste und Zugriff kann die Datei verschwinden –
-               etwa weil ein anderer Tab aufgeräumt hat. */
-            if (!eintrag || !eintrag.inhalt) return;
-            return mitLimit(drive.belegSichern(d.id, eintrag.inhalt, {
-              dateiname: namen[d.id] || d.dateiname || eintrag.dateiname || d.id,
-              mime: d.mime || eintrag.mime
-            }), 'Das Sichern', o).then(function (driveId) {
-              ergebnis.hochgeladen++;
-              kennungMerken(d, driveId);
-            });
+          return dateiHinauf(belege, drive, d, geraetVon[d.id], o).then(function (driveId) {
+            if (driveId === undefined) return;
+            ergebnis.hochgeladen++;
+            kennungMerken(d, driveId);
           });
         });
       });
@@ -498,23 +516,23 @@ function hochladen(o) {
       standGeaendert: false, grund: 'schonDort', fehler: null });
   }
 
-  return Promise.resolve(belege.holen(dok.id))
-    .then(function (eintrag) {
-      if (!eintrag || !eintrag.inhalt) return nein('nichtLokal');
+  /* Zu welchem Gerät der Beleg gehört, steht nur im Stand. */
+  var geraet = '';
+  dokumenteMitGeraet(o.stand).forEach(function (x) {
+    if (x.dokument.id === dok.id) geraet = x.geraet;
+  });
 
-      return mitLimit(Promise.resolve(drive.belegSichern(dok.id, eintrag.inhalt, {
-        dateiname: dok.dateiname || eintrag.dateiname || dok.id,
-        mime: dok.mime || eintrag.mime
-      })), 'Das Hochladen', o).then(function (driveId) {
-        if (!driveId) return nein('keineKennung');
-        /* Die Kennung gehört in den Datensatz, sonst sucht das
-           nächste Gerät von vorn - und der nächste Abgleich lädt
-           dieselbe Datei ein zweites Mal hoch. */
-        var neu = dok.driveFileId !== driveId;
-        dok.driveFileId = driveId;
-        return { erfolg: true, driveFileId: driveId,
-          standGeaendert: neu, grund: null, fehler: null };
-      });
+  return dateiHinauf(belege, drive, dok, geraet, o)
+    .then(function (driveId) {
+      if (driveId === undefined) return nein('nichtLokal');
+      if (!driveId) return nein('keineKennung');
+      /* Die Kennung gehört in den Datensatz, sonst sucht das
+         nächste Gerät von vorn - und der nächste Abgleich lädt
+         dieselbe Datei ein zweites Mal hoch. */
+      var neu = dok.driveFileId !== driveId;
+      dok.driveFileId = driveId;
+      return { erfolg: true, driveFileId: driveId,
+        standGeaendert: neu, grund: null, fehler: null };
     })
     .catch(function (e) {
       return { erfolg: false, driveFileId: null, standGeaendert: false,
