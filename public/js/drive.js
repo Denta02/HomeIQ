@@ -33,6 +33,8 @@
  *   driveBelegEntfernen(kennung: String, driveId: String): void
  *   startfrageOffen(): boolean                 // optional, synchron
  *   startfrageErledigt(): void                 // optional
+ *   dateiTeil(base64: String, neu: boolean): boolean   // optional, synchron
+ *   dateiSpeichern(kennung, name, groesse: int): void  // optional
  *
  * Alles außer den ersten fünf darf fehlen. Ältere Brücken kennen
  * es nicht, und der Adapter sagt dann, dass es dort nicht geht,
@@ -75,12 +77,18 @@ var VORGABE_TIMEOUT_MS = 30000;
    aussuchen, Kennwort tippen, Zugriff erlauben. Nach dreißig
    Sekunden aufzugeben hieße, seine Antwort zu verpassen. */
 var ANMELDE_TIMEOUT_MS = 120000;
+/* Wohin mit der Datei? Auch das entscheidet ein Mensch, und der sucht
+   vielleicht erst den richtigen Ordner. */
+var ABLAGE_TIMEOUT_MS = 600000;
+/* Eine Sicherung mit Handbüchern hat leicht 50 MB. Am Stück über die
+   Brücke wären das drei Kopien im Speicher zugleich. */
+var DATEI_STUECK = 768 * 1024;
 
 /* Antworten, bei denen nur zählt, dass es geklappt hat. */
 var JA_ODER_NEIN = {
   sichern: true, anmelden: true, abmelden: true,
   jetztSichern: true, belegEntfernen: true, belegOeffnen: true,
-  belegAusDriveOeffnen: true
+  belegAusDriveOeffnen: true, dateiSpeichern: true
 };
 
 /* Antworten, die Text sind und kein JSON. */
@@ -88,12 +96,13 @@ var ALS_TEXT = { belegSichern: true, tokenHolen: true };
 
 /* Was auch geht, solange die Startfrage offen ist: die Antwort
    darauf, und eine Datei zeigen, die schon auf dem Gerät liegt. */
-var OHNE_ANTWORT_ERLAUBT = { anmelden: true, abmelden: true, belegOeffnen: true };
+var OHNE_ANTWORT_ERLAUBT = { anmelden: true, abmelden: true, belegOeffnen: true,
+  dateiSpeichern: true };
 
 /* Gründe, die mehr sind als ein Fehlertext. Android stellt sie dem
    Text voran: "neuer: In Drive liegt ein neuerer Stand." */
 var GRUENDE = { neuer: true, berechtigung: true, netz: true, speicher: true,
-  anmeldung: true };
+  anmeldung: true, abgebrochen: true };
 
 /**
  * Baut den Fehler, den sync.js auswerten kann.
@@ -529,6 +538,34 @@ function erzeugeDrive(optionen) {
         return anfrage('belegAusDriveOeffnen', function (kennung) {
           bruecke.belegAusDriveOeffnen(kennung, String(driveId || ''),
             String(mime || ''), String(name || ''));
+        });
+      },
+
+    /**
+     * Legt eine Datei dort ab, wo der Mensch sie haben will.
+     *
+     * Eine WebView kennt keine Downloads: Der Klick auf einen
+     * Verweis mit `download` verpufft, ohne Fehler. Also bekommt die
+     * App die Datei in Stücken und öffnet "Speichern unter".
+     *
+     * Braucht kein Konto und kein Pro. Fehlt es der Brücke, fehlt es
+     * hier, und das Menü sagt es.
+     */
+    dateiSpeichern: !(kann('dateiTeil') && kann('dateiSpeichern')) ? undefined
+      : function (bytes, name) {
+        function teil(ab) {
+          return alsBase64(new Blob([bytes.subarray(ab, ab + DATEI_STUECK)])).then(function (b64) {
+            if (bruecke.dateiTeil(b64, ab === 0) !== true) {
+              throw new Error('Auf dem Gerät ist nicht genug Platz für die Sicherung.');
+            }
+            var weiter = ab + DATEI_STUECK;
+            return weiter < bytes.length ? teil(weiter) : null;
+          });
+        }
+        return teil(0).then(function () {
+          return anfrage('dateiSpeichern', function (kennung) {
+            bruecke.dateiSpeichern(kennung, String(name), bytes.length);
+          }, ABLAGE_TIMEOUT_MS);
         });
       },
 
