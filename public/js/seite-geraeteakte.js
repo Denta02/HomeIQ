@@ -482,7 +482,33 @@
     if (datei) dateiAnhaengen(g, datei, titel, typ);
     anspruchNachziehen(g, datei ? datei.id : null);
     g.geaendert = new Date().toISOString();
-    sichern();
+    var ids = datei ? [datei.id] : [];
+    vormerken(g, ids);
+    sichern().then(function () { return gescanntesHinauf(g, ids); });
+  }
+
+  /**
+   * Gescannte Dateien gehören sofort nach Drive, wie jeder andere
+   * Beleg. Bis zum 31.12.2026 blieben sie auf dem Gerät liegen, und
+   * niemand erfuhr davon.
+   *
+   * Der Vermerk kommt zuerst und fällt erst weg, wenn die Datei oben
+   * ist: Geht mittendrin die Seite zu, steht in der Übersicht, was
+   * noch fehlt. Ohne Anmeldung kein Vermerk – wer nur auf diesem
+   * Gerät arbeitet, hat keinen Rückstand.
+   */
+  function vormerken(g, ids) {
+    if (!istAngemeldet()) return;
+    (g.dokumente || []).forEach(function (d) {
+      if (ids.indexOf(d.id) !== -1 && !d.driveFileId) d.hochOffen = true;
+    });
+  }
+
+  function gescanntesHinauf(g, ids) {
+    var dok = (g.dokumente || []).filter(function (d) { return ids.indexOf(d.id) !== -1; });
+    /* Das erste genügt: `sofortHinauf` nimmt die übrigen
+       vorgemerkten gleich mit. */
+    return dok.length ? sofortHinauf(dok[0]) : Promise.resolve(null);
   }
 
   /**
@@ -575,12 +601,6 @@
     return (window.App.zustand && window.App.zustand.drive) || null;
   }
 
-  /** Das Token für den eigenen Server, oder null. */
-  function anmeldeToken() {
-    var d = driveAdapter();
-    return d && d.tokenLesen ? d.tokenLesen() : null;
-  }
-
   function istAngemeldet() {
     var d = driveAdapter();
     if (!d || !d.status) return false;
@@ -622,8 +642,6 @@
    */
   function kiSenden(datenUrl, koerper) {
     var kopfzeilen = { 'Content-Type': 'application/json' };
-    var tok = anmeldeToken();
-    if (tok) kopfzeilen['x-id-token'] = tok;
 
     /* Von allen Wartezeiten die längste: Ein Bild geht hoch, ein
        Modell sieht es an, ein Text kommt zurück. Hier liegt der
@@ -633,8 +651,11 @@
     var marke = b ? b.an('ki') : null;
     function fertig(w) { if (b && marke) { b.aus(marke); marke = null; } return w; }
 
-    return window.fetch(window.App.serverUrl('api/ki'), {
-      method: 'POST', headers: kopfzeilen, body: JSON.stringify(koerper)
+    return window.App.tokenBesorgen().then(function (tok) {
+      if (tok) kopfzeilen['x-id-token'] = tok;
+      return window.fetch(window.App.serverUrl('api/ki'), {
+        method: 'POST', headers: kopfzeilen, body: JSON.stringify(koerper)
+      });
     }).then(function (a) {
       return a.json().then(function (d) { return { ok: a.ok, daten: d }; },
                            function () { return { ok: false, daten: null }; });
@@ -1480,6 +1501,10 @@
 
     anspruchNachziehen(g, (scan && scan.datei) ? scan.datei.id : null);
 
+    var gescannt = [scan && scan.datei, schildScan && schildScan.datei]
+      .filter(Boolean).map(function (d) { return d.id; });
+    vormerken(g, gescannt);
+
     if (neu) {
       geraete.push(g);
       aktivIdx = geraete.length - 1;
@@ -1534,6 +1559,13 @@
       anlegeSchritt = 1;
       zeichnen();
     }).then(sichern).then(function () {
+      var hinauf = gescanntesHinauf(g, gescannt);
+      if (!erstes) return hinauf;
+      /* Gleich wechselt die Seite. Der Datei etwas Zeit lassen, aber
+         niemanden festhalten – der Vermerk steht ja. */
+      return Promise.race([hinauf,
+        new Promise(function (weiter) { window.setTimeout(weiter, 8000); })]);
+    }).then(function () {
       /* Beim allerersten Gerät zurück zur Übersicht – dort sieht man,
          dass tatsächlich etwas entstanden ist. */
       if (erstes) window.location.href = 'index.html';
