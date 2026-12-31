@@ -124,9 +124,7 @@
     zustand.pro = window.ProStatus.erzeuge({
       angemeldet: function () { return !!lage().angemeldet; },
       konto: function () { return lage().konto; },
-      token: function () {
-        return zustand.drive && zustand.drive.tokenLesen ? zustand.drive.tokenLesen() : null;
-      },
+      token: tokenBesorgen,
       lesen: function () { return einstellungLesen('pro', null); },
       setzen: function (m) { return einstellungSetzen('pro', m); },
       hole: !window.fetch ? null : function (token) {
@@ -135,6 +133,25 @@
         return window.Zeitlimit ? window.Zeitlimit.um(ruf, 10000, 'Der Pro-Stand') : ruf;
       }
     });
+  }
+
+  /**
+   * Das Zugangstoken für den eigenen Server, frisch geholt.
+   *
+   * Android legt es nur beim Anmelden in die Seite, und es lebt eine
+   * Stunde. Das Konto bleibt dagegen angemeldet: Im Menü stand
+   * "Angemeldet", und der Scan verlangte trotzdem eine Anmeldung.
+   * Google gibt dem Gerät jederzeit ein neues Token, ohne Fenster –
+   * man muss nur fragen. Im Browser geht das nicht, dort zählt das
+   * gemerkte. Wirft nie; ohne Token kommt null.
+   */
+  function tokenBesorgen() {
+    var dr = zustand.drive;
+    function gemerkt() { return dr && dr.tokenLesen ? dr.tokenLesen() : null; }
+    if (!dr || !dr.tokenHolen) return Promise.resolve(gemerkt());
+    var ruf = Promise.resolve().then(function () { return dr.tokenHolen(); });
+    return (window.Zeitlimit ? window.Zeitlimit.um(ruf, 8000, 'Die Anmeldung') : ruf)
+      .then(function (t) { return t || gemerkt(); }, gemerkt);
   }
 
   function proStand() { return zustand.pro ? zustand.pro.stand() : { lage: 'aus' }; }
@@ -1427,6 +1444,7 @@
     proLaden: proLaden,
     proKeinMerken: proKeinMerken,
     haushaltErlaubt: haushaltErlaubt,
+    tokenBesorgen: tokenBesorgen,
     abbruchMerken: abbruchMerken,
     abbruchGemerkt: abbruchGemerkt,
     beiAnmeldeAbbruch: beiAnmeldeAbbruch,

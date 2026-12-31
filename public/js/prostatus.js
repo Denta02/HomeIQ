@@ -102,16 +102,18 @@ function proErzeuge(einst) {
    */
   function laden(frischReicht) {
     if (laeuft) return laeuft;
-    var tok = o.token ? o.token() : null;
-    if (!tok || !o.hole) return Promise.resolve(stand());
+    if (!o.token || !o.hole) return Promise.resolve(stand());
     if (frischReicht && passt() && merk.pro && uhr() - merk.zeit < PRO_FRISCH_MS) {
       return Promise.resolve(stand());
     }
 
     var wer = konto();
     laeuft = Promise.resolve().then(function () {
-      return o.hole(tok);
+      return o.token();
+    }).then(function (tok) {
+      return tok ? o.hole(tok) : null;
     }).then(function (a) {
+      if (!a) return null;
       return a.json().then(null, function () { return null; }).then(function (d) {
         /* 404: ein Server, der Pro noch gar nicht kennt. */
         if (a.status === 404 || (d && d.code === 'AUS')) { aus = true; return null; }
