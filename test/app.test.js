@@ -773,6 +773,47 @@ function fenster(lager) {
     p('und die Kennung steht', dok.driveFileId, 'dr-k');
   }
 
+  /* 31.12.2026: Nach einer Neuinstallation stand "1 Beleg liegt nur auf
+     diesem Gerät", und der Knopf tat nichts. Die Datei lag gar nicht
+     hier, sondern in Drive. */
+  const verlegt = async (fern, o) => {
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+    const t = { hoch: 0, geholt: 0 };
+    z.driveArt = 'android';
+    z.objekt.geraete = [{ id: 'g1', dokumente: [{ id: 'dok_v', typ: 'typenschild', hochOffen: true }] }];
+    z.drive = { status: () => ({ angemeldet: true }),
+      belegListe: () => o && o.stoerung ? Promise.reject(new Error('kein Netz')) : Promise.resolve(fern),
+      belegSichern: () => { t.hoch++; return Promise.resolve('dr-v'); },
+      belegHolen: () => { t.geholt++; return Promise.resolve('foto'); } };
+    return { w, t, dok: z.objekt.geraete[0].dokumente[0] };
+  };
+  {
+    const { w, t, dok } = await verlegt([{ driveId: 'dr-v', beleg: 'dok_v' }]);
+    p('fehlt hier, statt nur hier zu liegen', await w.App.offeneLage(), { hier: 0, fehlt: 1 });
+    p('wird aus Drive geholt', await w.App.offeneNachholen(), { versucht: 1, geschafft: 0, geholt: 1, fehlt: 0 });
+    p('nichts hochgeladen, eine Datei geholt', [t.hoch, t.geholt], [0, 1]);
+    p('danach ist nichts mehr offen, und die Kennung steht',
+      [await w.App.offeneLage(), dok.driveFileId, 'hochOffen' in dok], [{ hier: 0, fehlt: 0 }, 'dr-v', false]);
+    p('und die Datei liegt hier', !!(await w.App.zustand.belege.holen('dok_v')).inhalt, true);
+  }
+  {
+    const { w, dok } = await verlegt([]);
+    p('weder hier noch in Drive', await w.App.offeneNachholen(), { versucht: 1, geschafft: 0, geholt: 0, fehlt: 1 });
+    p('der Vermerk bleibt: Ein anderes Gerät hat ihn vielleicht', dok.hochOffen, true);
+  }
+  {
+    const { w, dok } = await verlegt([], { stoerung: true });
+    p('kein Netz heißt nicht "nirgends"', await w.App.offeneNachholen(), { versucht: 1, geschafft: 0, geholt: 0, fehlt: 0 });
+    p('und der Vermerk bleibt', dok.hochOffen, true);
+  }
+  {
+    const { w } = await verlegt([]);
+    await w.App.zustand.belege.ablegen('dok_v', 'foto', {});
+    p('liegt er wirklich hier, zählt er als hier', await w.App.offeneLage(), { hier: 1, fehlt: 0 });
+  }
+
   {
     /* Ohne Drive-Anbindung oder ohne Datei ist nichts
        liegengeblieben - das sind Zustaende, keine Fehlschlaege.
