@@ -1304,19 +1304,58 @@
    */
   function offeneNachholen() {
     var offen = offeneBelege();
-    if (!offen.length) return Promise.resolve({ versucht: 0, geschafft: 0 });
+    var bericht = { versucht: 0, geschafft: 0, geholt: 0, fehlt: 0 };
+    if (!offen.length) return Promise.resolve(bericht);
 
-    var bericht = { versucht: 0, geschafft: 0 };
     var kette = Promise.resolve();
     offen.forEach(function (d) {
       kette = kette.then(function () {
         bericht.versucht++;
         return belegHochladen(d).then(function (r) {
-          if (r && r.erfolg) bericht.geschafft++;
+          if (r && r.erfolg) { bericht.geschafft++; return null; }
+          if (!r || r.grund !== 'nichtLokal') return null;
+          /* Hier liegt die Datei nicht, also gibt es nichts
+             hochzuladen. Meist ist sie längst oben, und nur der
+             Vermerk ist alt – etwa nach einer Neuinstallation. */
+          return ausDriveHolen(d).then(function (lage) {
+            if (lage) bericht[lage]++;
+          });
         });
       });
     });
     return kette.then(function () { return bericht; });
+  }
+
+  /**
+   * Holt eine Datei, die hier fehlt. Gibt 'geholt', 'fehlt' (auch in
+   * Drive nicht) oder null, wenn es sich gerade nicht sagen lässt.
+   */
+  function ausDriveHolen(d) {
+    return window.BelegeDrive.nachladen({
+      belege: zustand.belege, drive: zustand.drive, dokument: d
+    }).then(function (r) {
+      if (!r || !r.erfolg) {
+        return r && (r.grund === 'keineKennung' || r.grund === 'nichtInDrive') ? 'fehlt' : null;
+      }
+      kennungenEintragen([{ id: d.id, driveFileId: d.driveFileId }]);
+      return speichernTechnisch().then(function () { return 'geholt'; });
+    }).catch(function () { return null; });
+  }
+
+  /**
+   * Liegen die offenen Belege hier, oder fehlen sie hier?
+   *
+   * Der Vermerk allein sagt es nicht: Er reist mit den Daten mit, auch
+   * auf Geräte, die die Datei nie hatten.
+   */
+  function offeneLage() {
+    var lage = { hier: 0, fehlt: 0 };
+    if (!zustand.belege) return Promise.resolve(lage);
+    return Promise.all(offeneBelege().map(function (d) {
+      return Promise.resolve(zustand.belege.holen(d.id)).then(function (e) {
+        lage[e && e.inhalt ? 'hier' : 'fehlt']++;
+      });
+    })).then(function () { return lage; });
   }
 
   /**
@@ -1457,6 +1496,7 @@
     belegBesorgen: belegBesorgen,
     offeneBelege: offeneBelege,
     offeneNachholen: offeneNachholen,
+    offeneLage: offeneLage,
     belegeAufraeumen: belegeAufraeumen,
     belegeEntfernen: belegeEntfernen,
     erinnerungenPflegen: erinnerungenPflegen,

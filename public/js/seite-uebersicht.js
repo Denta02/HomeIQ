@@ -329,16 +329,43 @@
    * Hausaufgabe.
    */
   function rueckstandHinweis() {
-    if (!window.App.offeneBelege) return '';
-    var offen = window.App.offeneBelege();
-    if (!offen.length) return '';
+    /* Erst nachsehen, dann behaupten: Ohne `rueckstand` steht hier
+       nichts. */
+    if (!rueckstand || !window.App.offeneBelege().length) return '';
 
-    return '<div class="rueckstand">' +
-      '<span>' + offen.length + (offen.length === 1
-        ? ' Beleg liegt nur auf diesem Gerät.'
-        : ' Belege liegen nur auf diesem Gerät.') + '</span> ' +
-      '<button type="button" class="knopf zart" data-offene-nachholen="1">Jetzt hochladen</button>' +
-      '</div>';
+    function zeile(n, text, knopf) {
+      return !n ? '' : '<div class="rueckstand"><span>' + belegZahl(n) + text + '</span> ' +
+        '<button type="button" class="knopf zart" data-offene-nachholen="1">' + knopf + '</button></div>';
+    }
+    return zeile(rueckstand.hier, (rueckstand.hier === 1 ? ' liegt' : ' liegen') +
+        ' nur auf diesem Gerät.', 'Jetzt hochladen') +
+      zeile(rueckstand.fehlt, (rueckstand.fehlt === 1 ? ' fehlt' : ' fehlen') +
+        ' auf diesem Gerät.', 'Aus Drive holen');
+  }
+
+  var rueckstand = null;
+
+  function belegZahl(n) { return n + (n === 1 ? ' Beleg' : ' Belege'); }
+
+  function rueckstandPruefen() {
+    if (!window.App.offeneLage) return Promise.resolve();
+    return window.App.offeneLage().then(function (lage) {
+      var anders = JSON.stringify(lage) !== JSON.stringify(rueckstand || { hier: 0, fehlt: 0 });
+      rueckstand = lage;
+      if (anders) zeichnen();
+    });
+  }
+
+  /** Was der Knopf erreicht hat, in ganzen Sätzen. */
+  function nachholText(b) {
+    var rest = b.versucht - b.geschafft - b.geholt - b.fehlt;
+    return [
+      b.geschafft ? belegZahl(b.geschafft) + ' hochgeladen.' : '',
+      b.geholt ? belegZahl(b.geholt) + ' aus Drive geholt.' : '',
+      b.fehlt ? belegZahl(b.fehlt) + (b.fehlt === 1 ? ' liegt' : ' liegen') + ' weder hier noch in ' +
+        'Drive. Öffne HomeIQ auf dem Gerät, mit dem die Aufnahme entstanden ist.' : '',
+      rest ? belegZahl(rest) + ' nicht übertragen. HomeIQ versucht es bei nächster Gelegenheit wieder.' : ''
+    ].filter(Boolean).join(' ');
   }
 
   /* ---------- Agenda ---------- */
@@ -809,6 +836,7 @@
     return window.App.belegeAbgleichen().then(function (e) {
       var text = e ? belegMeldungText(e) : null;
       if (text) { meldung = text; zeichnen(); }
+      rueckstandPruefen();
       return e;
     }).catch(function () { /* Der Abgleich der Daten zählt, nicht dieser. */ });
   }
@@ -1184,11 +1212,9 @@
 
       window.App.offeneNachholen().then(function (bericht) {
         fertig();
-        meldung = bericht.geschafft === bericht.versucht
-          ? bericht.geschafft + ' Belege hochgeladen.'
-          : bericht.geschafft + ' von ' + bericht.versucht +
-            ' hochgeladen. Der Rest wartet auf die nächste Gelegenheit.';
+        meldung = nachholText(bericht);
         zeichnen();
+        return rueckstandPruefen();
       }, function (f) {
         fertig();
         meldung = 'Hochladen fehlgeschlagen: ' + ((f && f.message) || 'unbekannter Grund');
@@ -1292,6 +1318,7 @@
            gleich zeigt. Gefragt wird der Server erst dort. */
         if (window.App.proVorbereiten) window.App.proVorbereiten();
         driveHorcher();
+        rueckstandPruefen();
         window.App.beiAnmeldeAbbruch(function () {
           menue.offlineFragen(menue.anmeldenWieBeimStart);
         });
