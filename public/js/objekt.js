@@ -18,7 +18,8 @@
 var ARTTEXT = {
   gewaehrleistung_kauf: 'Gewährleistung aus dem Kauf',
   gewaehrleistung_werk: 'Gewährleistung auf die Reparatur',
-  herstellergarantie:   'Herstellergarantie'
+  herstellergarantie:   'Herstellergarantie',
+  garantieverlaengerung: 'Garantieverlängerung'
 };
 
 var RANG = { abgelaufen: 0, laeuft_heute_ab: 1, bald: 2, ok: 3, unbekannt: 4 };
