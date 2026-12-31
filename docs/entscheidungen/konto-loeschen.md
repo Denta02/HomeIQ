@@ -40,3 +40,6 @@ Seite zusaetzlich den Pro-Status auf dem Server. HomeIQ hat keinen
 und fuehrt kein Konto, also gibt es dort nichts zu loeschen.
 
 Umsatzsteuer-ID: keine - wie im Impressum von VehicleIQ.
+
+**Nachtrag 30.12.2026:** Mit Pro liegt doch etwas auf dem Server, und
+die Seite löscht es. Siehe `pro-datenschutz.md`.

@@ -65,8 +65,10 @@
       HomeIQ zeigt keine Werbung und bindet keine Analysedienste ein.</p>
     <p>Eine Anmeldung mit deinem Google-Konto ist für zwei Dinge nötig: für den
       Abgleich über Google Drive und für die KI-Funktionen (Rechnung scannen,
-      Typenschild lesen, Handbuch suchen). Ohne Anmeldung stehen diese
-      Funktionen nicht zur Verfügung; alles Übrige funktioniert weiter.</p>
+      Typenschild lesen, Handbuch suchen, KI-Hilfe bei Störungen). Ohne
+      Anmeldung stehen diese Funktionen nicht zur Verfügung; alles Übrige
+      funktioniert weiter. Die KI-Funktionen gehören zu HomeIQ Pro; dazu führt
+      unser Server einen kleinen Eintrag (siehe Punkt&nbsp;3&nbsp;g).</p>
 
     <h3>3. Welche Daten werden verarbeitet?</h3>
 
@@ -119,7 +121,7 @@
 
     <h3>d) KI-Funktionen</h3>
     <p>Die KI-Funktionen setzen eine Anmeldung mit deinem Google-Konto voraus.
-      Drei Funktionen übermitteln Daten an Google Cloud Vertex AI, und nur, wenn
+      Vier Funktionen übermitteln Daten an Google Cloud Vertex AI, und nur, wenn
       du sie auslöst:</p>
     <ul>
       <li><b>Rechnung scannen:</b> Das gewählte Foto oder PDF wird übertragen, um
@@ -131,6 +133,10 @@
         Websuche durch. Anschließend ruft unser Server die gefundenen Adressen
         einmal auf, um zu prüfen, ob sie erreichbar sind und ob dort eine
         PDF-Datei oder eine Seite liegt.</li>
+      <li><b>KI-Hilfe bei Störungen:</b> Hersteller, Modell oder Name des Geräts
+        und deine Beschreibung des Problems werden übertragen, dazu bis zu sechs
+        Seiten der Anleitung, wenn du sie am Gerät hinterlegt hast. Auch hier
+        kann Google eine Websuche durchführen.</li>
     </ul>
     <p>Die Verarbeitung findet in der Europäischen Union statt. Übertragene Fotos
       und Angaben werden von uns nicht gespeichert; das Ergebnis wird dir zur
@@ -152,6 +158,23 @@
       (<code>IndexedDB</code>). Es handelt sich um technisch erforderliche
       Speicherung für die angeforderte Funktion; Tracking findet nicht statt.</p>
 
+    <h3>g) HomeIQ Pro: Eintrag auf unserem Server</h3>
+    <p>Ist dein Konto für HomeIQ Pro freigeschaltet, speichern wir dazu einen
+      Eintrag:</p>
+    <ul>
+      <li>die E-Mail-Adresse deines Google-Kontos</li>
+      <li>ob Pro aktiv ist, seit wann, bis wann und wie es freigeschaltet wurde</li>
+      <li>den laufenden Monat und die Zahl deiner KI-Aktionen in diesem Monat</li>
+    </ul>
+    <p>Wir brauchen das, um dir die Pro-Funktionen bereitzustellen und das
+      monatliche Kontingent zu zählen. Was du scannst, suchst oder fragst, steht
+      nicht darin. Gespeichert wird in einer Datenbank von Google Cloud
+      (Firestore) in Belgien.</p>
+    <p>Um den Pro-Status anzuzeigen und KI-Anfragen zuzulassen, übermittelt
+      HomeIQ bei angemeldeten Nutzern das Anmeldetoken an unseren Server. Der
+      lässt es von Google bestätigen und sieht nach, ob es zu der E-Mail-Adresse
+      einen Eintrag gibt. Gibt es keinen, wird auch nichts gespeichert.</p>
+
     <h3>4. Rechtsgrundlagen</h3>
     <ul>
       <li>Lokale Speicherung der Haushalts- und Gerätedaten – Art.&nbsp;6 Abs.&nbsp;1
@@ -161,6 +184,8 @@
       <li>Google-Drive-Abgleich – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO
         (Einwilligung)</li>
       <li>KI-Funktionen – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO (Einwilligung)</li>
+      <li>Eintrag zu HomeIQ Pro – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO
+        (Bereitstellung der Pro-Funktionen)</li>
       <li>Zähler zur Missbrauchsbegrenzung – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO
         (Betrieb und Sicherheit)</li>
       <li>Server-Logfiles und IP-Adressen – Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO
@@ -176,7 +201,9 @@
     <ul>
       <li>soweit dies technisch für den Google-Drive-Abgleich erforderlich ist</li>
       <li>soweit dies für die KI-Funktionen erforderlich ist (Übermittlung an
-        Google Cloud Vertex AI, nur bei aktiver Nutzung, siehe Punkt&nbsp;d)</li>
+        Google Cloud Vertex AI, nur bei aktiver Nutzung, siehe Punkt&nbsp;3&nbsp;d)</li>
+      <li>an Google Cloud als technischen Dienstleister, der unseren Server und
+        die Datenbank mit den Pro-Einträgen betreibt (siehe Punkt&nbsp;3&nbsp;g)</li>
       <li>bei der Handbuchsuche gegenüber der Internetseite, deren Adresse
         gefunden wurde: Unser Server ruft sie einmal auf, um sie zu prüfen</li>
       <li>oder wenn eine gesetzliche Verpflichtung besteht</li>
@@ -209,7 +236,9 @@
       lit.&nbsp;f DSGVO).</p>
 
     <h3>9. Speicherung und Löschung</h3>
-    <p>Deine Daten liegen an zwei Orten, und die löschst du getrennt.</p>
+    <p>Deine Daten liegen auf deinem Gerät und, mit eingeschaltetem Abgleich, in
+      deinem Google Drive. Mit HomeIQ Pro kommt der Eintrag auf unserem Server
+      dazu. Du löschst sie getrennt.</p>
     <p><b>Auf diesem Gerät:</b> in der App im Menü unter „Konto löschen" –
       „Alle Daten auf diesem Gerät entfernen". Dasselbe erreichst du, indem
       du die App deinstallierst oder die Browserdaten für diese Seite
@@ -221,9 +250,14 @@
       Google Drive und sind dort 30 Tage lang zurückholbar; wer sie sofort und
       endgültig weghaben möchte, leert anschließend den Papierkorb. Du kannst
       den Ordner stattdessen auch von Hand in Drive löschen.</p>
-    <p><b>Auf unseren Servern</b> liegt nichts, was zu löschen wäre: HomeIQ
-      führt kein Benutzerkonto und legt weder Geräte noch Belege dort ab.
-      Server-Logfiles werden nach kurzer Zeit automatisch gelöscht.</p>
+    <p><b>Auf unserem Server</b> liegen weder deine Geräte noch deine Belege,
+      sondern höchstens der Eintrag zu HomeIQ Pro. Solange Pro läuft, bleibt er
+      bestehen, weil wir ihn brauchen, um dir Pro bereitzustellen. Ist Pro
+      beendet, entfernen wir ihn automatisch, in der Regel innerhalb weniger Tage.
+      Bis dahin kannst du ihn auf der
+      <a href="konto-loeschen.html">Konto-Löschen-Seite</a> selbst endgültig
+      löschen. Server-Logfiles werden nach kurzer Zeit
+      automatisch gelöscht.</p>
 
     <h3>10. Deine Rechte</h3>
     <p>Du hast im Rahmen der geltenden Datenschutzgesetze insbesondere das Recht
@@ -254,7 +288,10 @@
 
     <h3>2. Was HomeIQ ist</h3>
     <p>HomeIQ hilft dir dabei, Geräte im Haushalt zu erfassen und Fristen im Blick
-      zu behalten – Gewährleistung, Garantie, Wartung. Die Nutzung ist kostenlos.</p>
+      zu behalten – Gewährleistung, Garantie, Wartung. Die Grundfunktionen sind
+      kostenlos. Die KI-Funktionen gehören zu HomeIQ Pro und sind auf eine
+      bestimmte Zahl von Aktionen im Monat begrenzt. Kaufen lässt sich Pro
+      derzeit noch nicht.</p>
 
     <h3>3. Keine Rechtsberatung</h3>
     <p>HomeIQ berechnet Fristen anhand der von dir eingegebenen Daten und

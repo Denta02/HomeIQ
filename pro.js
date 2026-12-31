@@ -43,6 +43,9 @@ var MAX_VERSUCHE = 5;
 /* Seiten zu je 300 Einträgen. Nur ein Riegel gegen eine Schleife
    ohne Ende, keine Grenze, an die jemand stoßen soll. */
 var MAX_SEITEN = 50;
+/* Abgelaufene Einträge: wie oft gesucht und wie viele je Durchgang. */
+var AUFRAEUMEN_MS = 24 * 60 * 60 * 1000;
+var MAX_AUFRAEUMEN = 50;
 
 /* ================================================================
  * 1. Einstellungen
@@ -193,6 +196,12 @@ function datenbank(hole, meta) {
     return e;
   }
 
+  /** Hat sich der Eintrag geändert, seit wir ihn gelesen haben? */
+  function ueberholt(e) {
+    return ['FAILED_PRECONDITION', 'ABORTED', 'NOT_FOUND'].indexOf(e.zustand) !== -1 &&
+      !/database .*not exist/i.test(e.message);
+  }
+
   function nameVon(email) {
     return meta.projektId().then(function (id) {
       return 'projects/' + id + '/databases/(default)/documents/' + SAMMLUNG + '/' + email;
@@ -236,9 +245,44 @@ function datenbank(hole, meta) {
     }).then(function (r) {
       if (r.ok) return true;
       var e = fehlerAus(r, 'schreiben');
-      if (opt.stand && ['FAILED_PRECONDITION', 'ABORTED', 'NOT_FOUND']
-        .indexOf(e.zustand) !== -1 && !/database .*not exist/i.test(e.message)) return false;
+      if (opt.stand && ueberholt(e)) return false;
       throw e;
+    });
+  }
+
+  /**
+   * Entfernt den Eintrag, aber nur in dem Stand, den der Aufrufer
+   * gelesen hat. Gibt false zurück, wenn jemand dazwischenkam.
+   */
+  function entfernen(email, stand) {
+    return nameVon(email).then(function (name) {
+      return rufe(':commit', { body: { writes: [
+        { delete: name, currentDocument: { updateTime: stand } }] } });
+    }).then(function (r) {
+      if (r.ok) return true;
+      var e = fehlerAus(r, 'entfernen');
+      if (ueberholt(e)) return false;
+      throw e;
+    });
+  }
+
+  /**
+   * Einträge, deren `gueltigBis` vorbei ist. "Unbefristet" (null) ist
+   * kein Zeitpunkt und wird von Firestore bei diesem Vergleich nicht
+   * gefunden. Gelesen und bezahlt wird nur, was wirklich abgelaufen ist.
+   */
+  function abgelaufene(jetztMs) {
+    return rufe(':runQuery', { body: { structuredQuery: {
+      from: [{ collectionId: SAMMLUNG }],
+      where: { fieldFilter: { field: { fieldPath: 'gueltigBis' }, op: 'LESS_THAN',
+        value: { timestampValue: new Date(jetztMs).toISOString() } } },
+      limit: MAX_AUFRAEUMEN
+    } } }).then(function (r) {
+      if (!r.ok || !Array.isArray(r.daten)) throw fehlerAus(r, 'suchen');
+      return r.daten.filter(function (z) { return z && z.document; }).map(function (z) {
+        return { email: String(z.document.name).split('/').pop(),
+          felder: ausFirestore(z.document.fields), stand: z.document.updateTime };
+      });
     });
   }
 
@@ -258,7 +302,8 @@ function datenbank(hole, meta) {
     return seite(null, 1);
   }
 
-  return { lesen: lesen, schreiben: schreiben, alle: alle };
+  return { lesen: lesen, schreiben: schreiben, entfernen: entfernen,
+    abgelaufene: abgelaufene, alle: alle };
 }
 
 /* ================================================================
@@ -321,19 +366,26 @@ function erzeuge(optionen) {
       fehler: 'Dein Pro-Status lässt sich gerade nicht prüfen. Bitte gleich noch einmal versuchen.' };
   }
 
-  /** Stand eines Kontos für die Anzeige. Wirft bei Datenbankfehlern. */
+  /**
+   * Stand eines Kontos für die Anzeige. Wirft bei Datenbankfehlern.
+   * `gespeichert` sagt, ob zu diesem Konto etwas bei uns liegt – das
+   * will die Konto-löschen-Seite wissen, auch wenn Pro abgelaufen
+   * ist oder das Konto den Eintrag gar nicht braucht.
+   */
   function status(email) {
     var monat = monatVon(uhr());
-    if (istFrei(email)) {
-      return Promise.resolve({ pro: true, frei: true, gueltigBis: null, kontingent: null });
-    }
-    return db.lesen(email).then(function (d) {
+    return Promise.all([db.lesen(email), aufraeumen()]).then(function (r) {
+      var d = r[0];
+      if (istFrei(email)) {
+        return { pro: true, frei: true, gespeichert: !!d, gueltigBis: null, kontingent: null };
+      }
       var f = d ? d.felder : null;
       var pro = eintragIstPro(f, uhr());
       var weg = verbrauchtIm(f, monat);
       return {
         pro: pro,
         frei: false,
+        gespeichert: !!d,
         gueltigBis: pro && f.gueltigBis ? f.gueltigBis.zeit : null,
         kontingent: pro ? {
           monat: monat, gesamt: einst.kontingent, verbraucht: weg,
@@ -408,6 +460,30 @@ function erzeuge(optionen) {
     return versuch(1).catch(function (e) { melde('Erstattung', e); return false; });
   }
 
+  /**
+   * Entfernt Einträge, deren Pro beendet ist.
+   *
+   * Höchstens einmal am Tag, angestoßen von einer gewöhnlichen
+   * Statusabfrage: Cloud Run rechnet nur, solange eine Anfrage läuft,
+   * ein eigener Zeitgeber liefe also nicht. Scheitert es, ist das
+   * kein Grund, jemandem die Auskunft zu verweigern.
+   *
+   * Käufe bleiben vorerst stehen. Unser Datum kann veraltet sein,
+   * weil sich das Abo gerade verlängert hat; ob es beendet ist, weiß
+   * nur Google. Die Nachfrage dort kommt mit dem Kauf (Schritt 3).
+   */
+  var aufgeraeumtUm = null;
+  function aufraeumen() {
+    var jetzt = uhr();
+    if (aufgeraeumtUm !== null && jetzt - aufgeraeumtUm < AUFRAEUMEN_MS) return Promise.resolve();
+    aufgeraeumtUm = jetzt;
+    return db.abgelaufene(jetzt).then(function (liste) {
+      return Promise.all(liste.filter(function (d) {
+        return !d.felder.purchaseToken;
+      }).map(function (d) { return db.entfernen(d.email, d.stand); }));
+    }).then(null, function (e) { melde('Aufraeumen', e); });
+  }
+
   /* ---------- Endpunkte ---------- */
 
   /** Nur POST, nur eingeschaltet, nur von uns, nicht zu oft. */
@@ -449,6 +525,52 @@ function erzeuge(optionen) {
       }
       return status(a.email).then(function (s) { antworte(antwort, 200, s, anfrage); });
     }).catch(function (e) { stoerung(antwort, anfrage, 'check', e); });
+  }
+
+  /**
+   * /api/konto/loeschen – entfernt, was zu einem Konto bei uns liegt.
+   *
+   * Welches Konto, sagt allein das geprüfte Token. Eine Adresse aus
+   * der Anfrage wird nicht einmal gelesen: Sonst könnte jeder
+   * Angemeldete fremde Einträge löschen.
+   *
+   * Läuft Pro noch, wird nicht gelöscht: Dahinter steht ein Vertrag,
+   * und ein Klick auf einer Aufräumseite kündigt keinen. Entschieden
+   * wird das hier und nicht auf der Seite. Gelöscht wird nur genau
+   * der Stand, der geprüft wurde – ein Kauf, der in diesem
+   * Augenblick eintrifft, geht also nicht mit verloren.
+   */
+  function kontoLoeschen(antwort, anfrage) {
+    if (!eingang(antwort, anfrage, 'loeschen ', 5)) return Promise.resolve();
+    return anmeldung(anfrage.headers['x-id-token']).then(function (a) {
+      if (!a.ok) {
+        antworte(antwort, a.status, { fehler: a.fehler, code: a.code }, anfrage);
+        return;
+      }
+      function versuch(n) {
+        return db.lesen(a.email).then(function (d) {
+          if (!d) return 'weg';
+          if (eintragIstPro(d.felder, uhr())) return 'aktiv';
+          return db.entfernen(a.email, d.stand).then(function (geklappt) {
+            if (geklappt) return 'weg';
+            if (n >= MAX_VERSUCHE) throw new Error('Löschen kam nicht zum Zug.');
+            return versuch(n + 1);
+          });
+        });
+      }
+      return versuch(1).then(function (r) {
+        if (r === 'aktiv') {
+          antworte(antwort, 409, { code: 'PRO_AKTIV',
+            fehler: 'Dein HomeIQ Pro läuft noch. Solange bleibt der Eintrag bestehen.' }, anfrage);
+          return;
+        }
+        antworte(antwort, 200, { geloescht: true }, anfrage);
+      });
+    }).catch(function (e) {
+      melde('Konto loeschen', e);
+      antworte(antwort, 503, { code: 'NICHT_GELOESCHT',
+        fehler: 'Der Eintrag ließ sich gerade nicht löschen. Bitte gleich noch einmal versuchen.' }, anfrage);
+    });
   }
 
   function adminDarf(antwort, anfrage) {
@@ -524,6 +646,7 @@ function erzeuge(optionen) {
     buchen: buchen,
     erstatten: erstatten,
     check: check,
+    kontoLoeschen: kontoLoeschen,
     add: add,
     list: list
   };

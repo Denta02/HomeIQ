@@ -240,7 +240,8 @@ const ENDPUNKTE = {
   '/api/ki': (antwort, anfrage) => ki.bearbeite(antwort, anfrage),
   '/api/pro/check': pro.check,
   '/api/pro/add': pro.add,
-  '/api/pro/list': pro.list
+  '/api/pro/list': pro.list,
+  '/api/konto/loeschen': pro.kontoLoeschen
 };
 
 /* ================================================================

@@ -6,7 +6,7 @@
      App im Android-WebView ohne Server lädt und dort keine
      Kopfzeile ankommt. frame-ancestors fehlt: das wirkt nur
      als Kopfzeile, dafür sorgt der Server. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; connect-src 'self' https://oauth2.googleapis.com https://www.googleapis.com https://accounts.google.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; connect-src 'self' https://homeiq-258276716536.europe-west1.run.app https://oauth2.googleapis.com https://www.googleapis.com https://accounts.google.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Konto löschen – HomeIQ</title>
 <link rel="stylesheet" href="css/homeiq.css">
@@ -43,9 +43,9 @@
   }
   .kkasten.warnung { border-left: 3px solid var(--rot); }
   .kliste { margin: 10px 0 0; font-size: 13.5px; }
-  #kmeldung { margin-top: 14px; font-size: 14px; }
-  #kmeldung.erfolg { color: var(--gruen); }
-  #kmeldung.fehler { color: var(--rot); }
+  #kmeldung, #smeldung { margin-top: 14px; font-size: 14px; }
+  #kmeldung.erfolg, #smeldung.erfolg { color: var(--gruen); }
+  #kmeldung.fehler, #smeldung.fehler { color: var(--rot); }
 </style>
 </head>
 <body>
@@ -56,10 +56,12 @@
     <h1>Konto und Daten löschen</h1>
     <p class="fussnote">HomeIQ · <a href="recht.html">Rechtliches</a></p>
 
-    <p>HomeIQ speichert deine Daten an zwei Orten, und die löschst du
-      getrennt. Das ist kein Versehen, sondern die Folge davon, dass die
-      App ohne Konto funktioniert: Auf dem Gerät liegt alles, auch wenn
-      du dich nie angemeldet hast.</p>
+    <p>Deine Daten liegen auf deinem Gerät und, wenn du den Abgleich
+      benutzt, in deinem Google Drive. Beides löschst du getrennt. Das
+      ist kein Versehen, sondern die Folge davon, dass die App ohne
+      Konto funktioniert: Auf dem Gerät liegt alles, auch wenn du dich
+      nie angemeldet hast. Mit HomeIQ Pro kommt ein kleiner Eintrag auf
+      unserem Server dazu.</p>
 
     <h2>1. Auf diesem Gerät</h2>
     <p>In der App im Menü unter <strong>„Konto löschen"</strong> –
@@ -102,14 +104,29 @@
 
     <p id="kmeldung" role="status"></p>
 
-    <h2>3. Auf unseren Servern</h2>
-    <p>Dort liegt nichts. HomeIQ führt kein Benutzerkonto und speichert
-      weder deine Geräte noch deine Belege auf eigenen Servern. Beim
-      Scannen und bei der Handbuchsuche werden Daten zur Verarbeitung
-      übertragen, aber nicht abgelegt – Einzelheiten stehen in der
-      <a href="recht.html#datenschutz">Datenschutzerklärung</a>.
-      Es gibt deshalb nichts, was wir für dich löschen könnten oder
-      müssten.</p>
+    <h2>3. Auf unserem Server</h2>
+    <p>Deine Geräte und Belege liegen dort nicht. Beim Scannen, bei der
+      Handbuchsuche und bei der KI-Hilfe werden Daten zur Verarbeitung
+      übertragen, aber nicht abgelegt.</p>
+    <p>Nur wenn dein Konto für <strong>HomeIQ Pro</strong> freigeschaltet
+      ist oder war, gibt es einen Eintrag: deine E-Mail-Adresse, der
+      Pro-Status und wie viele KI-Aktionen du im Monat verbraucht hast.
+      Solange Pro läuft, bleibt dieser Eintrag bestehen, denn ohne ihn
+      ginge dein Pro verloren. Danach entfernen wir ihn automatisch.
+      Einzelheiten stehen in der
+      <a href="recht.html#datenschutz">Datenschutzerklärung</a>.</p>
+
+    <div id="serverbefund" class="kkasten">
+      <p>Melde dich oben an, dann steht hier, ob es zu deinem Konto einen
+        Eintrag gibt.</p>
+    </div>
+
+    <p id="serveraktion" hidden>
+      <button type="button" id="serverloeschen" class="gefahrknopf">
+        Eintrag endgültig löschen</button>
+    </p>
+
+    <p id="smeldung" role="status"></p>
 
     <h2>Fragen</h2>
     <p>Bei Problemen:
@@ -123,6 +140,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/menue.js"></script>
 <script src="js/client-id.js"></script>
+<script src="js/server-adresse.js"></script>
 <script src="js/drive-web.js"></script>
 <script src="js/konto-loeschen.js"></script>
 </body>
