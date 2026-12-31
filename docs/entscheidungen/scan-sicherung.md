@@ -14,6 +14,9 @@ frisches Token (`App.tokenBesorgen`, `driveTokenHolen` der Brücke),
 ohne Fenster. Gelingt das nicht, zählt das gemerkte. Im Browser bleibt
 es beim Alten: Dort gibt Google ohne Fenster keines her.
 
+Gelingt es trotz Anmeldung nicht, nennt die App den Grund statt
+"Keine Anmeldung.": Der half niemandem, der angemeldet war.
+
 **Der gescannte Beleg blieb auf dem Gerät liegen.** Von Hand angehängte
 Fotos gingen sofort nach Drive, die Rechnung und das Typenschild aus
 dem Scan nicht, und es stand nirgends. Jetzt gehen sie nach dem

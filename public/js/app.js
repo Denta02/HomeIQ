@@ -150,9 +150,17 @@
     function gemerkt() { return dr && dr.tokenLesen ? dr.tokenLesen() : null; }
     if (!dr || !dr.tokenHolen) return Promise.resolve(gemerkt());
     var ruf = Promise.resolve().then(function () { return dr.tokenHolen(); });
+    tokenFehler = '';
     return (window.Zeitlimit ? window.Zeitlimit.um(ruf, 8000, 'Die Anmeldung') : ruf)
-      .then(function (t) { return t || gemerkt(); }, gemerkt);
+      .then(function (t) { return t || gemerkt(); }, function (e) {
+        tokenFehler = (e && e.message) || String(e);
+        return gemerkt();
+      });
   }
+
+  /** Warum es zuletzt kein frisches Token gab. Leer, wenn es klappte. */
+  var tokenFehler = '';
+  function tokenGrund() { return tokenFehler; }
 
   function proStand() { return zustand.pro ? zustand.pro.stand() : { lage: 'aus' }; }
 
@@ -1445,6 +1453,7 @@
     proKeinMerken: proKeinMerken,
     haushaltErlaubt: haushaltErlaubt,
     tokenBesorgen: tokenBesorgen,
+    tokenGrund: tokenGrund,
     abbruchMerken: abbruchMerken,
     abbruchGemerkt: abbruchGemerkt,
     beiAnmeldeAbbruch: beiAnmeldeAbbruch,
