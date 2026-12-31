@@ -69,6 +69,10 @@
 'use strict';
 
 var VORGABE_TIMEOUT_MS = 30000;
+/* Bei der Anmeldung antwortet ein Mensch, kein Server: Konto
+   aussuchen, Kennwort tippen, Zugriff erlauben. Nach dreißig
+   Sekunden aufzugeben hieße, seine Antwort zu verpassen. */
+var ANMELDE_TIMEOUT_MS = 120000;
 
 /* Antworten, bei denen nur zählt, dass es geklappt hat. */
 var JA_ODER_NEIN = {
@@ -181,7 +185,8 @@ function erzeugeDrive(optionen) {
               typeof bruecke.driveSichern === 'function');
   }
 
-  function anfrage(art, starten) {
+  function anfrage(art, starten, frist) {
+    var fristMs = Number.isInteger(o.timeoutMs) ? timeoutMs : (frist || timeoutMs);
     if (!vorhanden()) {
       return Promise.reject(new Error('Keine Drive-Brücke vorhanden. Läuft die App außerhalb des WebView?'));
     }
@@ -191,13 +196,13 @@ function erzeugeDrive(optionen) {
     return new Promise(function (aufloesen, ablehnen) {
       var eintrag = { aufloesen: aufloesen, ablehnen: ablehnen, art: art, timer: null };
 
-      if (setze && timeoutMs > 0) {
+      if (setze && fristMs > 0) {
         eintrag.timer = setze(function () {
           if (offen[kennung]) {
             delete offen[kennung];
             ablehnen(new Error('Zeitüberschreitung beim Drive-Zugriff (' + art + ').'));
           }
-        }, timeoutMs);
+        }, fristMs);
       }
 
       offen[kennung] = eintrag;
@@ -230,7 +235,14 @@ function erzeugeDrive(optionen) {
     delete offen[kennung];
 
     if (fehler) {
-      eintrag.ablehnen(alsFehler(String(fehler)));
+      var e = alsFehler(String(fehler));
+      /* Fenster geschlossen oder Zugriff verweigert: eine Antwort des
+         Menschen, keine Störung. app.js fragt daraufhin nach. */
+      if (eintrag.art === 'anmelden' &&
+          (e.grund === 'berechtigung' || /^Anmeldung abgebrochen/.test(e.message))) {
+        e.abgebrochen = true;
+      }
+      eintrag.ablehnen(e);
       return true;
     }
 
@@ -298,7 +310,8 @@ function erzeugeDrive(optionen) {
     if (!bruecke || typeof bruecke.driveAnmelden !== 'function') {
       return Promise.reject(new Error('Die Brücke bietet keine Anmeldung an.'));
     }
-    return anfrage('anmelden', function (kennung) { bruecke.driveAnmelden(kennung); });
+    return anfrage('anmelden', function (kennung) { bruecke.driveAnmelden(kennung); },
+      ANMELDE_TIMEOUT_MS);
   }
 
   /** Synchron, weil Android das ohne Netzzugriff beantworten kann. */

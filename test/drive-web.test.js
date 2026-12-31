@@ -171,7 +171,16 @@ function bau(gisOpt, driveOpt) {
 }
 {
   const { a } = bau({ fehler: 'access_denied' });
-  await wirft('Anmeldung abgebrochen', () => a.anmelden(), 'access_denied');
+  await wirft('Anmeldung abgebrochen', () => a.anmelden(), 'abgebrochen');
+}
+{
+  /* Nur was der Mensch selbst geschlossen oder verweigert hat, führt
+     zur Frage "offline weiterarbeiten?". Ein vom Browser
+     blockiertes Fenster hat er nie gesehen. */
+  const art = async o => !!(await bau(o).a.anmelden().then(() => null, e => e)).abgebrochen;
+  p('was als Abbruch zählt', [await art({ fehler: 'access_denied' }), await art({ scopeAbgelehnt: true }),
+    await art({ fehlerTyp: 'popup_closed' }), await art({ fehlerTyp: 'popup_failed_to_open' }),
+    await art({ fehler: 'server_error' })], [true, true, true, false, false]);
 }
 
 /* --- Laden --- */

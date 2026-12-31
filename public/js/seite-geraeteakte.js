@@ -5598,6 +5598,9 @@
       zurueckAnmelden();
       wechselZeigen();
       zeichnen();
+      window.App.beiAnmeldeAbbruch(function () {
+        menue.offlineFragen(window.App.anmeldungWiederholen);
+      });
       proNachfragen();
     });
   }

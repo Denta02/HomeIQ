@@ -469,6 +469,26 @@ function bruecke(opts){
   p('aeltere App bietet auch das nicht an', !!alt2.belegAusDriveOeffnen, false);
 }
 
+/* --- Fenster geschlossen oder Störung? --- */
+{
+  const b = { driveLaden(k) {}, driveSichern(k, t) {}, driveStatus() { return '{}'; },
+    driveAnmelden(k) { this.k = k; } };
+  const mit = async (antwort) => {
+    const a = DA.erzeuge({ bruecke: b });
+    const r = a.anmelden().then(() => null, e => e);
+    a.antwort(b.k, null, antwort);
+    return r;
+  };
+  p('geschlossen erkannt', (await mit('Anmeldung abgebrochen.')).abgebrochen, true);
+  p('Zugriff verweigert auch', (await mit('berechtigung: Ohne Zugriff')).abgebrochen, true);
+  p('Netzfehler nicht', !!(await mit('netz: weg')).abgebrochen, false);
+
+  const fristen = [];
+  const c = DA.erzeuge({ bruecke: b, setTimeoutFn: (fn, ms) => { fristen.push(ms); return 1; }, clearTimeoutFn() {} });
+  c.anmelden().catch(() => {}); c.laden().catch(() => {});
+  p('Zeit zum Anmelden, sonst dreißig Sekunden', fristen, [120000, 30000]);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();
