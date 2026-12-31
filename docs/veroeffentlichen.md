@@ -193,6 +193,8 @@ Einmalig in der Cloud Console, im Projekt von HomeIQ:
 ```
 PRO_AN=an             # schaltet Pro ein
 PRO_KONTINGENT=200    # KI-Aktionen je Konto und Monat
+PRO_SCHRANKEN=an      # Drive und mehrere Haushalte nur mit Pro – erst
+                      # setzen, wenn man Pro kaufen kann
 ADMIN_SECRET=…        # als Secret, nicht als Klartext
 ```
 

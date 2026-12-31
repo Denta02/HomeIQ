@@ -18,6 +18,10 @@
  *   PRO_AN           "an" schaltet alles hier frei. Vorgabe: aus.
  *                    Solange es aus ist, verhält sich der Server
  *                    genau wie vorher.
+ *   PRO_SCHRANKEN    "an" macht auch Drive und mehrere Haushalte zu
+ *                    Pro-Funktionen. Vorgabe: aus. Erst einschalten,
+ *                    wenn man Pro kaufen kann – sonst verlieren
+ *                    Nutzer ihre Sicherung, ohne etwas tun zu können.
  *   PRO_KONTINGENT   KI-Aktionen je Konto und Monat. Vorgabe 200.
  *   ADMIN_SECRET     Kennwort für /api/pro/add und /api/pro/list.
  *                    Fehlt es oder ist es kürzer als 20 Zeichen,
@@ -53,6 +57,7 @@ function einstellungen(umgebung) {
   var kontingent = parseInt(u.PRO_KONTINGENT, 10);
   return {
     an: String(u.PRO_AN || '').trim().toLowerCase() === 'an',
+    schranken: String(u.PRO_SCHRANKEN || '').trim().toLowerCase() === 'an',
     kontingent: Number.isFinite(kontingent) && kontingent > 0
       ? kontingent : VORGABE_KONTINGENT,
     adminSecret: String(u.ADMIN_SECRET || '').trim(),
@@ -447,7 +452,10 @@ function erzeuge(optionen) {
         antworte(antwort, a.status, { fehler: a.fehler, code: a.code }, anfrage);
         return;
       }
-      return status(a.email).then(function (s) { antworte(antwort, 200, s, anfrage); });
+      return status(a.email).then(function (s) {
+        if (einst.schranken) s.schranken = true;
+        antworte(antwort, 200, s, anfrage);
+      });
     }).catch(function (e) { stoerung(antwort, anfrage, 'check', e); });
   }
 
@@ -519,6 +527,7 @@ function erzeuge(optionen) {
 
   return {
     an: einst.an,
+    schranken: einst.an && einst.schranken,
     anmeldung: anmeldung,
     status: status,
     buchen: buchen,

@@ -172,6 +172,12 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
   /* ---------- Einstellungen ---------- */
   p('Vorgabe ist aus', Pro.einstellungen({}).an, false);
   p('an schaltet ein', Pro.einstellungen({ PRO_AN: ' AN ' }).an, true);
+  {
+    const kopf = { 'x-id-token': 'tok-a@b.de' };
+    const frage = async s => (await ruf(dienst(welt(), { PRO_SCHRANKEN: s }).pro.check, kopf)).daten;
+    p('Schranke steht in der Auskunft', (await frage('an')).schranken, true);
+    p('ohne Schalter steht dort nichts', 'schranken' in (await frage('')), false);
+  }
   p('Kontingent Vorgabe', Pro.einstellungen({}).kontingent, 200);
   p('Kontingent aus der Umgebung', Pro.einstellungen({ PRO_KONTINGENT: '50' }).kontingent, 50);
   p('unsinniges Kontingent', Pro.einstellungen({ PRO_KONTINGENT: '-3' }).kontingent, 200);

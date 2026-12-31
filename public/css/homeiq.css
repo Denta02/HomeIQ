@@ -640,3 +640,7 @@ textarea { resize: vertical; }
 .pro-koerper .knopf.gross { margin-top: 14px; }
 .pro-liste { margin: 0; padding: 0 0 0 18px; font-size: 14px; line-height: 1.7; }
 .pro-kauf { margin: 18px 0 0; font-size: 13px; line-height: 1.5; color: var(--stumm); }
+.pro-anlass {
+  margin: 0 0 14px; padding: 10px 12px; border-radius: 8px;
+  background: var(--akzent-t); color: var(--akzent-s); font-size: 14px; line-height: 1.5;
+}

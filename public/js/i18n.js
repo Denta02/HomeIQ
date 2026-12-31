@@ -50,6 +50,7 @@ var TEXTE = {
     'haushalt.anlegen': 'Haushalt anlegen',
     'haushalt.anlegen.hilfe': 'Zweitwohnung, Elternhaus, Ferienhaus',
     'haushalt.anlegen.frage': 'Wie soll der neue Haushalt heißen?',
+    'haushalt.proText': 'Ein Haushalt ist kostenlos. Weitere gehören zu HomeIQ Pro.',
     'haushalt.umbenennen': 'Umbenennen',
     'haushalt.loeschen': 'Diesen Haushalt löschen',
     'haushalt.loeschen.hilfe': 'Mit allen Geräten, Fristen und Belegen darin',
@@ -70,6 +71,8 @@ var TEXTE = {
     'pro.lage.proMitRest': 'Aktiv – noch {rest} von {gesamt} KI-Aktionen in diesem Monat',
     'pro.verbraucht': '{verbraucht} von {gesamt} KI-Aktionen verbraucht',
     'pro.mit': 'Mit Pro',
+    'pro.mit.drive': 'Automatisch in Google Drive sichern und auf allen Geräten aktuell halten',
+    'pro.mit.haushalte': 'Mehrere Haushalte, zum Beispiel Ferienwohnung oder Elternhaus',
     'pro.mit.rechnung': 'Rechnungen fotografieren und auslesen lassen',
     'pro.mit.schild': 'Typenschilder ablesen lassen',
     'pro.mit.handbuch': 'Handbücher im Netz suchen lassen',
@@ -138,6 +141,8 @@ var TEXTE = {
     'drive.wartet': 'Drive wartet',
     'drive.laeuft': 'Drive überträgt',
     'drive.fehler': 'Drive fehlgeschlagen',
+    'drive.pro': 'Gehört zu HomeIQ Pro',
+    'drive.proText': 'Die Sicherung in Google Drive und der Abgleich zwischen Geräten gehören zu HomeIQ Pro. Auf diesem Gerät bleibt alles gespeichert. Was schon in deinem Drive liegt, bleibt dort, und deine Belege kannst du weiter ansehen.',
     'drive.schalter': 'Abgleich mit Drive ein- oder ausschalten',
     'menue.anmelden': 'Anmelden',
     'menue.anmelden.hilfe': 'Google-Konto für den Abgleich verbinden',
@@ -209,6 +214,10 @@ var TEXTE = {
     'loeschen.drive.fehler': 'Drive ist gerade nicht erreichbar. Gelöscht '
       + 'wird nur auf diesem Gerät; ob die Löschung dort ankommt, steht '
       + 'erst fest, wenn die Verbindung wieder steht.',
+    'loeschen.drive.pro': 'Die Drive-Sicherung gehört zu HomeIQ Pro. Gelöscht '
+      + 'wird nur auf diesem Gerät – in Drive bleibt alles liegen und kommt '
+      + 'zurück, wenn der Abgleich wieder läuft. Endgültig löschst du es '
+      + 'selbst in Google Drive.',
     'uebersicht.kontoLoeschen.frage': 'Wirklich alle Daten auf diesem Gerät '
       + 'entfernen? Das betrifft alle Haushalte mit allen Geräten, Fristen, '
       + 'Belegen und Einstellungen. Die Dateien in Google Drive bleiben liegen '
@@ -256,6 +265,7 @@ var TEXTE = {
     'haushalt.anlegen': 'Add a household',
     'haushalt.anlegen.hilfe': 'Second home, parents\' house, holiday let',
     'haushalt.anlegen.frage': 'What should the new household be called?',
+    'haushalt.proText': 'One household is free. More are part of HomeIQ Pro.',
     'haushalt.umbenennen': 'Rename',
     'haushalt.loeschen': 'Delete this household',
     'haushalt.loeschen.hilfe': 'With every device, deadline and document in it',
@@ -274,6 +284,8 @@ var TEXTE = {
     'pro.lage.proMitRest': 'Active – {rest} of {gesamt} AI actions left this month',
     'pro.verbraucht': '{verbraucht} of {gesamt} AI actions used',
     'pro.mit': 'With Pro',
+    'pro.mit.drive': 'Back up to Google Drive automatically and keep every device up to date',
+    'pro.mit.haushalte': 'Several households, such as a holiday home or your parents’ house',
     'pro.mit.rechnung': 'Read invoices from a photo',
     'pro.mit.schild': 'Read rating plates from a photo',
     'pro.mit.handbuch': 'Search the web for manuals',
@@ -342,6 +354,8 @@ var TEXTE = {
     'drive.wartet': 'Drive pending',
     'drive.laeuft': 'Drive transferring',
     'drive.fehler': 'Drive failed',
+    'drive.pro': 'Part of HomeIQ Pro',
+    'drive.proText': 'Backup to Google Drive and syncing between devices are part of HomeIQ Pro. Everything stays saved on this device. What is already in your Drive stays there, and you can still view your receipts.',
     'drive.schalter': 'Turn Drive sync on or off',
     'menue.anmelden': 'Sign in',
     'menue.anmelden.hilfe': 'Connect a Google account for syncing',
@@ -410,6 +424,10 @@ var TEXTE = {
     'loeschen.drive.fehler': 'Drive cannot be reached right now. This only '
       + 'deletes on this device; whether the deletion arrives there is '
       + 'settled once the connection is back.',
+    'loeschen.drive.pro': 'Backup to Drive is part of HomeIQ Pro. This only '
+      + 'deletes on this device – everything stays in Drive and comes back '
+      + 'once syncing runs again. To delete it for good, remove it in '
+      + 'Google Drive yourself.',
     'uebersicht.kontoLoeschen.frage': 'Really remove all data on this device? '
       + 'That covers every household with all devices, deadlines, documents and '
       + 'settings. The files in Google Drive stay where they are – remove those '
