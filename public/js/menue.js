@@ -208,15 +208,15 @@ function driveBlattHtml(st, t) {
 function driveFrageHtml(t) {
   return '<div class="menue-grund" data-menue-zu="1"></div>' +
     '<div class="menue-blatt drive-blatt" role="dialog" aria-modal="true" ' +
-      'aria-label="' + esc(t('drive.titel')) + '">' +
-      '<div class="menue-kopf"><h2>' + wolkeSvg() + ' ' + esc(t('drive.titel')) + '</h2></div>' +
+      'aria-label="' + esc(t('start.titel')) + '">' +
+      '<div class="menue-kopf"><h2>' + esc(t('start.titel')) + '</h2></div>' +
       '<div class="drive-koerper">' +
-        '<p class="drive-erklaerung">' + esc(t('drive.was')) + '</p>' +
+        '<p class="drive-erklaerung">' + esc(t('start.frage')) + '</p>' +
+        '<p class="drive-erklaerung">' + esc(t('start.schonDa')) + '</p>' +
         '<button type="button" class="knopf gross" data-drive="anmelden">' +
-          wolkeSvg() + ' ' + esc(t('drive.jetztAnmelden')) + '</button>' +
+          esc(t('start.ja')) + '</button>' +
         '<button type="button" class="knopf zart breit abstand" data-drive="nurLokal">' +
-          esc(t('drive.nurLokal')) + '</button>' +
-        '<p class="drive-zuletzt leise abstand">' + esc(t('drive.spaeterImMenue')) + '</p>' +
+          esc(t('start.nein')) + '</button>' +
       '</div></div>';
 }
 

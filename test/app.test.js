@@ -245,8 +245,8 @@ function fenster(lager) {
 
   {
     /* In der App aber schon: Der erste Start nach einer
-       Neuinstallation ist genau der Moment, in dem die Kontoauswahl
-       kommen muss. Ohne sie legt das Telefon still eine zweite,
+       Neuinstallation ist genau der Moment, in dem gefragt werden
+       muss. Ohne sie legt das Telefon still eine zweite,
        leere Datenhaltung an - am 25.12.2026 hat das sieben Geraete
        in Drive ueberschrieben. */
     const w = fenster({});
@@ -255,7 +255,11 @@ function fenster(lager) {
     const dr = driveFalle({ konto: null });
     w.App.zustand.drive = dr;
     w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
-    p('frische App fragt nach', await w.App.anmeldungNachholen(), true);
+    /* Seit dem 31.12.2026 stellt erst die Seite ihre Frage. */
+    p('frische App: kein Google-Fenster aus dem Nichts',
+      [await w.App.anmeldungNachholen(), dr._t.laut + dr._t.still], [false, 0]);
+    await w.App.einstellungSetzen('driveGefragt', 'anmelden');
+    p('nach dem Ja wird angemeldet', await w.App.anmeldungNachholen(), true);
     p('und zwar mit Fenster', dr._t.laut, 1);
     delete w.HomeIQBruecke;
   }

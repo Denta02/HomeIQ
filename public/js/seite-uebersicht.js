@@ -25,6 +25,7 @@
   /* Einmal abonnieren, nicht bei jedem Neuzeichnen erneut. */
   var driveAbbestellen = null;
   var driveBlatt = null;
+  var startBlatt = null;
   var driveWahlBlatt = null;
   var I = window.I18N;
   /* Kurzform fuer die Textbausteine. I18N.t haengt nicht an `this`,
@@ -605,56 +606,57 @@
   /**
    * Die Frage beim allerersten Mal – und nur dann.
    *
-   * Google verlangt für Drive eine Anmeldung in einem eigenen
-   * Fenster. Wer die wegdrückt, hat etwas gesagt: gerade nicht.
-   * Diese Entscheidung wird gespeichert, damit sie nicht bei jedem
-   * Start erneut gestellt wird. Im Menü unter „Anmelden" lässt sie
-   * sich jederzeit umstoßen.
+   * "Ja" öffnet die Anmeldung, "Nein" heißt offline. Beides wird
+   * gespeichert, damit nicht jeder Start erneut fragt. Im Menü unter
+   * „Anmelden" lässt es sich jederzeit umstoßen.
    */
   function driveErstfrage() {
     var z = window.App.zustand;
-    /* Nur im Browser: Im WebView hängt der Zugriff am Konto des
-       Geräts, da gibt es nichts zu fragen. Gefragt wird an einer
-       Stelle – siehe App.plattform(). */
-    if (!window.App.plattform().webAbgleich) return Promise.resolve();
-    var sy = z.sync;
-    if (!sy) return Promise.resolve();
+    var pl = window.App.plattform();
+    if (!z.sync || !(pl.webAbgleich || pl.android)) return Promise.resolve();
 
-    /* Nicht am Schalter festmachen: Der steht ohne gespeicherte
-       Einstellung auf "an", und dann käme die Frage nie. Es zählt,
-       ob schon geantwortet wurde – und ob längst eine Anmeldung
-       besteht, denn die ist selbst die Antwort. */
-    var d = z.drive;
-    var angemeldet = false;
-    if (d && typeof d.status === 'function') {
-      try { angemeldet = !!(d.status() || {}).angemeldet; } catch (e) { angemeldet = false; }
-    }
-    if (angemeldet) return Promise.resolve();
+    /* Nicht am Schalter allein festmachen: Der steht ohne
+       gespeicherte Einstellung auf "an". Es zählt, ob schon
+       geantwortet wurde – und ob längst eine Anmeldung besteht,
+       denn die ist selbst die Antwort. */
+    var st = {};
+    try { st = (z.drive && z.drive.status && z.drive.status()) || {}; } catch (e) { st = {}; }
+    if (st.angemeldet) return Promise.resolve();
+    /* In der App: Wer schon ein Konto hat oder die Frage eben
+       weggetippt hat, wird hier nicht noch einmal gefragt. */
+    if (pl.android && (st.konto || window.App.abbruchGemerkt())) return Promise.resolve();
 
-    return window.App.einstellungLesen('driveGefragt', null).then(function (schon) {
-      if (schon) return;
-      var blatt = window.Menue.fenster(document);
-      blatt.zeige(window.Menue.driveFrageHtml(T));
-
-      var knoten = document.querySelector('.drive-blatt');
+    return Promise.all([
+      window.App.einstellungLesen('driveGefragt', null),
+      z.sync.schalterLesen()
+    ]).then(function (beides) {
+      if (beides[0] || (pl.android && !beides[1])) return;
+      startBlatt = window.Menue.fenster(document);
+      var knoten = startBlatt.zeige(window.Menue.driveFrageHtml(T));
       if (!knoten) return;
       knoten.addEventListener('click', function (e) {
         var k = e.target.closest ? e.target.closest('[data-drive]') : null;
-        if (!k) return;
-        var was = k.getAttribute('data-drive');
-        blatt.schliessen();
-        /* Gefragt wurde so oder so – beides merken, auch das Ja.
-           Sonst stünde die Frage beim nächsten Start wieder da,
-           obwohl man sie beantwortet hat. */
-        window.App.einstellungSetzen('driveGefragt', was);
-        if (was === 'anmelden') driveAnmeldenUndWaehlen();
-      });
-      /* Wegdrücken zählt als "nur lokal": Wer das Fenster schließt,
-         will gerade nicht anmelden. Die Frage kommt im Menü wieder,
-         wenn er es sich anders überlegt. */
-      var grund = document.querySelector('.menue-grund');
-      if (grund) grund.addEventListener('click', function () {
-        window.App.einstellungSetzen('driveGefragt', 'nurLokal');
+        if (!k) {
+          /* Weggetippt. Im Browser heißt das "nur lokal". In der App
+             ist es keine Entscheidung: Nach einer Neuinstallation
+             bliebe sie sonst für immer leer. Also Ruhe für diese
+             Sitzung, und der nächste Start fragt wieder. */
+          if (!e.target.closest || !e.target.closest('[data-menue-zu]')) return;
+          if (pl.android) window.App.abbruchMerken(true);
+          else window.App.einstellungSetzen('driveGefragt', 'nurLokal');
+          return;
+        }
+        startBlatt.schliessen();
+        if (k.getAttribute('data-drive') !== 'anmelden') {
+          window.App.offlineArbeiten().then(zeichnen);
+          return;
+        }
+        window.App.einstellungSetzen('driveGefragt', 'anmelden').then(function () {
+          /* In der App derselbe Weg wie bei jedem Start: Ein leeres
+             Gerät übernimmt, was in Drive liegt, ohne Rückfrage. */
+          if (pl.android) window.App.anmeldungWiederholen();
+          else driveAnmeldenUndWaehlen();
+        });
       });
     });
   }
@@ -1202,6 +1204,14 @@
   function zurueckAnmelden() {
     if (!window.Zurueck) return;
     var z = window.Zurueck.erzeuge({});
+    /* Die Startfrage mit der Zurück-Taste zu schließen ist dasselbe
+       wie daneben zu tippen. */
+    z.anmelden(function () {
+      if (!startBlatt || !startBlatt.istOffen()) return false;
+      startBlatt.schliessen();
+      window.App.abbruchMerken(true);
+      return true;
+    });
     z.anmelden(function () {
       if (menue && menue.istOffen && menue.istOffen()) {
         menue.schliessen();
