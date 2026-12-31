@@ -899,17 +899,22 @@
        und wer nicht von selbst ins Menü ging, hatte stillschweigend
        eine zweite, leere Datenhaltung.
 
-       In der App darf gefragt werden: Die Kontoauswahl ist ein
-       Fenster des Systems, es kommt an einer Stelle, an der ohnehin
-       nichts anderes zu tun ist, und ohne Anmeldung kann die App
-       nichts von dem, wofür sie installiert wurde. Im Browser wäre
-       dasselbe ein Pop-up, das kein Mensch angefordert hat und das
-       die meisten Browser ungefragt wegschließen; dort bleibt es
-       beim alten Verhalten. */
-    if (!st.verbunden && !st.konto && !bruecke()) {
-      return Promise.resolve(false);
+       In der App wird deshalb gefragt, und zwar erst die Seite und
+       dann Google – so macht es VehicleIQ. Ein Google-Fenster aus dem
+       Nichts erklärt niemandem, wofür es gut ist. Solange die Frage
+       offen ist, geht hier keines auf. Im Browser wäre es ein
+       Pop-up, das kein Mensch angefordert hat; dort meldet man sich
+       nur über einen Klick an. */
+    if (!st.verbunden && !st.konto) {
+      if (!bruecke()) return Promise.resolve(false);
+      return einstellungLesen('driveGefragt', null).then(function (schon) {
+        return schon ? wennEingeschaltet(dr) : false;
+      });
     }
+    return wennEingeschaltet(dr);
+  }
 
+  function wennEingeschaltet(dr) {
     /* Den gespeicherten Schalter lesen, nicht istAktiv(): Diese
        Funktion läuft vor beimStart, und bis dahin steht dort nur
        die Vorgabe "an". Wer "nur auf diesem Gerät" gewählt hat,
@@ -1423,6 +1428,7 @@
     proKeinMerken: proKeinMerken,
     haushaltErlaubt: haushaltErlaubt,
     abbruchMerken: abbruchMerken,
+    abbruchGemerkt: abbruchGemerkt,
     beiAnmeldeAbbruch: beiAnmeldeAbbruch,
     offlineArbeiten: offlineArbeiten,
     anmeldungWiederholen: anmeldungWiederholen,

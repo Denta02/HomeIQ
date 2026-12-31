@@ -248,10 +248,11 @@ I.setze('de');
   const f = M.driveFrageHtml(T);
   p('Anmelden wird angeboten', /data-drive="anmelden"/.test(f), true);
   p('und das Gegenteil auch', /data-drive="nurLokal"/.test(f), true);
-  p('mit dem Hinweis, dass es umkehrbar ist', /im Menü/.test(f), true);
+  p('mit dem Hinweis, dass es umkehrbar ist', /[Ii]m Menü/.test(f), true);
   /* Kein Wegklicken ohne Entscheidung im Sinne von "frag mich
      wieder": Der Grund schliesst und zaehlt als "nur lokal". */
   p('Grundflaeche schliesst', /data-menue-zu="1"/.test(f), true);
+  p('sagt, dass Drive-Daten nur mit Ja kommen', /nur mit „Ja“ aus Google Drive/.test(f), true);
 }
 
 /* ---------- Die Wahl zwischen beiden Staenden ---------- */

@@ -32,3 +32,21 @@ Google nichts zu schaffen. Die Unterscheidung hängt an
 
 "Nur auf diesem Gerät" gilt weiter, auch in der App: Der
 gespeicherte Schalter wird vor dem Fenster gelesen, nicht danach.
+
+**Nachtrag 31.12.2026: Erst die Frage, dann Google.** Wunsch von
+Dennis, wie bei VehicleIQ. Beim allerersten Start erscheint nicht mehr
+sofort die Kontoauswahl, sondern "Möchtest du deine Daten mit Google
+Drive synchronisieren?".
+
+- **Ja** öffnet die Anmeldung. Ein leeres Gerät übernimmt, was in
+  Drive liegt. Wird das Google-Fenster geschlossen, folgt die Frage
+  aus `offline-frage.md`.
+- **Nein** heißt offline, auch bei den nächsten Starts.
+- **Weggetippt** ist in der App keine Entscheidung: Ruhe für diese
+  Sitzung, der nächste Start fragt wieder. Im Browser gilt es wie
+  bisher als "nur auf diesem Gerät".
+
+Der Grund für das Fenster vom 25.12. gilt weiter: Wer HomeIQ schon
+benutzt hat, darf nicht unbemerkt mit einer leeren zweiten
+Datenhaltung anfangen. Deshalb sagt die Frage, dass vorhandene Daten
+nur mit "Ja" aus Drive kommen.
