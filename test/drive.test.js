@@ -489,6 +489,44 @@ function bruecke(opts){
   p('Zeit zum Anmelden, sonst dreißig Sekunden', fristen, [120000, 30000]);
 }
 
+/* ---------- Startfrage nach einer Installation ---------- */
+{
+  /* Android spielt nach einer Neuinstallation Daten und Konto zurück.
+     Bis die Frage beantwortet ist, gilt trotzdem: nicht angemeldet. */
+  const rufe = []; let offen = true;
+  const bruecke = {
+    startfrageOffen: () => offen, startfrageErledigt: () => { offen = false; },
+    driveStatus: () => '{"angemeldet":true,"konto":"a@b.de"}', driveAngemeldetAls: () => 'a@b.de'
+  };
+  ['driveLaden', 'driveSichern', 'driveAnmelden', 'driveAbmelden', 'driveTokenHolen', 'driveBelegListe',
+    'driveBelegSichern', 'driveBelegHolen', 'driveBelegEntfernen', 'driveBelegUmbenennen',
+    'belegOeffnen', 'belegAusDriveOeffnen'].forEach((n) => { bruecke[n] = (k) => { rufe.push(n); setTimeout(() => a.antwort(k, null, null), 0); }; });
+  const a = DA.erzeuge({ bruecke: bruecke });
+  const wie = (v) => v.then(() => 'ging', (e) => e.nichtAngemeldet ? 'nicht angemeldet' : 'anders: ' + e.message);
+
+  p('offen: gilt als nicht angemeldet', [a.status().angemeldet, a.status().konto, a.angemeldetAls()], [false, null, null]);
+  const alle = [a.laden(), a.sichern({}), a.tokenHolen(), a.belegListe(), a.belegSichern('b', 'x', {}),
+    a.belegHolen('d'), a.belegEntfernen('d'), a.belegUmbenennen('d', 'n'), a.belegAusDriveOeffnen('d', '', '')];
+  p('offen: nichts geht zu Drive', await Promise.all(alle.map(wie)), alle.map(() => 'nicht angemeldet'));
+  p('und die Brücke wurde nicht einmal gerufen', rufe, []);
+  p('ein Beleg vom Gerät lässt sich ansehen', await wie(a.belegOeffnen('x', 'text/plain', 'n')), 'ging');
+  p('Abmelden geht und beantwortet nichts', [await wie(a.abmelden()), offen], ['ging', true]);
+
+  p('Anmelden ist eine Antwort', [await wie(a.anmelden()), offen], ['ging', false]);
+  p('danach zählt das Konto', [a.status().angemeldet, a.status().konto, a.angemeldetAls()], [true, 'a@b.de', 'a@b.de']);
+  p('und Drive ist frei', await wie(a.laden()), 'ging');
+}
+{
+  /* Ältere App ohne diese Methoden, und eine, die daran scheitert:
+     alles wie bisher. */
+  const alt = { driveLaden() {}, driveSichern() {}, driveStatus: () => '{"angemeldet":true}' };
+  const a = DA.erzeuge({ bruecke: alt });
+  p('ältere App: keine offene Frage', [a.startfrageOffen(), a.status().angemeldet], [false, true]);
+  a.startfrageErledigt();
+  const b = DA.erzeuge({ bruecke: Object.assign({}, alt, { startfrageOffen() { throw new Error('weg'); } }) });
+  p('Fehler in der Brücke sperrt niemanden aus', [b.startfrageOffen(), b.status().angemeldet], [false, true]);
+}
+
 console.log('\n'+ok+' bestanden, '+fehler+' fehlgeschlagen');
 process.exit(fehler?1:0);
 })();

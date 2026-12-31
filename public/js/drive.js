@@ -31,6 +31,8 @@
  *   driveBelegSichern(kennung, belegId, base64, mime, name): void
  *   driveBelegHolen(kennung: String, driveId: String): void
  *   driveBelegEntfernen(kennung: String, driveId: String): void
+ *   startfrageOffen(): boolean                 // optional, synchron
+ *   startfrageErledigt(): void                 // optional
  *
  * Alles außer den ersten fünf darf fehlen. Ältere Brücken kennen
  * es nicht, und der Adapter sagt dann, dass es dort nicht geht,
@@ -83,6 +85,10 @@ var JA_ODER_NEIN = {
 
 /* Antworten, die Text sind und kein JSON. */
 var ALS_TEXT = { belegSichern: true, tokenHolen: true };
+
+/* Was auch geht, solange die Startfrage offen ist: die Antwort
+   darauf, und eine Datei zeigen, die schon auf dem Gerät liegt. */
+var OHNE_ANTWORT_ERLAUBT = { anmelden: true, abmelden: true, belegOeffnen: true };
 
 /* Gründe, die mehr sind als ein Fehlertext. Android stellt sie dem
    Text voran: "neuer: In Drive liegt ein neuerer Stand." */
@@ -185,7 +191,31 @@ function erzeugeDrive(optionen) {
               typeof bruecke.driveSichern === 'function');
   }
 
+  /**
+   * Hat auf dieser Installation noch niemand geantwortet?
+   *
+   * Android spielt nach einer Neuinstallation die alten Daten samt
+   * Konto zurück. Ob schon gefragt wurde, weiß deshalb nur die App:
+   * Ihr Vermerk ist von der Android-Sicherung ausgenommen. Bis zur
+   * Antwort verhält sich dieser Adapter, als wäre niemand angemeldet
+   * – hier unten, weil jeder Weg nach Drive hier vorbeikommt.
+   *
+   * Ältere Apps kennen die Frage nicht; dort bleibt alles beim Alten.
+   */
+  function startfrageOffen() {
+    if (!kann('startfrageOffen')) return false;
+    try { return bruecke.startfrageOffen() === true; } catch (e) { return false; }
+  }
+
+  function startfrageErledigt() {
+    if (!kann('startfrageErledigt')) return;
+    try { bruecke.startfrageErledigt(); } catch (e) { /* dann wird eben noch einmal gefragt */ }
+  }
+
   function anfrage(art, starten, frist) {
+    if (!OHNE_ANTWORT_ERLAUBT[art] && startfrageOffen()) {
+      return Promise.reject(alsFehler('anmeldung: Die Frage nach Google Drive ist noch offen.'));
+    }
     var fristMs = Number.isInteger(o.timeoutMs) ? timeoutMs : (frist || timeoutMs);
     if (!vorhanden()) {
       return Promise.reject(new Error('Keine Drive-Brücke vorhanden. Läuft die App außerhalb des WebView?'));
@@ -310,6 +340,8 @@ function erzeugeDrive(optionen) {
     if (!bruecke || typeof bruecke.driveAnmelden !== 'function') {
       return Promise.reject(new Error('Die Brücke bietet keine Anmeldung an.'));
     }
+    /* Wer sich anmeldet, hat geantwortet – egal über welchen Knopf. */
+    startfrageErledigt();
     return anfrage('anmelden', function (kennung) { bruecke.driveAnmelden(kennung); },
       ANMELDE_TIMEOUT_MS);
   }
@@ -319,6 +351,7 @@ function erzeugeDrive(optionen) {
     if (!bruecke || typeof bruecke.driveStatus !== 'function') {
       return { angemeldet: false, konto: null, fehler: 'Keine Brücke vorhanden.', bruecke: false };
     }
+    if (startfrageOffen()) return { angemeldet: false, konto: null, fehler: null, bruecke: true };
     try {
       var roh = bruecke.driveStatus();
       var z = typeof roh === 'string' ? JSON.parse(roh) : roh;
@@ -373,6 +406,8 @@ function erzeugeDrive(optionen) {
     anmelden: anmelden,
     abmelden: abmelden,
     kannAbmelden: function () { return kann('driveAbmelden'); },
+    startfrageOffen: startfrageOffen,
+    startfrageErledigt: startfrageErledigt,
 
     /* Was diese Brücke beherrscht. Die Oberfläche fragt danach,
        statt zu raten – eine ältere App auf demselben Server darf
@@ -389,7 +424,7 @@ function erzeugeDrive(optionen) {
     },
 
     angemeldetAls: function () {
-      if (!kann('driveAngemeldetAls')) return null;
+      if (!kann('driveAngemeldetAls') || startfrageOffen()) return null;
       try { return bruecke.driveAngemeldetAls() || null; } catch (e) { return null; }
     },
 
