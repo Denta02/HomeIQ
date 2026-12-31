@@ -65,6 +65,12 @@
   .bilanz .warn b { color: var(--rot); }
   .bilanz .bald b { color: var(--gelb); }
   .bilanz .alt b  { color: var(--stumm); }
+  /* "ABGELAUFEN" ist ein Wort und bricht nicht um. Auf schmalen
+     Telefonen schob es die ganze Seite in die Breite. */
+  @media (max-width: 379px) {
+    .bilanz div { padding: 14px 8px; }
+    .bilanz span { font-size: 11px; letter-spacing: 0.02em; }
+  }
 
   .geraete { list-style: none; margin: 0 0 36px; padding: 0; }
   .geraete li { margin-bottom: 10px; }

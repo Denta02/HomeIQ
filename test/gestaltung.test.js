@@ -642,6 +642,26 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
 }
 
 /* ---- Der Weg aus dem Betrachter liegt links ---- */
+/* Die drei Kacheln der Übersicht schoben auf Telefonen unter 368 px
+   die Seite in die Breite. Gemessen in Chrome: Mit diesen Werten
+   passt es bis 320 px. */
+{
+  const seite = seiten.filter(s => s.name === 'index.html')[0].inhalt;
+  const schmal = (seite.match(/@media \(max-width: 379px\) \{[\s\S]*?\n  \}/) || [''])[0];
+  p('Kacheln werden auf schmalen Telefonen enger',
+    [/\.bilanz div \{ padding: 14px 8px; \}/.test(schmal),
+      /\.bilanz span \{ font-size: 11px;/.test(schmal)], [true, true]);
+}
+
+/* Die Sicherung als Datei enthält die Belege; das Menü behauptete
+   lange das Gegenteil. */
+{
+  const I = require('../public/js/i18n.js');
+  const texte = ['de', 'en'].map(s => { I.setze(s); return I.t('menue.alsDatei.hilfe'); });
+  I.setze('de');
+  p('Menü sagt, dass Belege mitkommen', texte.map(t => /mit den Belegen|including the receipts/.test(t)), [true, true]);
+}
+
 /* Rechts aussen war "Schliessen" auf dem Telefon angeschnitten:
    Ist die Seite hineingezoomt, wird die Leiste fuer die breitere
    Layoutflaeche gebaut, und was rechts klebt, liegt neben dem
