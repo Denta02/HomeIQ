@@ -343,6 +343,71 @@
         ' auf diesem Gerät.', 'Aus Drive holen');
   }
 
+  /* ---------- Nach dem Laden einer Sicherung ----------
+     Die Gerätedaten gehen von selbst nach Drive, die Belege nicht: Der
+     volle Abgleich räumt dort auf, und eine ältere Sicherung kennt
+     neuere Belege nicht. Das soll niemandem unbemerkt passieren, also
+     sagt es diese Info, und der Mensch drückt. */
+
+  var ladeInfo = null;
+
+  function ladeInfoTitel(i) {
+    function zahl(n, eins, viele) { return T('geladen.' + (n === 1 ? eins : viele), { n: n || 0 }); }
+    return T('geladen.titel', { haushalte: zahl(i.haushalte, 'haushalt', 'haushalte'),
+      geraete: zahl(i.geraete, 'geraet', 'geraete'), belege: zahl(i.belege, 'beleg', 'belege') });
+  }
+
+  function ladeInfoHtml() {
+    if (!ladeInfo) return '';
+    return '<div class="rueckstand geladen"><span><b>' + esc(ladeInfoTitel(ladeInfo)) + '</b> ' +
+      esc(T('geladen.drive')) + ' ' + esc(T('geladen.papierkorb')) + '</span>' +
+      '<button type="button" class="knopf" data-geladen="sichern">' + esc(T('drive.jetzt')) + '</button>' +
+      '<button type="button" class="knopf zart" data-geladen="zu">' + esc(T('menue.schliessen')) + '</button></div>';
+  }
+
+  /** Nur mit laufendem Abgleich der Weg nach Drive, sonst einmal der Satz. */
+  function ladeInfoHolen() {
+    var A = window.App;
+    return Promise.all([A.einstellungLesen('geladen', null), A.zustand.sync.schalterLesen(),
+      A.proVorbereiten ? A.proVorbereiten() : null]).then(function (d) {
+      if (!d[0]) {
+        if (!ladeInfo) return null;
+        ladeInfo = null; zeichnen(); return null;
+      }
+      var dr = A.zustand.drive, st = (dr && dr.status && dr.status()) || {};
+      if (st.angemeldet && d[1] && !A.proDriveGesperrt()) {
+        ladeInfo = d[0]; zeichnen(); return null;
+      }
+      ladeInfo = null;
+      meldung = ladeInfoTitel(d[0]);
+      zeichnen();
+      return A.einstellungSetzen('geladen', null);
+    });
+  }
+
+  function ladeInfoHorchen() {
+    document.addEventListener('click', function (e) {
+      var k = e.target.closest ? e.target.closest('[data-geladen]') : null;
+      if (!k) return;
+      if (k.getAttribute('data-geladen') === 'zu') {
+        window.App.einstellungSetzen('geladen', null).then(ladeInfoHolen);
+        return;
+      }
+      k.disabled = true;
+      allesSichern().then(null, function () { }).then(zeichnen);
+    });
+  }
+
+  /** "Jetzt sichern": erst die Daten, dann die Belege. */
+  function allesSichern() {
+    var b = lb();
+    var marke = b ? b.an('sichern') : null;
+    function fertig() { if (b && marke) b.aus(marke); }
+    return Promise.resolve(window.App.zustand.sync.sofortSchreiben())
+      .then(function () { return belegeNachziehen(); })
+      .then(function (w) { fertig(); return w; }, function (f) { fertig(); throw f; });
+  }
+
   var rueckstand = null;
 
   function belegZahl(n) { return n + (n === 1 ? ' Beleg' : ' Belege'); }
@@ -459,6 +524,7 @@
          kann, ohne die ganze Seite neu zu zeichnen - im Suchfeld
          ginge sonst die Schreibmarke verloren. */
       '<div id="anmeldeBalken">' + anmeldeHinweis() + '</div>' +
+      ladeInfoHtml() +
       rueckstandHinweis() +
       (meldung ? '<p class="meldung hinweis">' + esc(meldung) + '</p>' : '') +
       (leer ? '' : brennpunkt(liste) + bilanz(liste)) +
@@ -837,6 +903,7 @@
       var text = e ? belegMeldungText(e) : null;
       if (text) { meldung = text; zeichnen(); }
       rueckstandPruefen();
+      ladeInfoHolen();
       return e;
     }).catch(function () { /* Der Abgleich der Daten zählt, nicht dieser. */ });
   }
@@ -1064,12 +1131,7 @@
       var sy = window.App.zustand.sync;
       if (!sy) return;
       this.disabled = true;
-      var b = lb();
-      var marke = b ? b.an('sichern') : null;
-      Promise.resolve(sy.sofortSchreiben())
-        .then(function () { return belegeNachziehen(); })
-        .then(function (w) { if (b && marke) b.aus(marke); return w; },
-          function (f) { if (b && marke) b.aus(marke); throw f; })
+      allesSichern()
         .then(function () {
           driveBlattZeichnen(true);
         }).catch(function () { driveBlattZeichnen(true); });
@@ -1319,6 +1381,8 @@
         if (window.App.proVorbereiten) window.App.proVorbereiten();
         driveHorcher();
         rueckstandPruefen();
+        ladeInfoHorchen();
+        ladeInfoHolen();
         window.App.beiAnmeldeAbbruch(function () {
           menue.offlineFragen(menue.anmeldenWieBeimStart);
         });

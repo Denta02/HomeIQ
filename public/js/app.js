@@ -1485,6 +1485,12 @@
         return speichernTechnisch().then(function () { return e; });
       }
       return e;
+    }).then(function (e) {
+      if (e.fehler.length) return e;
+      /* Eine geladene Sicherung ist jetzt auch in Drive. */
+      return einstellungLesen('geladen', null).then(function (da) {
+        return da ? einstellungSetzen('geladen', null) : null;
+      }).then(function () { return e; });
     }).then(fertig, function (f) { fertig(); throw f; });
   }
 
