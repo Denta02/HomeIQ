@@ -364,6 +364,32 @@ function fenster(lager) {
     p('eine Störung ist kein Abbruch', [gefragt, Object.keys(sz.l).length], [0, 0]);
   }
 
+  /* Neuinstallation mit zurückgespielten Daten: `driveGefragt` und
+     der Schalter kommen aus der Android-Sicherung und zählen nicht. */
+  {
+    const w = await seite(null, sitzung());
+    const t = { offen: true, laut: 0, ab: 0, abGeht: true };
+    w.HomeIQBruecke = {};
+    w.App.zustand.drive = { startfrageOffen: () => t.offen, startfrageErledigt: () => { t.offen = false; },
+      status: () => ({ angemeldet: false, konto: null }), laden: async () => null, sichern: async () => {},
+      anmelden: async () => { t.laut++; },
+      abmelden: () => { t.ab++; return t.abGeht ? Promise.resolve(true) : Promise.reject(new Error('nein')); } };
+    await w.App.einstellungSetzen('driveGefragt', 'anmelden');
+    p('offene Startfrage: kein Google-Fenster trotz alter Antwort',
+      [await w.App.anmeldungNachholen(), t.laut], [false, 0]);
+
+    t.abGeht = false;
+    await w.App.offlineArbeiten();
+    p('Nein, aber Abmelden scheitert: Drive bleibt zu, es wird wieder gefragt', [t.ab, t.offen], [1, true]);
+    t.abGeht = true;
+    await w.App.offlineArbeiten();
+    p('Nein: abgemeldet und beantwortet', [t.ab, t.offen, w.App.zustand.sync.istAktiv(),
+      await w.App.einstellungLesen('driveGefragt', null)], [2, false, false, 'nurLokal']);
+    await w.App.offlineArbeiten();
+    p('ohne offene Frage meldet "offline" niemanden ab', t.ab, 2);
+    delete w.HomeIQBruecke;
+  }
+
     /* --- Die Plattformfrage an einer Stelle --- */
 
   /* VehicleIQ beantwortet sie in jeder Drive-Funktion neu. Das ist

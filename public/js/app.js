@@ -912,6 +912,9 @@
 
     var st = dr.status();
     if (st.angemeldet) { abbruchMerken(false); return Promise.resolve(true); }
+    /* Neu installiert: Erst fragt die Seite. Was früher geantwortet
+       wurde, kam mit der Android-Sicherung zurück und zählt nicht. */
+    if (startfrageOffen()) return Promise.resolve(false);
     /* `verbunden` statt `konto`: Die Adresse wird ueber einen
        zweiten Aufruf geholt und fehlt, wenn der scheitert. Dass
        hier jemand mit Drive arbeitet, steht dagegen fest, sobald
@@ -1015,7 +1018,24 @@
   function offlineArbeiten() {
     if (!zustand.sync) return Promise.resolve();
     return Promise.all([zustand.sync.abschalten(),
-      einstellungSetzen('driveGefragt', 'nurLokal')]);
+      einstellungSetzen('driveGefragt', 'nurLokal')]).then(function () {
+      if (!startfrageOffen()) return null;
+      /* "Nein" nach einer Neuinstallation: Android hat das alte Konto
+         womöglich zurückgespielt. Bliebe es, gingen neue Belege doch
+         nach Drive. Erst abmelden, dann gilt die Frage als
+         beantwortet – scheitert es, bleibt Drive zu und der nächste
+         Start fragt wieder. */
+      var d = zustand.drive;
+      return Promise.resolve().then(function () { return d.abmelden(); })
+        .then(function () { d.startfrageErledigt(); },
+          function (e) { if (window.console) console.warn('Abmelden:', e); });
+    });
+  }
+
+  /** Neu installiert und noch nicht geantwortet? Nur in der App. */
+  function startfrageOffen() {
+    var d = zustand.drive;
+    return !!(d && d.startfrageOffen && d.startfrageOffen());
   }
 
   /** "Doch anmelden": dasselbe wie beim Start, noch einmal. */
@@ -1458,6 +1478,7 @@
     abbruchGemerkt: abbruchGemerkt,
     beiAnmeldeAbbruch: beiAnmeldeAbbruch,
     offlineArbeiten: offlineArbeiten,
+    startfrageOffen: startfrageOffen,
     anmeldungWiederholen: anmeldungWiederholen,
     zuruecksetzen: zuruecksetzen,
     lageText: lageText,

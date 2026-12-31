@@ -625,12 +625,15 @@
     /* In der App: Wer schon ein Konto hat oder die Frage eben
        weggetippt hat, wird hier nicht noch einmal gefragt. */
     if (pl.android && (st.konto || window.App.abbruchGemerkt())) return Promise.resolve();
+    /* Neu installiert: Antwort und Schalter stammen aus der
+       Android-Sicherung, nicht von dieser Installation. */
+    var frisch = window.App.startfrageOffen();
 
     return Promise.all([
       window.App.einstellungLesen('driveGefragt', null),
       z.sync.schalterLesen()
     ]).then(function (beides) {
-      if (beides[0] || (pl.android && !beides[1])) return;
+      if (!frisch && (beides[0] || (pl.android && !beides[1]))) return;
       startBlatt = window.Menue.fenster(document);
       var knoten = startBlatt.zeige(window.Menue.driveFrageHtml(T));
       if (!knoten) return;
@@ -653,8 +656,10 @@
         }
         window.App.einstellungSetzen('driveGefragt', 'anmelden').then(function () {
           /* In der App derselbe Weg wie bei jedem Start: Ein leeres
-             Gerät übernimmt, was in Drive liegt, ohne Rückfrage. */
-          if (pl.android) window.App.anmeldungWiederholen();
+             Gerät übernimmt, was in Drive liegt, ohne Rückfrage. War
+             der Abgleich vorher aus, muss er erst eingeschaltet
+             werden, und dabei entscheidet sich, welcher Stand gilt. */
+          if (pl.android && beides[1]) window.App.anmeldungWiederholen();
           else driveAnmeldenUndWaehlen();
         });
       });

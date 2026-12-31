@@ -20,6 +20,16 @@ dem Namen `HomeIQBruecke` in den WebView eingehängt wird.
 
 Die drei anderen kehren sofort zurück und melden das Ergebnis später.
 
+Dazu, synchron und freiwillig:
+
+```kotlin
+@JavascriptInterface fun startfrageOffen(): Boolean
+@JavascriptInterface fun startfrageErledigt()
+```
+
+Der Vermerk dahinter muss von der Android-Sicherung ausgenommen sein,
+siehe `entscheidungen/startfrage-nach-installation.md`.
+
 ## Rückweg ins WebView
 
 ```kotlin
