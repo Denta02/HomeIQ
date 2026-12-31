@@ -767,6 +767,8 @@ function erzeugeSync(optionen) {
     offenerStand = null;
     ersteAenderungUm = 0;
     lage.drive = 'abgeschaltet';
+    /* Wer abschaltet, vermisst die Anmeldung nicht. */
+    lage.anmeldungFehlt = false;
     lage.versuch = 0;
     melden();
     return schalterSetzen(false);

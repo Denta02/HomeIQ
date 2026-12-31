@@ -806,6 +806,14 @@
     }).catch(function () { /* Der Abgleich der Daten zählt, nicht dieser. */ });
   }
 
+  /** Fenster geschlossen? Dann fragen statt einen Fehler zu zeigen. */
+  function geschlossen(e, nochmal) {
+    if (!e || !e.abgebrochen || !menue) return false;
+    window.App.abbruchMerken(true);
+    menue.offlineFragen(nochmal);
+    return true;
+  }
+
   function driveAnmeldenUndWaehlen() {
     var d = window.App.zustand.drive;
     var sy = window.App.zustand.sync;
@@ -846,6 +854,7 @@
         belegeNachziehen();
       })
       .catch(function (e) {
+        if (geschlossen(e, driveAnmeldenUndWaehlen)) return;
         meldung = 'Anmeldung fehlgeschlagen: ' + (e && e.message ? e.message : '');
         zeichnen();
       });
@@ -1043,8 +1052,9 @@
         meldung = geht ? null : T('drive.anmeldungNoetig');
         zeichnen();
         if (geht) belegeNachziehen();
-      }).catch(function () {
-        meldung = T('drive.anmeldungNoetig');
+      }).catch(function (e) {
+        if (b && marke) b.aus(marke);
+        meldung = geschlossen(e, driveAnmeldenUndWaehlen) ? null : T('drive.anmeldungNoetig');
         zeichnen();
       });
     });
@@ -1265,6 +1275,9 @@
            gleich zeigt. Gefragt wird der Server erst dort. */
         if (window.App.proVorbereiten) window.App.proVorbereiten();
         driveHorcher();
+        window.App.beiAnmeldeAbbruch(function () {
+          menue.offlineFragen(window.App.anmeldungWiederholen);
+        });
         return driveErstfrage();
       });
     }).catch(function (e) {

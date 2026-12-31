@@ -653,6 +653,16 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
       /\.bilanz span \{ font-size: 11px;/.test(schmal)], [true, true]);
 }
 
+/* In der Geräteakte lag die Funktionsleiste über den Menüfenstern;
+   deren untere Knöpfe ließen sich nicht antippen. */
+{
+  const ebene = (text, regel) => Number((text.match(new RegExp(regel + '[^}]*z-index: (\\d+)')) || [])[1]);
+  const akte = seiten.filter(s => s.name === 'geraeteakte.html')[0].inhalt;
+  const leiste = ebene(akte, '\\n  \\.funktionsleiste \\{');
+  p('Leiste gefunden', leiste > 0, true);
+  p('Menüfenster liegen über der Leiste', ebene(css, '\\n\\.menue \\{') > leiste, true);
+}
+
 /* Die Sicherung als Datei enthält die Belege; das Menü behauptete
    lange das Gegenteil. */
 {

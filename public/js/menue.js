@@ -220,6 +220,18 @@ function driveFrageHtml(t) {
       '</div></div>';
 }
 
+/** Das Anmeldefenster wurde geschlossen: offline weiter oder doch anmelden? */
+function offlineFrageHtml(t) {
+  return blattHtml(t('offline.titel'),
+    '<div class="drive-koerper">' +
+      '<p class="drive-erklaerung">' + esc(t('offline.text')) + '</p>' +
+      '<button type="button" class="knopf gross" data-menue="offline">' +
+        esc(t('offline.ja')) + '</button>' +
+      '<button type="button" class="knopf zart breit abstand" data-menue="dochAnmelden">' +
+        esc(t('offline.nein')) + '</button>' +
+    '</div>', t);
+}
+
 /**
  * Die Wahl, wenn beide Seiten etwas haben und sich unterscheiden.
  *
@@ -929,7 +941,14 @@ function erzeugeMenue(einst) {
     if (!d || !d.anmelden) return Promise.resolve();
     return Promise.resolve(d.anmelden(erzwingeAuswahl))
       .then(function () { melden(t('ruecklauf.angemeldet'), 'erfolg'); },
-            function (e) { melden(fehlerText(e), 'fehler'); });
+            function (e) {
+              if (e && e.abgebrochen && app && app.abbruchMerken) {
+                app.abbruchMerken(true);
+                offlineFragen(function () { anmelden(erzwingeAuswahl); });
+                return;
+              }
+              melden(fehlerText(e), 'fehler');
+            });
   }
 
   function abmelden() {
@@ -979,6 +998,22 @@ function erzeugeMenue(einst) {
     if (!app || !app.haushaltWechseln) return Promise.resolve();
     return app.haushaltWechseln(id).then(function (h) {
       fertig('ruecklauf.haushaltGewechselt', { name: (h && h.name) || '' });
+    });
+  }
+
+  /**
+   * Fragt nach dem geschlossenen Anmeldefenster. `nochmal` meldet
+   * an – was danach zu tun ist, weiß nur, wer gefragt hat. Wer die
+   * Frage wegtippt, hat nichts entschieden: Dann bleibt es für diese
+   * Sitzung ruhig, und der nächste Start fragt wieder.
+   */
+  function offlineFragen(nochmal) {
+    if (blatt.istOffen()) blatt.schliessen();
+    blatt.zeige(offlineFrageHtml(t), function (was) {
+      if (was === 'dochAnmelden') { nochmal(); return; }
+      if (was !== 'offline') return;
+      app.offlineArbeiten().then(function () { melden(t('offline.erledigt'), 'erfolg'); },
+        function (e) { melden(fehlerText(e), 'fehler'); });
     });
   }
 
@@ -1056,7 +1091,8 @@ function erzeugeMenue(einst) {
     haushalteOeffnen: haushalteOeffnen,
     schliessen: schliessen,
     istOffen: istOffen,
-    fuehreAus: fuehreAus
+    fuehreAus: fuehreAus,
+    offlineFragen: offlineFragen
   };
 }
 
@@ -1080,6 +1116,7 @@ var Menue = {
   haushaltMarkup: haushaltMarkup,
   proZeile: proZeile,
   proBlattHtml: proBlattHtml,
+  offlineFrageHtml: offlineFrageHtml,
   erzeuge: erzeugeMenue
 };
 

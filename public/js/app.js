@@ -457,7 +457,10 @@
       ? window.Laden.gemeinsam() : null;
   }
 
+  var startVorgabe = null;
+
   function imHintergrundAbgleichen(vorgabe) {
+    startVorgabe = vorgabe;
     /* Der Schalter steht, solange hier etwas läuft – unabhängig
        davon, ob es ein Drive gibt. Auch ohne eines wird gelesen,
        geprüft und womöglich geschrieben, und wer in dieser Zeit am
@@ -883,7 +886,7 @@
     if (!dr || !dr.status) return Promise.resolve(false);
 
     var st = dr.status();
-    if (st.angemeldet) return Promise.resolve(true);
+    if (st.angemeldet) { abbruchMerken(false); return Promise.resolve(true); }
     /* `verbunden` statt `konto`: Die Adresse wird ueber einen
        zweiten Aufruf geholt und fehlt, wenn der scheitert. Dass
        hier jemand mit Drive arbeitet, steht dagegen fest, sobald
@@ -928,9 +931,72 @@
 
     return leise.then(function (geschafft) {
       if (geschafft || !dr.anmelden) return geschafft;
+      /* Einmal geschlossen ist eine Antwort. Jeder Seitenwechsel
+         startet die App neu – ohne diese Zeile stünde das Fenster bei
+         jedem geöffneten Gerät wieder da. */
+      if (abbruchGemerkt()) return false;
       return Promise.resolve(dr.anmelden())
         .then(function () { return true; })
-        .catch(function () { return false; });
+        .catch(function (e) {
+          if (e && e.abgebrochen) anmeldungAbgebrochen();
+          return false;
+        });
+    });
+  }
+
+  /* ---------- Anmeldefenster geschlossen ----------
+     Dann wird gefragt, ob offline weitergearbeitet werden soll. Die
+     Frage stellt die Seite, denn nur sie hat Fenster. Hier steht,
+     wann sie dran ist und was die Antwort bewirkt. */
+
+  var ABBRUCH = 'homeiq_anmeldung_geschlossen';
+  var abbruchOffen = false, abbruchRuf = null;
+
+  /** Gilt nur für diese Sitzung. Für immer gilt erst "offline". */
+  function abbruchMerken(an) {
+    try {
+      if (an) window.sessionStorage.setItem(ABBRUCH, '1');
+      else window.sessionStorage.removeItem(ABBRUCH);
+    } catch (e) { /* ohne Sitzungsspeicher wird eben öfter gefragt */ }
+  }
+
+  function abbruchGemerkt() {
+    try { return window.sessionStorage.getItem(ABBRUCH) === '1'; }
+    catch (e) { return false; }
+  }
+
+  function anmeldungAbgebrochen() {
+    abbruchMerken(true);
+    if (abbruchRuf) abbruchRuf();
+    else abbruchOffen = true;
+  }
+
+  /** Die Seite meldet sich an; kam der Abbruch früher, sofort. */
+  function beiAnmeldeAbbruch(fn) {
+    abbruchRuf = fn;
+    if (abbruchOffen) { abbruchOffen = false; fn(); }
+  }
+
+  /**
+   * "Offline weiterarbeiten": Der Abgleich wird abgeschaltet, dann
+   * fragt auch der nächste Start nicht mehr. Anmelden im Menü oder
+   * der Schalter hinter der Wolke stoßen es wieder um.
+   */
+  function offlineArbeiten() {
+    if (!zustand.sync) return Promise.resolve();
+    return Promise.all([zustand.sync.abschalten(),
+      einstellungSetzen('driveGefragt', 'nurLokal')]);
+  }
+
+  /** "Doch anmelden": dasselbe wie beim Start, noch einmal. */
+  function anmeldungWiederholen() {
+    var dr = zustand.drive;
+    if (!dr || !dr.anmelden) return Promise.resolve(false);
+    return Promise.resolve().then(function () { return dr.anmelden(); }).then(function () {
+      return imHintergrundAbgleichen(startVorgabe).then(function () { return true; });
+    }, function (e) {
+      if (e && e.abgebrochen) anmeldungAbgebrochen();
+      return false;
     });
   }
 
@@ -1356,6 +1422,10 @@
     proLaden: proLaden,
     proKeinMerken: proKeinMerken,
     haushaltErlaubt: haushaltErlaubt,
+    abbruchMerken: abbruchMerken,
+    beiAnmeldeAbbruch: beiAnmeldeAbbruch,
+    offlineArbeiten: offlineArbeiten,
+    anmeldungWiederholen: anmeldungWiederholen,
     zuruecksetzen: zuruecksetzen,
     lageText: lageText,
     zustand: zustand

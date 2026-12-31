@@ -173,6 +173,14 @@ function erzeugeDriveWeb(optionen) {
         ablehnen(e);
       }
 
+      /* Der Mensch hat abgelehnt. Ein Fenster, das der Browser
+         blockiert hat, zählt nicht dazu: Das hat er nie gesehen. */
+      function abgelehnt(text) {
+        var e = new Error(text);
+        e.abgebrochen = true;
+        schiefgegangen(e);
+      }
+
       if (still) setTimeout(nein, stillFristMs);
 
       var klient = gisHolen().accounts.oauth2.initTokenClient({
@@ -180,6 +188,7 @@ function erzeugeDriveWeb(optionen) {
         scope: scope,
         prompt: still ? 'none' : (erzwingeAuswahl ? 'select_account' : ''),
         callback: function (antwort) {
+          if (antwort.error === 'access_denied') { abgelehnt('Anmeldung abgebrochen.'); return; }
           if (antwort.error) { schiefgegangen(new Error(String(antwort.error))); return; }
 
           /* Der Nutzer kann im Google-Dialog das Häkchen für Drive
@@ -190,7 +199,7 @@ function erzeugeDriveWeb(optionen) {
             ? gisHolen().accounts.oauth2.hasGrantedAllScopes(antwort, PFLICHT_SCOPE)
             : true;
           if (!alleErteilt) {
-            schiefgegangen(new Error('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.'));
+            abgelehnt('Im Google-Dialog wurde der Zugriff auf Drive nicht erlaubt.');
             return;
           }
 
@@ -207,8 +216,9 @@ function erzeugeDriveWeb(optionen) {
           ja(token);
         },
         error_callback: function (fehler) {
-          schiefgegangen(new Error('Anmeldung abgebrochen: ' +
-            ((fehler && fehler.type) || 'unbekannt')));
+          var art = (fehler && fehler.type) || 'unbekannt';
+          if (art === 'popup_closed') { abgelehnt('Anmeldung abgebrochen.'); return; }
+          schiefgegangen(new Error('Anmeldung abgebrochen: ' + art));
         }
       });
       klient.requestAccessToken();

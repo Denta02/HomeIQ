@@ -300,6 +300,66 @@ function fenster(lager) {
     p('leise versucht', dr._t.still, 1);
   }
 
+    /* --- Anmeldefenster geschlossen --- */
+
+  /* Dennis, 31.12.2026: Wird das Fenster geschlossen, soll gefragt
+     werden, ob offline weitergearbeitet wird - und nicht immer wieder
+     das Fenster aufgehen. */
+  const sitzung = () => { const l = {}; return { l, getItem: k => k in l ? l[k] : null,
+    setItem: (k, v) => { l[k] = String(v); }, removeItem: k => { delete l[k]; } }; };
+  const zuFalle = (o) => { const t = { laut: 0, an: false, zu: true };
+    return { _t: t, status: () => ({ angemeldet: t.an, konto: 'a@b.de', verbunden: true }),
+      laden: async () => null, sichern: async () => {},
+      anmelden: () => { t.laut++; if (!t.zu) { t.an = true; return Promise.resolve(true); }
+        const e = new Error(o && o.stoerung ? 'kein Netz' : 'Anmeldung abgebrochen.');
+        if (!(o && o.stoerung)) e.abgebrochen = true; return Promise.reject(e); } }; };
+  async function seite(dr, sz) {
+    const w = fenster({}); w.sessionStorage = sz;
+    await w.App.starten();
+    while (w.App.zustand.abgleichLaeuft) await new Promise(r => setTimeout(r, 1));
+    w.App.zustand.drive = dr;
+    return w;
+  }
+  {
+    const sz = sitzung(), dr = zuFalle();
+    const w = await seite(dr, sz);
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
+    await w.App.anmeldungNachholen();
+    let gefragt = 0;
+    w.App.beiAnmeldeAbbruch(() => { gefragt++; });
+    p('Abbruch vor dem Anmelden der Seite geht nicht verloren', gefragt, 1);
+
+    const w2 = await seite(dr, sz);
+    w2.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
+    await w2.App.anmeldungNachholen();
+    p('nächste Seite: kein zweites Fenster', dr._t.laut, 1);
+
+    w2.App.beiAnmeldeAbbruch(() => { gefragt++; });
+    p('und keine zweite Frage', gefragt, 1);
+    await w2.App.anmeldungWiederholen();
+    p('wieder geschlossen: wieder gefragt', [dr._t.laut, gefragt], [2, 2]);
+
+    dr._t.zu = false;
+    p('doch angemeldet', await w2.App.anmeldungWiederholen(), true);
+    p('danach ist der Vermerk weg', Object.keys(sz.l).length, 0);
+  }
+  {
+    const w = await seite(zuFalle(), sitzung());
+    await w.App.offlineArbeiten();
+    p('offline: Abgleich ist aus', w.App.zustand.sync.istAktiv(), false);
+    p('und bleibt es beim nächsten Start', await w.App.zustand.sync.schalterLesen(), false);
+    const neu = zuFalle(); w.App.zustand.drive = neu; w.sessionStorage = sitzung();
+    await w.App.anmeldungNachholen();
+    p('auch in einer neuen Sitzung kein Fenster', neu._t.laut, 0);
+  }
+  {
+    const sz = sitzung(), w = await seite(zuFalle({ stoerung: true }), sz);
+    w.App.zustand.sync.schalterLesen = () => Promise.resolve(true);
+    let gefragt = 0; w.App.beiAnmeldeAbbruch(() => { gefragt++; });
+    await w.App.anmeldungNachholen();
+    p('eine Störung ist kein Abbruch', [gefragt, Object.keys(sz.l).length], [0, 0]);
+  }
+
     /* --- Die Plattformfrage an einer Stelle --- */
 
   /* VehicleIQ beantwortet sie in jeder Drive-Funktion neu. Das ist
