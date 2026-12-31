@@ -499,6 +499,26 @@ function standMit(dokumente) {
 }
 
 {
+  /* 31.12.2026: Ein Foto aus der Galerie lag als "32586.jpg" in Drive.
+     Beide Wege müssen dieselbe Datei gleich nennen. */
+  const mach = () => {
+    const dr = driveAttrappe([]); dr.status = () => ({ angemeldet: true });
+    const dok = { id: 'ts', typ: 'typenschild', erstellt: '2026-12-16', mime: 'image/jpeg' };
+    return { dr, dok, stand: { objekte: [{ geraete: [{ name: 'Testgerät ', dokumente: [dok] }] }] },
+      sp: speicher([{ id: 'ts', inhalt: 'x', dateiname: '32586.jpg', mime: 'image/jpeg' }]) };
+  };
+  const eins = mach(), alle = mach();
+  await BD.hochladen({ belege: eins.sp, drive: eins.dr, dokument: eins.dok, stand: eins.stand });
+  await BD.abgleichen({ belege: alle.sp, drive: alle.dr, stand: alle.stand });
+  p('sofort hochgeladen unter dem richtigen Namen', eins.dr._tat.namenHoch, ['Testgerät – Typenschild 16.12.2026.jpg']);
+  p('und genauso wie bei "Jetzt sichern"', alle.dr._tat.namenHoch, eins.dr._tat.namenHoch);
+
+  const ohne = mach();
+  await BD.hochladen({ belege: ohne.sp, drive: ohne.dr, dokument: ohne.dok });
+  p('Gerät unbekannt: Art und Datum statt des rohen Namens', ohne.dr._tat.namenHoch, ['Typenschild 16.12.2026.jpg']);
+}
+
+{
   /* Was schon oben liegt, wird nicht zweimal gesendet - sonst
      stünde in Drive eine zweite Fassung desselben Fotos. */
   const sp = speicher([{ id: 'n2', inhalt: 'bytes' }]);

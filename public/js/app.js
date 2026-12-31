@@ -1211,10 +1211,16 @@
     var st = zustand.drive.status && zustand.drive.status();
     if (!st || !st.angemeldet) return Promise.resolve(leer);
 
+    /* Erst der Beleg, dann die Daten – sonst steht er in Drive als
+       "noch nicht oben", obwohl er dort liegt. */
+    var weiter = zustand.sync && zustand.sync.anhalten
+      ? zustand.sync.anhalten() : function () { };
+
     return window.BelegeDrive.hochladen({
       belege: zustand.belege,
       drive: zustand.drive,
-      dokument: dokument
+      dokument: dokument,
+      stand: zustand.bestand
     }).then(function (r) {
       /* Auch hier über die Kennung, nicht über den Verweis: Das
          Hochladen einer großen Seite dauert, und der Datenabgleich
@@ -1234,7 +1240,8 @@
         return speichernTechnisch().then(function () { return r; });
       }
       return r;
-    });
+    }).then(function (r) { weiter(); return r; },
+      function (e) { weiter(); throw e; });
   }
 
   /**

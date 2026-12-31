@@ -547,10 +547,42 @@ function erzeugeSync(optionen) {
     var wartetSchon = ersteAenderungUm ? jetzt() - ersteAenderungUm : 0;
     var verzoegerung = sofort || wartetSchon >= maxWarteMs ? 0 : verzoegerungMs;
 
-    timer = setze(function () {
+    timer = setze(function faellig() {
       timer = null;
+      /* Ein Beleg ist unterwegs: Die Daten warten auf ihn, damit seine
+         Kennung gleich mitgeht. Aber nicht endlos. */
+      var rest = gehalten ? MAX_HALTEN_MS - (jetzt() - gehaltenSeit) : 0;
+      if (rest > 0) { timer = setze(faellig, rest); return; }
       schreiben(1);
     }, verzoegerung);
+  }
+
+  /**
+   * Hält den geplanten Upload an, solange ein Beleg hochgeht.
+   *
+   * Sonst gehen die Daten zuerst hinauf, noch mit dem Vermerk "Beleg
+   * liegt nur auf diesem Gerät" und ohne seine Kennung. Beides wird
+   * danach nur technisch nachgetragen, also ohne neuen Zeitstempel, und
+   * einen gleich alten Stand schickt niemand ein zweites Mal.
+   *
+   * Lokal gespeichert ist längst. Wer die Seite verlässt oder "Jetzt
+   * sichern" drückt, wartet hier nicht (`sofortSchreiben`).
+   *
+   * Gibt die Funktion zurück, die wieder freigibt.
+   */
+  var MAX_HALTEN_MS = 30000;
+  var gehalten = 0, gehaltenSeit = 0;
+
+  function anhalten() {
+    if (!gehalten) gehaltenSeit = jetzt();
+    gehalten++;
+    var frei = false;
+    return function () {
+      if (frei) return;
+      frei = true;
+      gehalten--;
+      if (!gehalten && offenerStand && aktiv) planen(false);
+    };
   }
 
   /**
@@ -1178,6 +1210,7 @@ function erzeugeSync(optionen) {
   return {
     beimStart: beimStart,
     aenderung: aenderung,
+    anhalten: anhalten,
     istAktiv: istAktiv,
     seiteVerlassen: seiteVerlassen,
     nachholen: nachholen,
