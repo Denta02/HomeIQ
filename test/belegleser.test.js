@@ -419,5 +419,34 @@ p('ohne Ergebnis leerer Bericht', B.bericht(null, {}).gefunden, []);
   p('und fragt nach Versand', /"versand"/.test(t), true);
 }
 
+/* ---------- Dazugekaufte Garantieverlängerung ---------- */
+{
+  const m = B.laufzeitMonate;
+  p('Laufzeiten', ['3J', '3 Jahre', '36 Monate', '5-Jahres-Schutz', 'PGARANTIE 3J EINMALPR.', '24 Mon.'].map(m),
+    [36, 36, 36, 60, 36, 24]);
+  p('keine Laufzeit', ['', null, 'bis 50 EUR', '99 Jahre', '1234 Monate', '0J', 'KBL 10521 M', '8,3 J'].map(m),
+    [null, null, null, null, null, null, null, null]);
+
+  const zwei = { positionen: [{ bezeichnung: 'Mixer' }, {}, { bezeichnung: 'Toaster' }],
+    garantieverlaengerungen: [
+      { bezeichnung: 'PlusGarantie', fuerPosition: 3, laufzeitText: '3J', anbieter: 'Muster Versicherung', vertragsnummer: 'V-1' },
+      { bezeichnung: 'Schutzbrief', fuerPosition: null, laufzeitText: '24 Monate' }, {}] };
+  const g = B.deuteAntwort(JSON.stringify(zwei));
+  p('leere fallen weg', g.verlaengerungen.length, 2);
+  p('leerer Posten verschiebt nichts', g.verlaengerungen[0].position, 1);
+  p('beim Mixer keine', B.verlaengerungenFuer(g, 0).length, 0);
+  p('beim Toaster die richtige', B.verlaengerungenFuer(g, 1).map(v => v.bezeichnung), ['PlusGarantie']);
+  const eins = B.deuteAntwort(JSON.stringify({ positionen: [{ bezeichnung: 'Mixer' }],
+    garantieverlaengerungen: [{ bezeichnung: 'Schutzbrief', laufzeitText: '24 Monate' }] }));
+  p('ein Gerät: auch ohne Angabe eindeutig', B.verlaengerungenFuer(eins, 0).length, 1);
+  p('ohne Feld keine', B.deuteAntwort('{"positionen":[]}').verlaengerungen, []);
+
+  const a = B.alsAnspruch(g.verlaengerungen[0], '2026-12-31', 'd1');
+  p('wird ein Anspruch', [a.art, a.gegenueber, a.dauerMonate, a.grundlage, a.belegDokumentId],
+    ['garantieverlaengerung', { rolle: 'garantiegeber', name: 'Muster Versicherung' }, 36, 'PlusGarantie, Vertrag V-1', 'd1']);
+  p('ohne Laufzeit oder Datum nicht geraten',
+    [B.alsAnspruch({ bezeichnung: 'x', monate: null }, '2026-12-31'), B.alsAnspruch(g.verlaengerungen[0], '')], [null, null]);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);

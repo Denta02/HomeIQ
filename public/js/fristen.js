@@ -318,7 +318,8 @@ function anspruchsAuskunft(anspruch, stichtagHeute, vorlaufTage, kaufart) {
   const ansprechpartnerText = {
     verkaeufer: 'Verkäufer',
     hersteller: 'Hersteller',
-    werkstatt: 'Werkstatt / Reparaturbetrieb'
+    werkstatt: 'Werkstatt / Reparaturbetrieb',
+    garantiegeber: 'Garantiegeber'
   }[rolle] || 'unbekannt';
 
   return {

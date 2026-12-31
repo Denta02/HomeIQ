@@ -81,6 +81,15 @@ function prompt(herstellerBaustein) {
     '  "kaufart": "neu, gebraucht_haendler, gebraucht_privat oder null",',
     '  "garantieMonate": 24,',
     '  "garantieText": "Satz zur Garantie, falls auf der Rechnung, sonst null",',
+    '  "garantieverlaengerungen": [',
+    '    {',
+    '      "bezeichnung": "Name des Produkts, zum Beispiel PlusGarantie",',
+    '      "fuerPosition": 1,',
+    '      "laufzeitText": "Laufzeit, genau wie gedruckt, oder null",',
+    '      "anbieter": "Firma, mit der dieser Vertrag besteht, oder null",',
+    '      "vertragsnummer": "Nummer dieses Vertrags oder null"',
+    '    }',
+    '  ],',
     '  "versand": "true bei Versand, false bei Mitnahme im Laden, sonst null",',
     '  "unsicher": ["Feldnamen, bei denen du dir nicht sicher bist"]',
     '}',
@@ -98,6 +107,15 @@ function prompt(herstellerBaustein) {
     '- "garantieMonate" nur, wenn die Rechnung eine Herstellergarantie',
     '  nennt. Die gesetzliche Gewährleistung ist keine Garantie und',
     '  gehört nicht hierher.',
+    '- "garantieverlaengerungen": jede dazugekaufte Garantieverlängerung,',
+    '  Anschlussgarantie oder Geräteversicherung. Gibt es keine, eine',
+    '  leere Liste. Kürzel ausschreiben: "PGARANTIE 3J" ist eine',
+    '  PlusGarantie mit "laufzeitText" "3J".',
+    '- "fuerPosition" ist die Nummer des versicherten Geräts in deiner',
+    '  Liste "positionen", die erste ist 1. Sagt die Rechnung nicht, zu',
+    '  welchem Gerät der Vertrag gehört, null.',
+    '- "anbieter": Steht dort "im Namen und für Rechnung der ...", ist',
+    '  das der Anbieter, nicht der Laden.',
     '- Ist die Rechnung an einer Stelle unleserlich, lass das Feld null',
     '  und nenne es in "unsicher".',
     '',
@@ -395,11 +413,68 @@ function position(roh) {
 }
 
 /**
+ * "3J", "36 Monate", "3 Jahre" → Monate, sonst null.
+ *
+ * Gerechnet wird hier und nicht im Modell. Über zehn Jahre laufen
+ * solche Verträge nicht; was darüber liegt, ist verlesen.
+ */
+function laufzeitMonate(x) {
+  var m = /(?:^|[^\d.,])(\d{1,3})\s*[- ]?\s*(jahr(?:e|en|es)?|years?|j|monat(?:e|en|s)?|months?|mon|m)(?![a-zäöü])/i
+    .exec(' ' + text(x));
+  if (!m) return null;
+  var n = Number(m[1]) * (/^[jy]/i.test(m[2]) ? 12 : 1);
+  return n > 0 && n <= 120 ? n : null;
+}
+
+/** Eine dazugekaufte Garantieverlängerung. `position` zählt ab 0. */
+function verlaengerung(roh) {
+  var v = roh || {};
+  var nr = Number(v.fuerPosition);
+  return {
+    bezeichnung: text(v.bezeichnung),
+    position: Number.isInteger(nr) && nr > 0 ? nr - 1 : null,
+    laufzeitText: text(v.laufzeitText),
+    monate: laufzeitMonate(v.laufzeitText) || laufzeitMonate(v.bezeichnung),
+    anbieter: text(v.anbieter),
+    vertragsnummer: text(v.vertragsnummer)
+  };
+}
+
+/**
+ * Welche Verlängerungen gehören zur gewählten Position?
+ *
+ * Steht es nicht auf der Rechnung, ist es nur bei einem einzigen
+ * Gerät eindeutig. Bei mehreren wird nicht geraten.
+ */
+function verlaengerungenFuer(gelesen, index) {
+  var g = gelesen || {};
+  var viele = (g.positionen || []).length > 1;
+  return (g.verlaengerungen || []).filter(function (v) {
+    return v.position === null ? !viele : v.position === (index || 0);
+  });
+}
+
+/** Der Anspruch dazu, ohne Kennung. Ohne Laufzeit oder Beginn null. */
+function alsAnspruch(v, beginn, belegId) {
+  if (!v || !v.monate || !beginn) return null;
+  return {
+    art: 'garantieverlaengerung', bezug: 'geraet', bauteil: '',
+    gegenueber: { rolle: 'garantiegeber', name: v.anbieter },
+    beginn: beginn, beginnKey: 'uebergabe', beginnBezeichnung: 'Übergabe',
+    dauerMonate: v.monate, endeManuell: null,
+    grundlage: (v.bezeichnung || 'Garantieverlängerung') +
+      (v.vertragsnummer ? ', Vertrag ' + v.vertragsnummer : ''),
+    verlaengerungen: [], belegDokumentId: belegId || null, aktiv: true
+  };
+}
+
+/**
  * Macht aus der Modellantwort eine geprüfte Struktur.
  *
  * Rückgabe:
  *   { ok, fehler, positionen, verkaeufer, kaufdatum, vertragsDatum,
- *     gesamtCent, kaufart, garantieMonate, garantieText, unsicher }
+ *     gesamtCent, kaufart, garantieMonate, garantieText,
+ *     verlaengerungen, unsicher }
  *
  * `unsicher` sammelt beides: was das Modell selbst gemeldet hat und
  * was sich hier nicht in eine Zahl oder ein Datum umrechnen ließ.
@@ -418,10 +493,19 @@ function deuteAntwort(roh) {
     .map(text).filter(Boolean);
   var unsicher = [];
 
-  var positionen = (Array.isArray(d.positionen) ? d.positionen : [])
-    .slice(0, 40)
-    .map(position)
-    .filter(function (p) { return p.bezeichnung || p.hersteller || p.modell; });
+  var alle = (Array.isArray(d.positionen) ? d.positionen : []).slice(0, 40).map(position);
+  var positionen = alle.filter(function (p) { return p.bezeichnung || p.hersteller || p.modell; });
+
+  /* Leere Posten fallen weg, dann verrutschen die Nummern. Zeigt
+     eine Verlängerung auf keinen brauchbaren Posten, gilt sie als
+     nicht zugeordnet. */
+  var verlaengerungen = (Array.isArray(d.garantieverlaengerungen) ? d.garantieverlaengerungen : [])
+    .slice(0, 10).map(verlaengerung)
+    .filter(function (v) { return v.bezeichnung || v.monate; });
+  verlaengerungen.forEach(function (v) {
+    var nr = v.position === null ? -1 : positionen.indexOf(alle[v.position]);
+    v.position = nr === -1 ? null : nr;
+  });
 
   /* Ein Preistext, der sich nicht umrechnen ließ, ist eine Warnung
      und kein stiller Nullwert. */
@@ -521,6 +605,7 @@ function deuteAntwort(roh) {
     kaufart: KAUFARTEN.indexOf(text(d.kaufart)) !== -1 ? text(d.kaufart) : '',
     garantieMonate: monate,
     garantieText: text(d.garantieText),
+    verlaengerungen: verlaengerungen,
     unsicher: unsicher.concat(vomModell)
       .filter(function (x, i, a) { return a.indexOf(x) === i; })
       .slice(0, 20)
@@ -619,6 +704,9 @@ var Belegleser = {
   jsonAusText: jsonAusText,
   deuteAntwort: deuteAntwort,
   nachFormular: nachFormular,
+  laufzeitMonate: laufzeitMonate,
+  verlaengerungenFuer: verlaengerungenFuer,
+  alsAnspruch: alsAnspruch,
   centText: centText,
   bericht: bericht
 };

@@ -49,7 +49,7 @@ async function telefon(o) {
   };
   const antworte = (k, inhalt, f) => setTimeout(() => win.HomeIQ.driveAntwort(k, inhalt, f), 1);
   const win = { setTimeout, clearTimeout, scrollTo() {}, scrollBy() {},
-    location: { search: '?neu=1', href: '', reload() {} },
+    location: { search: o.neu === false ? '' : '?neu=1', href: '', reload() {} },
     sessionStorage: { getItem: k => k in w.sitzung ? w.sitzung[k] : null,
       setItem: (k, v) => { w.sitzung[k] = String(v); }, removeItem: k => { delete w.sitzung[k]; } },
     localStorage: { getItem: k => k in lager ? lager[k] : null,
@@ -57,7 +57,7 @@ async function telefon(o) {
     fetch: async (a, opt) => {
       if (/faehigkeiten/.test(a)) return { ok: true, status: 200, json: async () => ({ ki: true, kiLogin: true, kiZwecke: ['rechnung'] }) };
       const t = (opt.headers || {})['x-id-token']; if (/api\/ki$/.test(a)) w.kopf.push(t || null);
-      return t === 'frisch' ? { ok: true, status: 200, json: async () => ({ text: JSON.stringify(RECHNUNG) }) }
+      return t === 'frisch' ? { ok: true, status: 200, json: async () => ({ text: JSON.stringify(Object.assign({}, RECHNUNG, o.rechnung)) }) }
         : { ok: false, status: 401, json: async () => ({ code: 'ANMELDUNG', fehler: 'Bitte anmelden.' }) };
     },
     document: { readyState: 'complete', body: { scrollHeight: 0 }, getElementById: element,
@@ -144,6 +144,35 @@ async function anlegen(w) {
     const w = await telefon({ angemeldet: false });
     w.win.App.zustand.drive.tokenHolen = undefined;
     p('ohne Anmeldung kein Token', await w.win.App.tokenBesorgen(), null);
+  }
+
+  /* ---------- Garantieverlängerung auf der Rechnung ---------- */
+  const PLUS = { garantieverlaengerungen: [{ bezeichnung: 'PlusGarantie', fuerPosition: 1,
+    laufzeitText: '3J', anbieter: 'Muster Versicherung AG', vertragsnummer: 'V-1' }] };
+  const arten = g => g.ansprueche.map(a => a.art);
+  {
+    const w = await telefon({ rechnung: PLUS });
+    await w.scanne();
+    p('wird vor dem Speichern gesagt', /PlusGarantie“ gehört dazu: 36 Monate ab Übergabe, bis 31\.12\.2029/.test(w.html()), true);
+    await anlegen(w);
+    const g = w.neuestes(), v = g.ansprueche[1];
+    p('ein Gerät, zwei Ansprüche', arten(g), ['gewaehrleistung_kauf', 'garantieverlaengerung']);
+    p('mit allem, was man im Ernstfall braucht', [v.dauerMonate, v.beginn, v.gegenueber.name, v.grundlage, v.belegDokumentId],
+      [36, '2026-12-31', 'Muster Versicherung AG', 'PlusGarantie, Vertrag V-1', g.dokumente[0].id]);
+  }
+  {
+    const w = await telefon({ rechnung: PLUS });
+    await w.scanne(); w.klick('data-verlaengerung', '1'); await warte();
+    p('abwählbar', /Doch eintragen/.test(w.html()), true);
+    await anlegen(w);
+    p('dann nur die Gewährleistung', [w.neuestes().name, arten(w.neuestes())], ['Standmixer X1', ['gewaehrleistung_kauf']]);
+  }
+  {
+    const w = await telefon({ rechnung: { garantieverlaengerungen: [{ bezeichnung: 'Schutzbrief', fuerPosition: 1 }] } });
+    await w.scanne();
+    p('ohne Laufzeit wird nicht geraten', /Ohne erkennbare Laufzeit/.test(w.html()), true);
+    await anlegen(w);
+    p('und nichts eingetragen', arten(w.neuestes()), ['gewaehrleistung_kauf']);
   }
 
   console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');

@@ -180,7 +180,8 @@
   var ARTTEXT = {
     gewaehrleistung_kauf: 'Gewährleistung aus dem Kauf',
     gewaehrleistung_werk: 'Gewährleistung auf die Reparatur',
-    herstellergarantie:   'Herstellergarantie'
+    herstellergarantie:   'Herstellergarantie',
+    garantieverlaengerung: 'Garantieverlängerung'
   };
 
   var TYPTEXT = {
@@ -194,7 +195,8 @@
   var ROLLENSATZ = {
     verkaeufer: 'Ansprechpartner ist der Verkäufer',
     hersteller: 'Ansprechpartner ist der Hersteller',
-    werkstatt:  'Ansprechpartner ist der Reparaturbetrieb'
+    werkstatt:  'Ansprechpartner ist der Reparaturbetrieb',
+    garantiegeber: 'Ansprechpartner ist der Garantiegeber'
   };
 
   /* Normalisiert für die Suche: Umlaute auflösen, Kleinschreibung. */
@@ -441,6 +443,9 @@
         (g.garantieText ? ' – auf der Rechnung steht: „' + esc(g.garantieText) + '"' : '') +
         '.</p>');
     }
+    BL.verlaengerungenFuer(g, scan.gewaehlt).forEach(function (v) {
+      teile.push(verlaengerungHinweis(v));
+    });
     if (scan.ersetzt && scan.ersetzt.length) {
       teile.push(ersetztHinweis(scan.ersetzt));
     }
@@ -452,6 +457,59 @@
     teile.push('<button type="button" class="knopf zart" data-rechnung-waehlen="1">' +
       'Andere Rechnung</button>');
     return teile.join('');
+  }
+
+  /**
+   * Eine dazugekaufte Garantieverlängerung ist kein zweites Gerät,
+   * sondern ein zweiter Anspruch an diesem. Gesagt wird es, bevor
+   * gespeichert wird, und abwählen lässt es sich hier auch.
+   */
+  function verlaengerungHinweis(v) {
+    var name = esc(v.bezeichnung || 'Garantieverlängerung');
+    var a = BL.alsAnspruch(v, scanZiel().kauf.datum, null);
+    if (!a) {
+      return '<p class="meldung hinweis">Auf der Rechnung steht auch „' + name + '“. ' +
+        (v.monate ? 'Ohne Übergabedatum' : 'Ohne erkennbare Laufzeit') +
+        ' wird sie nicht eingetragen. Trag sie nach dem Speichern unter „Schutz“ ein.</p>';
+    }
+    var satz = '„' + name + '“ gehört dazu: ' + v.monate + ' Monate ab Übergabe, bis ' +
+      deDatum(F.berechneAnspruchEnde(a).ende) + (v.anbieter ? ', ' + esc(v.anbieter) : '') + '. ';
+    if (!imFormular()) {
+      return '<p class="scanlage">' + satz + 'Steht jetzt unter „Schutz“. Bitte mit deinen ' +
+        'Garantieunterlagen vergleichen.</p>';
+    }
+    return '<p class="scanlage">' + satz + (scan.ohneVerlaengerung
+      ? 'Wird nicht eingetragen.'
+      : 'Wird als zweiter Anspruch eingetragen. Bitte mit deinen Garantieunterlagen vergleichen.') +
+      '</p><button type="button" class="knopf zart" data-verlaengerung="1">' +
+      (scan.ohneVerlaengerung ? 'Doch eintragen' : 'Nicht eintragen') + '</button>';
+  }
+
+  /**
+   * Trägt die Verlängerungen aus dem Scan ein.
+   *
+   * Wird an einem bestehenden Gerät ein anderer Posten der Rechnung
+   * gewählt, weichen die eben eingetragenen. Dieselbe Rechnung noch
+   * einmal gescannt trägt nichts doppelt ein.
+   */
+  function verlaengerungenNachziehen(g) {
+    if (!scan || !scan.gelesen) return;
+    var alt = scan.eingetragen || [];
+    var liste = (g.ansprueche || []).filter(function (a) { return alt.indexOf(a.id) === -1; });
+    scan.eingetragen = [];
+    if (!scan.ohneVerlaengerung) {
+      BL.verlaengerungenFuer(scan.gelesen, scan.gewaehlt).forEach(function (v, i) {
+        var a = BL.alsAnspruch(v, F.istGueltigesDatum(g.kauf.datum) ? g.kauf.datum : '',
+          scan.datei ? scan.datei.id : null);
+        if (!a || liste.some(function (x) {
+          return x.art === a.art && x.grundlage === a.grundlage && x.beginn === a.beginn;
+        })) return;
+        a.id = 'ans_' + Date.now() + '_v' + i;
+        scan.eingetragen.push(a.id);
+        liste.push(a);
+      });
+    }
+    g.ansprueche = liste;
   }
 
   /**
@@ -481,6 +539,7 @@
     if (imFormular()) { scanGeraet = g; return; }
     if (datei) dateiAnhaengen(g, datei, titel, typ);
     anspruchNachziehen(g, datei ? datei.id : null);
+    if (typ === 'kaufbeleg') verlaengerungenNachziehen(g);
     g.geaendert = new Date().toISOString();
     var ids = datei ? [datei.id] : [];
     vormerken(g, ids);
@@ -1500,6 +1559,7 @@
     }
 
     anspruchNachziehen(g, (scan && scan.datei) ? scan.datei.id : null);
+    verlaengerungenNachziehen(g);
 
     var gescannt = [scan && scan.datei, schildScan && schildScan.datei]
       .filter(Boolean).map(function (d) { return d.id; });
@@ -2022,9 +2082,11 @@
         feldWahl('an_art', 'Art', a.art, [
           ['gewaehrleistung_kauf', 'Gewährleistung aus dem Kauf'],
           ['gewaehrleistung_werk', 'Gewährleistung auf die Reparatur'],
-          ['herstellergarantie', 'Herstellergarantie']]) +
+          ['herstellergarantie', 'Herstellergarantie'],
+          ['garantieverlaengerung', 'Garantieverlängerung']]) +
         feldWahl('an_rolle', 'Ansprechpartner', a.gegenueber.rolle, [
-          ['verkaeufer', 'Verkäufer'], ['hersteller', 'Hersteller'], ['werkstatt', 'Werkstatt']]) +
+          ['verkaeufer', 'Verkäufer'], ['hersteller', 'Hersteller'], ['werkstatt', 'Werkstatt'],
+          ['garantiegeber', 'Garantiegeber']]) +
         feldText('an_name', 'Name des Ansprechpartners', a.gegenueber.name, 'Firma') +
         feldWahl('an_bezug', 'Gilt für', a.bezug, [
           ['geraet', 'das gesamte Gerät'], ['bauteil', 'nur ein Bauteil']]) +
@@ -5427,6 +5489,12 @@
       bearbeiteAnspruch = anBearb.getAttribute('data-an-bearbeiten');
       anspruchEntwurf = null;
       loeschFrage = null; anspruchMeldung = null; zeichnen(); return;
+    }
+    if (e.target.closest('[data-verlaengerung]')) {
+      /* Was in den Feldern steht, darf das Neuzeichnen nicht kosten. */
+      if (bearbeiteGeraet === 'neu') scanGeraet = entwurfSichern(scanGeraet || leeresGeraet());
+      scan.ohneVerlaengerung = !scan.ohneVerlaengerung;
+      zeichnen(); return;
     }
     if (e.target.closest('[data-an-neu]')) {
       alleSchliessen(null); bearbeiteAnspruch = 'neu'; anspruchEntwurf = null;
