@@ -374,7 +374,8 @@ function erzeuge(optionen) {
    */
   function status(email) {
     var monat = monatVon(uhr());
-    return db.lesen(email).then(function (d) {
+    return Promise.all([db.lesen(email), aufraeumen()]).then(function (r) {
+      var d = r[0];
       if (istFrei(email)) {
         return { pro: true, frei: true, gespeichert: !!d, gueltigBis: null, kontingent: null };
       }
@@ -522,9 +523,7 @@ function erzeuge(optionen) {
         antworte(antwort, a.status, { fehler: a.fehler, code: a.code }, anfrage);
         return;
       }
-      return Promise.all([status(a.email), aufraeumen()]).then(function (r) {
-        antworte(antwort, 200, r[0], anfrage);
-      });
+      return status(a.email).then(function (s) { antworte(antwort, 200, s, anfrage); });
     }).catch(function (e) { stoerung(antwort, anfrage, 'check', e); });
   }
 
