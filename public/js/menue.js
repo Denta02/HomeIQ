@@ -199,6 +199,10 @@ function driveBlattHtml(st, t) {
 /**
  * Die Frage beim allerersten Mal: abgleichen oder nicht?
  *
+ * Eine Frage, zwei Antworten, und jede sagt, was sie bedeutet. Die
+ * kostenlose steht oben, weil sie für die meisten die richtige ist. Ob
+ * jemand Pro hat, weiß die App erst nach der Anmeldung.
+ *
  * Google verlangt für den Zugriff auf Drive eine Anmeldung, und die
  * öffnet ein Fenster von Google. Wer das wegdrückt, hat damit etwas
  * gesagt – nämlich dass er es gerade nicht will. Dann soll er
@@ -211,13 +215,32 @@ function driveFrageHtml(t) {
       'aria-label="' + esc(t('start.titel')) + '">' +
       '<div class="menue-kopf"><h2>' + esc(t('start.titel')) + '</h2></div>' +
       '<div class="drive-koerper">' +
-        '<p class="drive-erklaerung">' + esc(t('start.frage')) + '</p>' +
-        '<p class="drive-erklaerung">' + esc(t('start.schonDa')) + '</p>' +
-        '<button type="button" class="knopf gross" data-drive="anmelden">' +
-          esc(t('start.ja')) + '</button>' +
-        '<button type="button" class="knopf zart breit abstand" data-drive="nurLokal">' +
-          esc(t('start.nein')) + '</button>' +
+        '<p class="start-frage">' + esc(t('start.frage')) + '</p>' +
+        '<button type="button" class="drive-wahl start empfohlen" data-drive="nurLokal">' +
+          '<b>' + esc(t('start.frei')) + '</b><small>' + esc(t('start.freiText')) + '</small></button>' +
+        '<button type="button" class="drive-wahl start" data-drive="anmelden">' +
+          '<b>' + esc(t('start.google')) + '</b><small>' + esc(t('start.googleText')) + '</small></button>' +
+        '<p class="drive-erklaerung leise">' + esc(t('start.spaeter')) + '</p>' +
       '</div></div>';
+}
+
+/**
+ * Angemeldet, aber ohne Pro – und Drive gehört dazu.
+ *
+ * Ohne dieses Blatt meldete man sich an und stand danach vor einer
+ * leeren App, ohne zu erfahren, warum aus Drive nichts kommt.
+ */
+function proFehltHtml(konto, t) {
+  return blattHtml(t('profehlt.titel'),
+    '<div class="drive-koerper">' +
+      '<p class="drive-erklaerung">' +
+        esc(t('profehlt.text', { konto: konto || t('profehlt.ohneKonto') })) + '</p>' +
+      '<p class="drive-erklaerung">' + esc(t('profehlt.bleibt')) + '</p>' +
+      '<button type="button" class="knopf gross" data-menue="pro">' +
+        esc(t('profehlt.pro')) + '</button>' +
+      '<button type="button" class="knopf zart breit abstand" data-menue="proWeiter">' +
+        esc(t('profehlt.weiter')) + '</button>' +
+    '</div>', t);
 }
 
 /** Das Anmeldefenster wurde geschlossen: offline weiter oder doch anmelden? */
@@ -718,6 +741,28 @@ function erzeugeMenue(einst) {
     return Promise.resolve();
   }
 
+  /**
+   * Nach einer Anmeldung: Gehört Drive zu Pro, und fehlt es diesem
+   * Konto? Dann sagen und den Weg zu Pro zeigen. Gibt zurück, ob es so
+   * war.
+   */
+  function proFehlt() {
+    if (!app || !app.proDriveGesperrt || !app.proDriveGesperrt()) return false;
+    var st = {};
+    try { st = (drive() && drive().status && drive().status()) || {}; } catch (e) { st = {}; }
+    if (blatt.istOffen()) blatt.schliessen();
+    blatt.zeige(proFehltHtml(st.konto, t), fuehreAus);
+    return true;
+  }
+
+  /** Anmelden wie beim Start, danach die Pro-Prüfung. */
+  function anmeldenWieBeimStart() {
+    return app.anmeldungWiederholen().then(function (geht) {
+      if (geht) proFehlt();
+      return geht;
+    });
+  }
+
   /** Die Haushaltswahl – dasselbe Blatt, anderer Inhalt. */
   function haushalteOeffnen() {
     var h = app && app.haushalte ? app.haushalte() : [];
@@ -940,7 +985,10 @@ function erzeugeMenue(einst) {
     var d = drive();
     if (!d || !d.anmelden) return Promise.resolve();
     return Promise.resolve(d.anmelden(erzwingeAuswahl))
-      .then(function () { melden(t('ruecklauf.angemeldet'), 'erfolg'); },
+      .then(function () {
+              melden(t('ruecklauf.angemeldet'), 'erfolg');
+              return app && app.proLaden ? app.proLaden().then(proFehlt) : null;
+            },
             function (e) {
               if (e && e.abgebrochen && app && app.abbruchMerken) {
                 app.abbruchMerken(true);
@@ -1092,7 +1140,9 @@ function erzeugeMenue(einst) {
     schliessen: schliessen,
     istOffen: istOffen,
     fuehreAus: fuehreAus,
-    offlineFragen: offlineFragen
+    offlineFragen: offlineFragen,
+    proFehlt: proFehlt,
+    anmeldenWieBeimStart: anmeldenWieBeimStart
   };
 }
 
@@ -1104,6 +1154,7 @@ var Menue = {
   driveKnopf: driveKnopf,
   driveBlattHtml: driveBlattHtml,
   driveFrageHtml: driveFrageHtml,
+  proFehltHtml: proFehltHtml,
   driveWahlHtml: driveWahlHtml,
   wolkeSvg: wolkeSvg,
   fenster: fenster,

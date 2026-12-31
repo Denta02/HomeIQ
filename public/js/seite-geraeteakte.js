@@ -5706,7 +5706,7 @@
       wechselZeigen();
       zeichnen();
       window.App.beiAnmeldeAbbruch(function () {
-        menue.offlineFragen(window.App.anmeldungWiederholen);
+        menue.offlineFragen(menue.anmeldenWieBeimStart);
       });
       proNachfragen();
     });

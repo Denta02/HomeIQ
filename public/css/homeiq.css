@@ -391,6 +391,12 @@ a.logo:hover .logo-wort { color: var(--akzent-s); }
   font-size: 11px; padding: 2px 8px; border-radius: 999px;
   color: var(--akzent); background: var(--akzent-t);
 }
+.start-frage { margin: 0 0 14px; font-size: 17px; font-weight: 600; }
+.drive-wahl.start { margin-bottom: 11px; padding: 15px 16px; }
+.drive-wahl.start b { font-size: 16px; }
+.drive-wahl.start small { margin-top: 4px; font-size: 14px; line-height: 1.45; }
+.drive-wahl.start.empfohlen { background: var(--akzent-t); }
+.drive-wahl.start.empfohlen b { color: var(--akzent-s); }
 .drive-zuletzt.leise { margin-top: -8px; }
 
 .knopf.gross {

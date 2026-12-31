@@ -44,8 +44,10 @@ sofort wirkt. Alles läuft im Hintergrund, nachdem die Seite steht.
 ### Vor dem Einschalten zu erledigen
 
 - Kaufen muss gehen, und das Pro-Blatt braucht den Knopf dazu.
-- Die erste Frage im Browser ("Mit Google anmelden") wirbt noch mit
-  der Drive-Sicherung.
+- Wer schon angemeldet ist und Pro kauft, während der Abgleich aus ist,
+  muss gefragt werden, ob er ihn einschalten will. VehicleIQ tut das.
+- "Als Datei sichern" und "Aus Datei laden" müssen in der Android-App
+  gehen. Sie sind der Weg ohne Pro.
 - Nutzungsbedingungen und Datenschutzseite müssen sagen, dass Drive
   zu Pro gehört.
 - Bestehende Nutzer vorher informieren.
