@@ -193,6 +193,12 @@ function datenbank(hole, meta) {
     return e;
   }
 
+  /** Hat sich der Eintrag geändert, seit wir ihn gelesen haben? */
+  function ueberholt(e) {
+    return ['FAILED_PRECONDITION', 'ABORTED', 'NOT_FOUND'].indexOf(e.zustand) !== -1 &&
+      !/database .*not exist/i.test(e.message);
+  }
+
   function nameVon(email) {
     return meta.projektId().then(function (id) {
       return 'projects/' + id + '/databases/(default)/documents/' + SAMMLUNG + '/' + email;
@@ -236,19 +242,24 @@ function datenbank(hole, meta) {
     }).then(function (r) {
       if (r.ok) return true;
       var e = fehlerAus(r, 'schreiben');
-      if (opt.stand && ['FAILED_PRECONDITION', 'ABORTED', 'NOT_FOUND']
-        .indexOf(e.zustand) !== -1 && !/database .*not exist/i.test(e.message)) return false;
+      if (opt.stand && ueberholt(e)) return false;
       throw e;
     });
   }
 
-  /** Entfernt den Eintrag. Gab es keinen, ist das auch recht. */
-  function entfernen(email) {
+  /**
+   * Entfernt den Eintrag, aber nur in dem Stand, den der Aufrufer
+   * gelesen hat. Gibt false zurück, wenn jemand dazwischenkam.
+   */
+  function entfernen(email, stand) {
     return nameVon(email).then(function (name) {
-      return rufe(':commit', { body: { writes: [{ delete: name }] } });
+      return rufe(':commit', { body: { writes: [
+        { delete: name, currentDocument: { updateTime: stand } }] } });
     }).then(function (r) {
-      if (!r.ok) throw fehlerAus(r, 'entfernen');
-      return true;
+      if (r.ok) return true;
+      var e = fehlerAus(r, 'entfernen');
+      if (ueberholt(e)) return false;
+      throw e;
     });
   }
 
@@ -473,6 +484,12 @@ function erzeuge(optionen) {
    * Welches Konto, sagt allein das geprüfte Token. Eine Adresse aus
    * der Anfrage wird nicht einmal gelesen: Sonst könnte jeder
    * Angemeldete fremde Einträge löschen.
+   *
+   * Läuft Pro noch, wird nicht gelöscht: Dahinter steht ein Vertrag,
+   * und ein Klick auf einer Aufräumseite kündigt keinen. Entschieden
+   * wird das hier und nicht auf der Seite. Gelöscht wird nur genau
+   * der Stand, der geprüft wurde – ein Kauf, der in diesem
+   * Augenblick eintrifft, geht also nicht mit verloren.
    */
   function kontoLoeschen(antwort, anfrage) {
     if (!eingang(antwort, anfrage, 'loeschen ', 5)) return Promise.resolve();
@@ -481,7 +498,23 @@ function erzeuge(optionen) {
         antworte(antwort, a.status, { fehler: a.fehler, code: a.code }, anfrage);
         return;
       }
-      return db.entfernen(a.email).then(function () {
+      function versuch(n) {
+        return db.lesen(a.email).then(function (d) {
+          if (!d) return 'weg';
+          if (eintragIstPro(d.felder, uhr())) return 'aktiv';
+          return db.entfernen(a.email, d.stand).then(function (geklappt) {
+            if (geklappt) return 'weg';
+            if (n >= MAX_VERSUCHE) throw new Error('Löschen kam nicht zum Zug.');
+            return versuch(n + 1);
+          });
+        });
+      }
+      return versuch(1).then(function (r) {
+        if (r === 'aktiv') {
+          antworte(antwort, 409, { code: 'PRO_AKTIV',
+            fehler: 'Dein HomeIQ Pro läuft noch. Solange bleibt der Eintrag bestehen.' }, anfrage);
+          return;
+        }
         antworte(antwort, 200, { geloescht: true }, anfrage);
       });
     }).catch(function (e) {

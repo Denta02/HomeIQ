@@ -83,7 +83,13 @@ function welt(o) {
       if (/:commit$/.test(url)) {
         const s = JSON.parse(opt.body).writes[0];
         if (s.delete) {
-          w.konten.delete(s.delete.slice(wurzel.length));
+          if (w.vorSchreiben) { const f = w.vorSchreiben; w.vorSchreiben = null; f(); }
+          const wen = s.delete.slice(wurzel.length);
+          if (s.currentDocument && (!w.konten.get(wen) ||
+              w.konten.get(wen).updateTime !== s.currentDocument.updateTime)) {
+            return antwort(400, { error: { status: 'FAILED_PRECONDITION', message: 'stale' } });
+          }
+          w.konten.delete(wen);
           return antwort(200, { writeResults: [{}] });
         }
         const email = s.update.name.slice(wurzel.length);
@@ -407,8 +413,9 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
   {
     const w = welt(); const d = dienst(w, { KI_KONTEN: 'chef@b.de' });
     const weg = (t, koerper) => ruf(d.pro.kontoLoeschen, t ? { 'x-id-token': t } : {}, koerper);
-    w.setze('a@b.de', { aktiv: true, gueltigBis: null });
-    w.setze('opfer@b.de', { aktiv: true, gueltigBis: null });
+    const ALT = { aktiv: true, gueltigBis: new Date(w.jetzt - 1000) };
+    w.setze('a@b.de', ALT);
+    w.setze('opfer@b.de', ALT);
     w.setze('chef@b.de', { aktiv: true });
 
     p('löschen ohne Anmeldung', (await weg('')).status, 401);
@@ -418,7 +425,6 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
 
     p('löschen', (await weg('tok-a@b.de', JSON.stringify({ email: 'opfer@b.de' }))).daten, { geloescht: true });
     p('nur der eigene, egal was in der Anfrage steht', [...w.konten.keys()], ['opfer@b.de', 'chef@b.de']);
-    p('danach kein Pro mehr', (await kiRuf(d, 'a@b.de')).daten.code, 'PRO_NOETIG');
     p('zweimal löschen ist kein Fehler', (await weg('tok-a@b.de')).status, 200);
     p('Freikonto sieht seinen Eintrag',
       (await ruf(d.pro.check, { 'x-id-token': 'tok-chef@b.de' })).daten.gespeichert, true);
@@ -428,6 +434,30 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
     p('Störung wird nicht als gelöscht gemeldet', [r.status, r.daten.code], [503, 'NICHT_GELOESCHT']);
     w.dbFehler = false;
     p('und der Eintrag steht noch', w.konten.has('opfer@b.de'), true);
+  }
+
+  /* ---------- Laufendes Pro ist ein Vertrag ---------- */
+  {
+    const w = welt(); const d = dienst(w);
+    const weg = async () => {
+      const r = await ruf(d.pro.kontoLoeschen, { 'x-id-token': 'tok-a@b.de' });
+      return [r.status, r.daten.code || r.daten.geloescht, w.konten.has('a@b.de')];
+    };
+    const spaeter = new Date(w.jetzt + 86400000), frueher = new Date(w.jetzt - 1000);
+    w.setze('a@b.de', { aktiv: true, gueltigBis: spaeter, purchaseToken: 'kauf' });
+    p('gekauft und laufend: bleibt', await weg(), [409, 'PRO_AKTIV', true]);
+    p('und Pro geht weiter', (await kiRuf(d, 'a@b.de')).status, 200);
+    w.setze('a@b.de', { aktiv: true, gueltigBis: null });
+    p('unbefristet: bleibt', await weg(), [409, 'PRO_AKTIV', true]);
+    w.setze('a@b.de', { aktiv: true, gueltigBis: frueher });
+    p('abgelaufen: weg', await weg(), [200, true, false]);
+    w.setze('a@b.de', { aktiv: false, gueltigBis: null });
+    p('abgeschaltet: weg', await weg(), [200, true, false]);
+
+    /* Zwischen Prüfen und Löschen trifft ein Kauf ein. */
+    w.setze('a@b.de', { aktiv: true, gueltigBis: frueher });
+    w.vorSchreiben = () => w.setze('a@b.de', { aktiv: true, gueltigBis: spaeter, purchaseToken: 'neu' });
+    p('Kauf im selben Augenblick bleibt', await weg(), [409, 'PRO_AKTIV', true]);
   }
 
   /* ---------- Am echten Server ---------- */

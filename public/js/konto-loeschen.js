@@ -8,8 +8,10 @@
  * Pro-Eintrag auf unserem Server. Auf dem Gerät löscht die App
  * selbst.
  *
- * Drive und Server haben je einen eigenen Knopf. Wer nur sein Drive
- * aufräumen will, soll dabei nicht nebenbei Pro verlieren.
+ * Drive und Server haben je einen eigenen Knopf, und solange Pro
+ * läuft, gibt es den zweiten nicht: Pro ist ein Vertrag, den darf
+ * niemand mit einem Klick beim Aufräumen verlieren. Durchgesetzt
+ * wird das auf dem Server.
  *
  * Zwei Dinge sind hier anders als im Rest der App, mit Absicht:
  *
@@ -112,6 +114,16 @@
     if (a) a.hidden = !weg;
   }
 
+  /** Pro läuft: Der Eintrag gehört zum Vertrag und bleibt. */
+  function proLaeuft(bis) {
+    var tag = bis ? new Date(bis) : null;
+    serverText('<strong>Dein HomeIQ Pro ist aktiv' + (tag && !isNaN(tag.getTime())
+      ? ' bis ' + tag.toLocaleDateString('de-DE') : '') + '.</strong> Solange es läuft, ' +
+      'brauchen wir den Eintrag und er lässt sich hier nicht löschen. Dein Pro bleibt also ' +
+      'erhalten, auch wenn du oben deine Dateien in Google Drive löschst. Ist Pro beendet, ' +
+      'kannst du den Eintrag hier löschen.', false);
+  }
+
   function serverNachsehen() {
     return serverRuf('api/pro/check').then(function (r) {
       if (r.status === 404 || r.daten.code === 'AUS') {
@@ -123,10 +135,11 @@
         throw new Error(r.daten.fehler || '');
       } else if (!r.daten.gespeichert) {
         serverText('Zu deinem Konto gibt es keinen Eintrag. Es gibt hier nichts zu löschen.', false);
+      } else if (r.daten.pro) {
+        proLaeuft(r.daten.gueltigBis);
       } else {
-        serverText('Zu deinem Konto gibt es einen Pro-Eintrag.' + (r.daten.pro
-          ? ' <strong>Löschst du ihn, endet dein Pro-Zugang.</strong>' : '') +
-          ' Das lässt sich nicht rückgängig machen.', true);
+        serverText('Dein HomeIQ Pro ist beendet. Von damals gibt es noch einen Eintrag. ' +
+          'Löschst du ihn, lässt sich das nicht rückgängig machen.', true);
       }
     }).catch(function () {
       /* Nicht zu wissen ist etwas anderes als nichts zu haben. */
@@ -141,6 +154,11 @@
     el('serverloeschen').disabled = true;
     melden('Wird gelöscht …', '', 'smeldung');
     serverRuf('api/konto/loeschen').then(function (r) {
+      if (r.daten.code === 'PRO_AKTIV') {
+        /* Pro kam dazu, während die Seite offen stand. */
+        melden('Es wurde nichts gelöscht.', '', 'smeldung');
+        return serverNachsehen();
+      }
       if (r.status !== 200 || !r.daten.geloescht) {
         throw new Error(r.daten.fehler || 'Der Eintrag ließ sich gerade nicht löschen.');
       }

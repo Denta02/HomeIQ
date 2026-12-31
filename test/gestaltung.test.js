@@ -426,6 +426,7 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
   p('Serverlage benannt', /Auf unserem Server/.test(seite)
     && /Pro-Status/.test(seite), true);
   p('zwei getrennte Knöpfe', /id="loeschen"/.test(seite) && /id="serverloeschen"/.test(seite), true);
+  p('laufendes Pro bleibt, und die Seite sagt es', /Solange Pro läuft, bleibt dieser Eintrag/.test(seite), true);
   p('Serveradresse geladen', /js\/server-adresse\.js/.test(seite), true);
 }
 
