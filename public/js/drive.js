@@ -35,6 +35,8 @@
  *   startfrageErledigt(): void                 // optional
  *   dateiTeil(base64: String, neu: boolean): boolean   // optional, synchron
  *   dateiSpeichern(kennung, name, groesse: int): void  // optional
+ *   dateiWaehlen(kennung): void                        // optional
+ *   dateiLesen(ab: int, laenge: int): String           // optional, synchron
  *
  * Alles außer den ersten fünf darf fehlen. Ältere Brücken kennen
  * es nicht, und der Adapter sagt dann, dass es dort nicht geht,
@@ -97,7 +99,7 @@ var ALS_TEXT = { belegSichern: true, tokenHolen: true };
 /* Was auch geht, solange die Startfrage offen ist: die Antwort
    darauf, und eine Datei zeigen, die schon auf dem Gerät liegt. */
 var OHNE_ANTWORT_ERLAUBT = { anmelden: true, abmelden: true, belegOeffnen: true,
-  dateiSpeichern: true };
+  dateiSpeichern: true, dateiLaden: true };
 
 /* Gründe, die mehr sind als ein Fehlertext. Android stellt sie dem
    Text voran: "neuer: In Drive liegt ein neuerer Stand." */
@@ -568,6 +570,32 @@ function erzeugeDrive(optionen) {
           }, ABLAGE_TIMEOUT_MS);
         });
       },
+
+    /**
+     * Lässt eine Datei wählen und holt sie in Stücken: { name, bytes }.
+     *
+     * Nicht über das Dateifeld der WebView. Dort kam am 31.12.2026
+     * eine einwandfreie Sicherung von 20 MB leer an, ohne Fehler. Hier
+     * nennt die App die Größe, und fehlt ein Stück, fällt es auf.
+     */
+    dateiLaden: !(kann('dateiWaehlen') && kann('dateiLesen')) ? undefined : function () {
+      return anfrage('dateiLaden', function (kennung) {
+        bruecke.dateiWaehlen(kennung);
+      }, ABLAGE_TIMEOUT_MS).then(function (d) {
+        var groesse = Number(d && d.groesse) || 0;
+        var bytes = new Uint8Array(groesse);
+        for (var ab = 0; ab < groesse;) {
+          var b64 = bruecke.dateiLesen(ab, DATEI_STUECK);
+          var roh = b64 ? atob(b64) : '';
+          if (!roh.length || ab + roh.length > groesse) {
+            throw new Error('Die Datei kam unvollständig an.');
+          }
+          for (var i = 0; i < roh.length; i++) bytes[ab + i] = roh.charCodeAt(i);
+          ab += roh.length;
+        }
+        return { name: String((d && d.name) || ''), bytes: bytes };
+      });
+    },
 
     /**
      * Gibt der App die Terminliste. Ohne Rückfrage und ohne

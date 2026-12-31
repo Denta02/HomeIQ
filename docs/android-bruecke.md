@@ -35,7 +35,12 @@ Für "Als Datei sichern", ebenfalls freiwillig:
 ```kotlin
 @JavascriptInterface fun dateiTeil(base64: String, neu: Boolean): Boolean
 @JavascriptInterface fun dateiSpeichern(kennung: String, name: String, groesse: Int)
+@JavascriptInterface fun dateiWaehlen(kennung: String)
+@JavascriptInterface fun dateiLesen(ab: Int, laenge: Int): String?
 ```
+
+`dateiWaehlen` antwortet mit `{ "name": "…", "groesse": 123 }`, danach
+holt die Seite die Bytes mit `dateiLesen` ab.
 
 `dateiTeil` sammelt synchron, `neu` beginnt von vorn. `dateiSpeichern`
 öffnet "Speichern unter" und antwortet über `driveAntwort`; bei Abbruch

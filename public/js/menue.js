@@ -888,6 +888,15 @@ function erzeugeMenue(einst) {
   function ausDatei() {
     if (!app || !window.Datei) return Promise.resolve();
 
+    var holen = drive() && drive().dateiLaden;
+    if (holen) {
+      return holen().then(function (d) { ausDateiUebernehmen(d.bytes, d.name); },
+        function (e) {
+          /* Nichts gewählt: Dann war es Absicht. */
+          if (!(e && e.grund === 'abgebrochen')) melden(fehlerText(e), 'fehler');
+        });
+    }
+
     /* Festgehalten, bis die Auswahl zurückkommt: Das Feld hängt nicht
        im Dokument und könnte sonst weggeräumt werden, während der
        Mensch noch sucht. */
@@ -902,7 +911,7 @@ function erzeugeMenue(einst) {
       var leser = new FileReader();
       leser.onerror = function () { melden(t('fehler.lesen'), 'fehler'); };
       leser.onload = function (e) {
-        ausDateiUebernehmen(new Uint8Array(e.target.result || new ArrayBuffer(0)));
+        ausDateiUebernehmen(new Uint8Array(e.target.result || new ArrayBuffer(0)), datei.name);
       };
       /* Als Bytes, nicht als Text: Eine ZIP-Datei durch einen
          Textleser zu schicken macht aus jedem Byte über 127 ein
@@ -913,9 +922,15 @@ function erzeugeMenue(einst) {
     return Promise.resolve();
   }
 
-  function ausDateiUebernehmen(roh) {
+  function ausDateiUebernehmen(roh, name) {
+    /* Name und Größe dazu: Daran sieht man, ob die falsche Datei
+       gewählt wurde oder die richtige nicht angekommen ist. */
+    function nichtGegangen(grund) {
+      melden(t('datei.nichtGeladen', { name: name || '?', bytes: roh.length, grund: grund }), 'fehler');
+    }
+
     window.Datei.lesen(roh).then(function (pr) {
-      if (!pr.ok) { melden(pr.fehler, 'fehler'); return; }
+      if (!pr.ok) { nichtGegangen(pr.fehler); return; }
 
       var frage = t('datei.frage', { haushalte: pr.haushalte, geraete: pr.geraete })
         + (pr.belege.length ? ' ' + t('datei.frageBelege', { n: pr.belege.length }) : '');
@@ -941,7 +956,7 @@ function erzeugeMenue(einst) {
              ehrlicher, als an zwanzig Stellen nachzuziehen. */
           setTimeout(function () { window.location.reload(); }, 600);
         }, function (e) { melden(fehlerText(e), 'fehler'); });
-    }, function (e) { melden(fehlerText(e), 'fehler'); });
+    }, function (e) { nichtGegangen((e && e.message) || String(e)); });
   }
 
   /**

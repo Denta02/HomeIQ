@@ -18,9 +18,8 @@ auf den Verweis verpuffte, und HomeIQ meldete "Gesichert". Beim Laden
 - **Erfolg heißt, die Datei liegt.** Stimmt die Größe nicht, geht der
   Dialog gar nicht erst auf. Scheitert das Schreiben, wird die halbe
   Datei entfernt. Abbrechen wird gesagt und ist kein Fehler.
-- **Laden:** Fragt die Seite nach ZIP oder JSON, zeigt Android Dateien
-  statt Bilder. Ob es eine Sicherung ist, prüft die Seite vor dem
-  Übernehmen.
+- **Laden:** Android zeigt Dateien statt Bilder. Ob es eine Sicherung
+  ist, prüft die Seite vor dem Übernehmen. Siehe Nachtrag.
 - **Kein Konto, kein Pro, keine Berechtigung.** Auch solange die
   Startfrage offen ist.
 - **Ältere App-Fassungen** sagen, dass sie es noch nicht können.
@@ -28,3 +27,16 @@ auf den Verweis verpuffte, und HomeIQ meldete "Gesichert". Beim Laden
 `homeiq_daten.json` aus Drive lässt sich ebenso einlesen. Das hilft, wenn
 Pro abgelaufen ist und ein neues Handy da ist. Belege stecken in dieser
 Datei nicht, nur in der ZIP-Sicherung.
+
+**Nachtrag 31.12.2026, erster Versuch am Telefon.** Die Sicherung lag
+richtig da: 20.760.794 Bytes, genau so viel wie 35 Belege und die Daten.
+Beim Laden kam sie leer an. Warum die WebView sie nicht las, ist nicht
+belegt; vermutlich fragt sie den Anbieter nach der Größe und bekommt
+keine.
+
+- Zum Laden nimmt die App deshalb nicht mehr das Dateifeld der WebView.
+  Sie wählt und liest die Datei selbst (`dateiWaehlen`), nennt die Größe
+  und gibt sie in Stücken weiter (`dateiLesen`). Fehlt etwas, wird nichts
+  übernommen.
+- Scheitert das Laden, stehen Name und Größe der Datei dabei. "Keine
+  lesbare JSON-Datei" hatte an der falschen Stelle suchen lassen.

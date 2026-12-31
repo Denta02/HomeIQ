@@ -61,11 +61,17 @@ function alsText(bestand) {
  * alten Stand schon überschrieben.
  */
 function pruefe(text) {
+  /* Eigener Satz: Am 31.12.2026 kam eine Sicherung leer an, und "keine
+     lesbare JSON-Datei" ließ jeden an der falschen Stelle suchen. */
+  if (!String(text || '').trim()) {
+    return { ok: false, leer: true, fehler: 'Die Datei ist leer angekommen.' };
+  }
   var daten;
   try {
-    daten = JSON.parse(String(text || ''));
+    daten = JSON.parse(String(text));
   } catch (e) {
-    return { ok: false, fehler: 'Das ist keine lesbare JSON-Datei.' };
+    return { ok: false, fehler: 'Das ist keine HomeIQ-Sicherung. Gebraucht wird die '
+      + 'ZIP-Datei aus "Als Datei sichern".' };
   }
 
   if (!daten || typeof daten !== 'object' || Array.isArray(daten)) {
