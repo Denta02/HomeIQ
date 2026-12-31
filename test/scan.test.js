@@ -103,6 +103,14 @@ async function anlegen(w) {
 
 (async () => {
   {
+    /* Angemeldet, aber Google gibt der App kein Token. */
+    const w = await telefon({ tokenWeg: true });
+    await w.scanne();
+    p('nennt den Grund statt "Keine Anmeldung"',
+      (w.html().match(/meldung fehler">([^<]*)/) || [])[1],
+      'Du bist angemeldet, aber der Zugang ließ sich nicht erneuern: weg');
+  }
+  {
     const w = await telefon({ altesToken: true });
     await w.scanne();
     p('abgelaufenes Token wird vorher erneuert', [w.tokenGeholt > 0, w.kopf], [true, ['frisch']]);

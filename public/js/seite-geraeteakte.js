@@ -665,6 +665,13 @@
       if (r.daten && r.daten.code === 'PRO_NOETIG' && window.App.proKeinMerken) {
         window.App.proKeinMerken();
       }
+      /* "Keine Anmeldung" hilft niemandem, der angemeldet ist. Dann
+         liegt es am Zugang, und der Grund ist bekannt. */
+      if (r.daten && r.daten.code === 'ANMELDUNG' && istAngemeldet()) {
+        var grund = window.App.tokenGrund();
+        r.daten.fehler = 'Du bist angemeldet, aber der Zugang ließ sich nicht erneuern' +
+          (grund ? ': ' + grund : '.');
+      }
       return r;
     }).then(fertig, function (f) { fertig(); throw f; });
   }
