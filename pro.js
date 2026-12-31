@@ -43,6 +43,9 @@ var MAX_VERSUCHE = 5;
 /* Seiten zu je 300 Einträgen. Nur ein Riegel gegen eine Schleife
    ohne Ende, keine Grenze, an die jemand stoßen soll. */
 var MAX_SEITEN = 50;
+/* Abgelaufene Einträge: wie oft gesucht und wie viele je Durchgang. */
+var AUFRAEUMEN_MS = 24 * 60 * 60 * 1000;
+var MAX_AUFRAEUMEN = 50;
 
 /* ================================================================
  * 1. Einstellungen
@@ -263,6 +266,26 @@ function datenbank(hole, meta) {
     });
   }
 
+  /**
+   * Einträge, deren `gueltigBis` vorbei ist. "Unbefristet" (null) ist
+   * kein Zeitpunkt und wird von Firestore bei diesem Vergleich nicht
+   * gefunden. Gelesen und bezahlt wird nur, was wirklich abgelaufen ist.
+   */
+  function abgelaufene(jetztMs) {
+    return rufe(':runQuery', { body: { structuredQuery: {
+      from: [{ collectionId: SAMMLUNG }],
+      where: { fieldFilter: { field: { fieldPath: 'gueltigBis' }, op: 'LESS_THAN',
+        value: { timestampValue: new Date(jetztMs).toISOString() } } },
+      limit: MAX_AUFRAEUMEN
+    } } }).then(function (r) {
+      if (!r.ok || !Array.isArray(r.daten)) throw fehlerAus(r, 'suchen');
+      return r.daten.filter(function (z) { return z && z.document; }).map(function (z) {
+        return { email: String(z.document.name).split('/').pop(),
+          felder: ausFirestore(z.document.fields), stand: z.document.updateTime };
+      });
+    });
+  }
+
   function alle() {
     var liste = [];
     function seite(marke, n) {
@@ -279,7 +302,8 @@ function datenbank(hole, meta) {
     return seite(null, 1);
   }
 
-  return { lesen: lesen, schreiben: schreiben, entfernen: entfernen, alle: alle };
+  return { lesen: lesen, schreiben: schreiben, entfernen: entfernen,
+    abgelaufene: abgelaufene, alle: alle };
 }
 
 /* ================================================================
@@ -435,6 +459,30 @@ function erzeuge(optionen) {
     return versuch(1).catch(function (e) { melde('Erstattung', e); return false; });
   }
 
+  /**
+   * Entfernt Einträge, deren Pro beendet ist.
+   *
+   * Höchstens einmal am Tag, angestoßen von einer gewöhnlichen
+   * Statusabfrage: Cloud Run rechnet nur, solange eine Anfrage läuft,
+   * ein eigener Zeitgeber liefe also nicht. Scheitert es, ist das
+   * kein Grund, jemandem die Auskunft zu verweigern.
+   *
+   * Käufe bleiben vorerst stehen. Unser Datum kann veraltet sein,
+   * weil sich das Abo gerade verlängert hat; ob es beendet ist, weiß
+   * nur Google. Die Nachfrage dort kommt mit dem Kauf (Schritt 3).
+   */
+  var aufgeraeumtUm = null;
+  function aufraeumen() {
+    var jetzt = uhr();
+    if (aufgeraeumtUm !== null && jetzt - aufgeraeumtUm < AUFRAEUMEN_MS) return Promise.resolve();
+    aufgeraeumtUm = jetzt;
+    return db.abgelaufene(jetzt).then(function (liste) {
+      return Promise.all(liste.filter(function (d) {
+        return !d.felder.purchaseToken;
+      }).map(function (d) { return db.entfernen(d.email, d.stand); }));
+    }).then(null, function (e) { melde('Aufraeumen', e); });
+  }
+
   /* ---------- Endpunkte ---------- */
 
   /** Nur POST, nur eingeschaltet, nur von uns, nicht zu oft. */
@@ -474,7 +522,9 @@ function erzeuge(optionen) {
         antworte(antwort, a.status, { fehler: a.fehler, code: a.code }, anfrage);
         return;
       }
-      return status(a.email).then(function (s) { antworte(antwort, 200, s, anfrage); });
+      return Promise.all([status(a.email), aufraeumen()]).then(function (r) {
+        antworte(antwort, 200, r[0], anfrage);
+      });
     }).catch(function (e) { stoerung(antwort, anfrage, 'check', e); });
   }
 

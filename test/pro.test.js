@@ -80,6 +80,17 @@ function welt(o) {
           message: 'The database (default) does not exist for project homeiq-test' } });
       }
       const wurzel = 'projects/homeiq-test/databases/(default)/documents/proUsers/';
+      if (/:runQuery$/.test(url)) {
+        const f = JSON.parse(opt.body).structuredQuery.where.fieldFilter;
+        const t = [...w.konten.entries()].filter(([, d]) => {
+          const x = (d.fields[f.field.fieldPath] || {}).timestampValue;
+          return f.op === 'LESS_THAN' && x && Date.parse(x) < Date.parse(f.value.timestampValue);
+        });
+        w.suchen = (w.suchen || 0) + 1;
+        if (w.suchFehler) return antwort(403, [{ error: { status: 'PERMISSION_DENIED', message: 'nein' } }]);
+        return antwort(200, t.length ? t.map(([e, d]) =>
+          ({ document: Object.assign({ name: wurzel + e }, d) })) : [{ readTime: 'x' }]);
+      }
       if (/:commit$/.test(url)) {
         const s = JSON.parse(opt.body).writes[0];
         if (s.delete) {
@@ -415,7 +426,8 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
     const weg = (t, koerper) => ruf(d.pro.kontoLoeschen, t ? { 'x-id-token': t } : {}, koerper);
     const ALT = { aktiv: true, gueltigBis: new Date(w.jetzt - 1000) };
     w.setze('a@b.de', ALT);
-    w.setze('opfer@b.de', ALT);
+    /* Abgeschaltet statt abgelaufen: Abgelaufenes räumt der Server selbst weg. */
+    w.setze('opfer@b.de', { aktiv: false, gueltigBis: null });
     w.setze('chef@b.de', { aktiv: true });
 
     p('löschen ohne Anmeldung', (await weg('')).status, 401);
@@ -458,6 +470,34 @@ const kiRuf = (d, email) => ruf(d.ki.bearbeite, { 'x-id-token': 'tok-' + email }
     w.setze('a@b.de', { aktiv: true, gueltigBis: frueher });
     w.vorSchreiben = () => w.setze('a@b.de', { aktiv: true, gueltigBis: spaeter, purchaseToken: 'neu' });
     p('Kauf im selben Augenblick bleibt', await weg(), [409, 'PRO_AKTIV', true]);
+  }
+
+  /* ---------- Beendetes Pro verschwindet von selbst ---------- */
+  {
+    const TAG = 86400000;
+    const w = welt(); const d = dienst(w);
+    const check = () => ruf(d.pro.check, { 'x-id-token': 'tok-frager@b.de' });
+    const da = () => [...w.konten.keys()].sort();
+    const vorbei = new Date(w.jetzt - 1000);
+    w.setze('alt@b.de', { aktiv: true, gueltigBis: vorbei });
+    w.setze('gekauft@b.de', { aktiv: true, gueltigBis: vorbei, purchaseToken: 'abo' });
+    w.setze('laeuft@b.de', { aktiv: true, gueltigBis: new Date(w.jetzt + TAG / 2) });
+    w.setze('immer@b.de', { aktiv: true, gueltigBis: null });
+    p('Auskunft trotz Aufräumen richtig', (await check()).daten.pro, false);
+    p('nur Beendetes ist weg, Käufe bleiben', da(), ['gekauft@b.de', 'immer@b.de', 'laeuft@b.de']);
+
+    w.jetzt += TAG - 1; await check();
+    p('höchstens einmal am Tag', [w.suchen, da().length], [1, 3]);
+    w.jetzt += 1; await check();
+    p('am nächsten Tag wieder', [w.suchen, da()], [2, ['gekauft@b.de', 'immer@b.de']]);
+
+    w.setze('alt@b.de', { aktiv: true, gueltigBis: vorbei });
+    w.vorSchreiben = () => w.setze('alt@b.de', { aktiv: true, gueltigBis: new Date(w.jetzt + 9 * TAG) });
+    w.jetzt += TAG; await check();
+    p('Verlängerung im selben Augenblick bleibt', w.konten.has('alt@b.de'), true);
+
+    w.suchFehler = true; w.jetzt += TAG;
+    p('Aufräumen gestört: Auskunft kommt trotzdem', (await check()).status, 200);
   }
 
   /* ---------- Am echten Server ---------- */

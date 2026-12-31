@@ -121,7 +121,7 @@
       ? ' bis ' + tag.toLocaleDateString('de-DE') : '') + '.</strong> Solange es läuft, ' +
       'brauchen wir den Eintrag und er lässt sich hier nicht löschen. Dein Pro bleibt also ' +
       'erhalten, auch wenn du oben deine Dateien in Google Drive löschst. Ist Pro beendet, ' +
-      'kannst du den Eintrag hier löschen.', false);
+      'entfernen wir den Eintrag automatisch.', false);
   }
 
   function serverNachsehen() {
@@ -138,8 +138,8 @@
       } else if (r.daten.pro) {
         proLaeuft(r.daten.gueltigBis);
       } else {
-        serverText('Dein HomeIQ Pro ist beendet. Von damals gibt es noch einen Eintrag. ' +
-          'Löschst du ihn, lässt sich das nicht rückgängig machen.', true);
+        serverText('Dein HomeIQ Pro ist beendet. Den Eintrag entfernen wir automatisch. ' +
+          'Du kannst ihn auch gleich hier löschen; rückgängig machen lässt sich das nicht.', true);
       }
     }).catch(function () {
       /* Nicht zu wissen ist etwas anderes als nichts zu haben. */
