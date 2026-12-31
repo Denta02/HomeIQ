@@ -43,7 +43,7 @@ function telefon(o) {
   global.document = { createElement: () => ({ click() { w.angeklickt++; } }) };
   global.URL.createObjectURL = () => 'blob:x'; global.URL.revokeObjectURL = () => {};
   w.menue = M.erzeuge({ dokument: null, i18n: I, aufMeldung: (t, a) => w.meldungen.push([a, t]),
-    app: { zustand: { driveArt: o.browser ? 'web' : 'android', drive: o.browser ? {} : w.drive, bestand: bestand,
+    app: w.app = { zustand: { driveArt: o.browser ? 'web' : 'android', drive: o.browser ? {} : w.drive, bestand: bestand,
       belege: { holen: async () => ({ inhalt: foto, mime: 'image/jpeg' }) } } } });
   w.letzte = () => w.meldungen[w.meldungen.length - 1];
   return w;
@@ -102,6 +102,19 @@ function telefon(o) {
     p('nicht über das Dateifeld der WebView', w.angeklickt, 0);
     const roh = await w.drive.dateiLaden();
     p('Byte für Byte', Buffer.compare(Buffer.from(roh.bytes), quelle.abgelegt), 0);
+  }
+  {
+    /* Nach dem Laden wird neu geladen. Was zu sagen ist, muss das
+       überleben. */
+    const quelle = telefon({}); await quelle.menue.fuehreAus('alsDatei');
+    const w = telefon({}); w.eingang = new Uint8Array(quelle.abgelegt); w.gemerkt = [];
+    w.app.einstellungSetzen = async (k, v) => { w.gemerkt.push([k, v]); };
+    w.app.ersetzen = async () => { w.gemerkt.push('ersetzt'); };
+    w.app.zustand.belege.ablegen = async () => ({ erfolg: true });
+    global.window.confirm = () => true; global.window.location = { reload() {} };
+    await w.menue.fuehreAus('ausDatei'); await new Promise(r => setTimeout(r, 50));
+    p('merkt sich nach dem Übernehmen, was geladen wurde', w.gemerkt,
+      ['ersetzt', ['geladen', { haushalte: 1, geraete: 1, belege: 1 }]]);
   }
   {
     const w = await inDerApp({ behauptet: 9000 }, new Uint8Array(5000));

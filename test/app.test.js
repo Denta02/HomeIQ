@@ -773,6 +773,28 @@ function fenster(lager) {
     p('und die Kennung steht', dok.driveFileId, 'dr-k');
   }
 
+  {
+    /* Die Info nach dem Laden einer Sicherung geht erst weg, wenn der
+       Belegabgleich wirklich lief. */
+    const w = fenster({});
+    const z = await w.App.starten();
+    await ruhe(w);
+    const info = () => w.App.einstellungLesen('geladen', null);
+    await w.App.einstellungSetzen('geladen', { geraete: 1 });
+    z.driveArt = 'android';
+    z.objekt.geraete = [{ id: 'g1', dokumente: [{ id: 'dok_i', typ: 'bild' }] }];
+    await z.belege.ablegen('dok_i', 'x', {});
+    let an = false, kaputt = true;
+    z.drive = { status: () => ({ angemeldet: an }), belegListe: () => Promise.resolve([]),
+      belegSichern: () => kaputt ? Promise.reject(new Error('kein Netz')) : Promise.resolve('dr') };
+    await w.App.belegeAbgleichen();
+    p('nicht angemeldet: Die Info bleibt', !!(await info()), true);
+    an = true; await w.App.belegeAbgleichen();
+    p('mit Fehlern auch', !!(await info()), true);
+    kaputt = false; await w.App.belegeAbgleichen();
+    p('nach dem Abgleich ist sie weg', await info(), null);
+  }
+
   /* 31.12.2026: Nach einer Neuinstallation stand "1 Beleg liegt nur auf
      diesem Gerät", und der Knopf tat nichts. Die Datei lag gar nicht
      hier, sondern in Drive. */

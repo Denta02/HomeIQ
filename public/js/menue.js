@@ -950,6 +950,12 @@ function erzeugeMenue(einst) {
           return app.ersetzen ? app.ersetzen(neuerStand) : null;
         })
         .then(function () {
+          /* Die Übersicht sagt es nach dem Neuladen noch einmal, mit
+             dem Weg nach Drive. */
+          return app.einstellungSetzen ? app.einstellungSetzen('geladen',
+            { haushalte: pr.haushalte, geraete: pr.geraete, belege: pr.belege.length }) : null;
+        })
+        .then(function () {
           melden(t('datei.uebernommen',
             { haushalte: pr.haushalte, geraete: pr.geraete }), 'erfolg');
           /* Die Oberfläche hält noch die alten Daten. Neu laden ist
