@@ -162,13 +162,22 @@
     font-family: var(--schmal); font-size: 13px; font-weight: 600;
     background: var(--abgelaufen); color: var(--auf-rot);
     border: 0; border-radius: 999px;
-    padding: 6px 14px; cursor: pointer;
+    padding: 6px 18px; min-height: 44px; cursor: pointer;
   }
   .wegknopf:hover { background: var(--rot-s); }
   .wegknopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
-  .wegknopf.zurueck { background: transparent; color: var(--leise); }
+  /* margin: Der Link "Zur Übersicht" heißt ebenfalls .zurueck und
+     schob diesen Knopf um seinen Abstand nach unten. */
+  .wegknopf.zurueck {
+    background: transparent; color: var(--leise); margin: 0;
+    border: 1px solid var(--linie-h);
+  }
   .wegknopf.zurueck:hover { background: rgba(255,255,255,.14); }
-  .wegfrage { display: flex; gap: 6px; flex: 0 0 auto; }
+  /* Zwei Antworten in voller Größe passen nicht neben den Namen. */
+  .schildkopf.gefragt { flex-wrap: wrap; }
+  .schildkopf.gefragt h1 { flex-basis: 100%; }
+  .wegfrage { display: flex; gap: 12px; flex: 1 1 100%; }
+  .wegfrage .wegknopf { flex: 1 1 0; }
   .wegwarnung {
     margin: 8px 0 0; padding: 8px 11px;
     background: rgba(168,45,34,.25); border-left: 3px solid var(--abgelaufen);
@@ -1202,13 +1211,11 @@
     border-bottom-color: transparent;
   }
   .dokzeile.auf .dokbild { color: var(--akzent); }
-  .doktun { display: flex; align-items: center; gap: 14px; margin: 9px 0 1px 28px; }
-  .doktun .knopf, .doktun .loeschfrage {
-    background: none; border: none; padding: 0 2px;
-    font-size: 12px; color: var(--stumm);
-    text-decoration: underline; text-underline-offset: 2px;
-  }
-  .doktun .knopf:hover { color: var(--text); }
+  /* "öffnen", "löschen" und die Rückfrage waren hier unterstrichene
+     Wörter in 12 px, das "Ja" ganze 18 mal 17 Pixel groß. Leise
+     müssen sie nicht sein: Sie stehen nur an der Zeile, die gerade
+     angetippt wurde. */
+  .doktun { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 11px 0 3px 28px; }
   .dokgriff:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px;
     border-radius: 8px; }
   .dokkopf {
@@ -1244,14 +1251,47 @@
   }
   .dokfuss .zeilenknoepfe .knopf:hover { color: var(--text); }
 
+  /* Mehrseitige Belege: dieselben Knöpfe in voller Größe, unter der
+     Angabe statt daneben. Nebeneinander lief die Rückfrage aus dem
+     Bild. */
+  .serie .dokfuss { flex-wrap: wrap; }
+  .serie .dokfuss .zeilenknoepfe {
+    flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 6px;
+  }
+  .serie .dokfuss .zeilenknoepfe .knopf {
+    border: 1px solid var(--linie); padding: 9px 15px; margin: 0;
+    font-size: 14px; color: var(--leise); text-decoration: none;
+  }
+  .serie .dokfuss .zeilenknoepfe .knopf.gefahr {
+    border: 0; background: var(--rot); color: var(--auf-rot);
+  }
+  .serie .seitenliste { flex: 1 1 100%; }
+  .seitenliste li { flex-wrap: wrap; }
+
   .zeilenknoepfe { display: block; margin-top: 6px; }
   .zeilenknoepfe .knopf { margin-right: 4px; }
+  /* Rutscht "löschen" unter "bearbeiten", berühren sie sich nicht. */
+  .zeilenknoepfe .knopf[data-loeschen-frage] { margin-top: 8px; }
+  /* Löschen ist das Einzige hier, das sich nicht zurücknehmen lässt.
+     Jede Fläche dafür ist mindestens 44 px hoch, und zwischen "Ja"
+     und "Abbrechen" liegt Abstand. */
+  .knopf[data-loeschen-frage], .loeschfrage .knopf,
+  .doktun .knopf, .serie .knopf, .seitenliste .knopf { min-height: 44px; }
   .loeschfrage {
-    display: inline-block;
-    font-family: var(--schmal);
-    font-size: 12.5px;
-    color: var(--abgelaufen);
+    display: flex; flex-wrap: wrap; gap: 8px 12px;
+    flex: 1 1 100%; margin: 8px 0 4px;
   }
+  /* So hoch wie der Knopf, an dessen Stelle sie tritt: Wer zweimal
+     schnell tippt, trifft die Frage und nicht das "Ja". */
+  .loeschtext {
+    flex: 1 1 100%; min-height: 44px;
+    display: flex; align-items: center;
+    font-size: 14px; font-weight: 600; color: var(--rot);
+  }
+  .loeschfrage .knopf { flex: 1 1 0; margin: 0; white-space: nowrap; }
+  /* .gefahr heißt auf dieser Seite auch der Warnkasten. Dessen
+     Randstreifen und Abstände gehören nicht an den Knopf. */
+  .loeschfrage .knopf.gefahr { border: 0; padding: 10px 15px; font-size: 14px; }
   .liste li.inarbeit { background: var(--erhoben); }
   .liste li.inaktiv .titel { color: var(--tinte-leise); }
   .liste li.bearbeiten, .zeile.bearbeiten {
@@ -1307,6 +1347,9 @@
     border-left: 2px solid var(--linie-fein);
     margin-bottom: 4px;
   }
+  /* Ohne das stand die Rückfrage in einer schmalen Spalte neben
+     dem Datum, "Ja" und "Abbrechen" dicht übereinander. */
+  .liste .erledigtliste li { flex-wrap: wrap; }
 
   .modus {
     display: inline-block;
