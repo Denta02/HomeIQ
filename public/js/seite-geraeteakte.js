@@ -1882,7 +1882,7 @@
     var gefragt = loeschFrage && loeschFrage.art === 'geraet' && loeschFrage.id === geraet.id;
     var inhalt = geraetInhalt(geraet);
 
-    return '<div class="schildkopf">' +
+    return '<div class="schildkopf' + (gefragt ? ' gefragt' : '') + '">' +
       '<h1>' + direkt('name', geraet.name) + '</h1>' +
       (gefragt
         ? '<span class="wegfrage">' +
@@ -3859,8 +3859,11 @@
   function loeschKnoepfe(art, id, aufgabeId) {
     var gefragt = loeschFrage && loeschFrage.art === art && loeschFrage.id === id;
     if (gefragt) {
-      return '<span class="loeschfrage">Wirklich löschen? ' +
-        '<button type="button" class="knopf gefahr" data-loeschen-ja="1">Ja</button> ' +
+      /* Die Frage steht in einer eigenen Zeile, die Antworten darunter.
+         So liegt "Ja, löschen" nicht dort, wo eben noch "löschen" war:
+         Ein versehentlicher Doppeltipp löscht nichts. */
+      return '<span class="loeschfrage"><span class="loeschtext">Wirklich löschen?</span>' +
+        '<button type="button" class="knopf gefahr" data-loeschen-ja="1">Ja, löschen</button>' +
         '<button type="button" class="knopf zart" data-loeschen-nein="1">Abbrechen</button></span>';
     }
     return '<button type="button" class="knopf zart" data-loeschen-frage="' + esc(art) +

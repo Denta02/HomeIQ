@@ -695,5 +695,21 @@ p('Werkzeug erzeugt dasselbe', ausWerkzeug, ausLogo);
     /\.betrachterkopf \.knopf \{ flex: 0 0 auto; \}/.test(seite), true);
 }
 
+/* Loeschknoepfe: Unter "Dokumente" war das "Ja" der Rueckfrage
+   unterstrichener Text von 18 mal 17 Pixeln. */
+{
+  const seite = stil(seiten.filter(s => s.name === 'geraeteakte.html')[0].inhalt);
+  const regel = (wahl) => { const i = seite.indexOf(wahl); return i < 0 ? '' : seite.slice(seite.indexOf('{', i) + 1, seite.indexOf('}', i)); };
+  const hoch = (text) => Number((text.match(/min-height: (\d+)px/) || [])[1] || 0) >= 44;
+  p('Loeschen und Rueckfrage sind mindestens 44 px hoch',
+    ['.knopf[data-loeschen-frage],', '.loeschtext', '.loeschfrage .knopf,', '.doktun .knopf,', '.seitenliste .knopf', '.wegknopf'].map(w => hoch(regel(w))),
+    [true, true, true, true, true, true]);
+  p('unter Dokumenten nicht wieder als Kleintext', /\.doktun [^{}]*\{[^}]*font-size: 1[0-3]/.test(seite), false);
+  p('zwischen Ja und Abbrechen liegt Abstand', /gap: 8px 12px/.test(regel('.loeschfrage {')), true);
+  p('die Frage steht in eigener Zeile', /flex: 1 1 100%/.test(regel('.loeschtext')), true);
+  p('der Warnkasten faerbt nicht auf den Knopf ab', /border: 0/.test(regel('.loeschfrage .knopf.gefahr')), true);
+  p('Abbrechen erbt nicht den Abstand des Ruecklinks', /margin: 0/.test(regel('.wegknopf.zurueck')), true);
+}
+
 console.log('\n' + ok + ' bestanden, ' + fehler + ' fehlgeschlagen');
 process.exit(fehler ? 1 : 0);
